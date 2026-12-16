@@ -1,0 +1,162 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+
+if ($u = current_user()) {
+    redirect(panel_for_role($u['role']) . '/');
+}
+
+$error = '';
+$username = '';
+$otpUid = (int)($_SESSION['otp_uid'] ?? 0);
+if ($otpUid && (time() - (int)($_SESSION['otp_time'] ?? 0)) > 900) {
+    unset($_SESSION['otp_uid'], $_SESSION['otp_time']);
+    $otpUid = 0;
+}
+$otpUser = $otpUid ? db_row('SELECT * FROM users WHERE id = ? AND is_active = 1', [$otpUid]) : null;
+
+function finish_login(array $user): never
+{
+    unset($_SESSION['otp_uid'], $_SESSION['otp_time']);
+    login_user($user);
+    log_activity('login', 'user', (int)$user['id']);
+    $to = (string)($_SESSION['intended'] ?? '');
+    unset($_SESSION['intended']);
+    $panel = panel_for_role($user['role']);
+    if ($to !== '' && $to[0] === '/' && strpos($to, '//') !== 0 && strpos($to, '/' . $panel . '/') !== false) {
+        redirect($to);
+    }
+    redirect($panel . '/');
+}
+
+if (is_post()) {
+    csrf_guard();
+    $step = post_str('step', 'password');
+
+    if ($step === 'cancel') {
+        unset($_SESSION['otp_uid'], $_SESSION['otp_time']);
+        redirect('login.php');
+    }
+
+    if ($step === 'code' && $otpUser) {
+        $key = 'otp_' . $otpUser['id'];
+        if (login_locked($key)) {
+            $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
+        } elseif (post_str('resend') !== '') {
+            $error = issue_login_code($otpUser) ? '' : 'تعذّر إرسال الرمز. تحقق من إعدادات البريد.';
+            if ($error === '') {
+                flash('success', 'أُرسل رمز جديد إلى بريدك.');
+                redirect('login.php');
+            }
+        } elseif (verify_login_code((int)$otpUser['id'], preg_replace('/\D/', '', post_str('code')))) {
+            clear_failed_logins($key);
+            finish_login($otpUser);
+        } else {
+            record_failed_login($key);
+            $error = 'الرمز غير صحيح أو منتهي الصلاحية.';
+        }
+    } else {
+        $username = mb_substr(post_str('username'), 0, 60);
+        $password = (string)($_POST['password'] ?? '');
+
+        if (login_locked($username)) {
+            $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
+        } else {
+            $user = db_row('SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1', [$username, $username]);
+            $hash = $user['password_hash'] ?? password_hash('x', PASSWORD_DEFAULT);
+            $ok = password_verify($password, $hash) && $user;
+            if ($ok) {
+                clear_failed_logins($username);
+                if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+                    db_update('users', ['password_hash' => password_hash($password, PASSWORD_DEFAULT)], 'id = ?', [(int)$user['id']]);
+                }
+                if (login_mode() === 'otp_2fa') {
+                    if (issue_login_code($user)) {
+                        $_SESSION['otp_uid'] = (int)$user['id'];
+                        $_SESSION['otp_time'] = time();
+                        redirect('login.php');
+                    }
+                    $error = 'تعذّر إرسال رمز التحقق إلى بريدك. تحقق من إعدادات البريد أو اطلب من المدير تعطيل التحقق بخطوتين.';
+                } else {
+                    finish_login($user);
+                }
+            } else {
+                record_failed_login($username);
+                $error = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
+            }
+        }
+    }
+    $otpUid = (int)($_SESSION['otp_uid'] ?? 0);
+    $otpUser = $otpUid ? db_row('SELECT * FROM users WHERE id = ? AND is_active = 1', [$otpUid]) : null;
+}
+$siteName = (string)setting('site_name');
+?><!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<?php require APP_ROOT . '/includes/partials/theme_boot.php'; ?>
+<title>تسجيل الدخول | <?= e($siteName) ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?= e(asset('css/login.css')) ?>">
+<?= theme_style_tag() ?>
+</head>
+<body class="login-body">
+<div class="login-shell">
+  <section class="login-art" aria-hidden="true">
+    <div class="art-inner">
+      <div class="art-crest"><?= brand_crest_svg(64) ?></div>
+      <h2><?= e($siteName) ?></h2>
+      <p>منصة متكاملة لإدارة الأخبار والصور والفيديو بكفاءة واحترافية.</p>
+      <ul>
+        <li><?= icon('news', 18) ?> إدارة الأخبار والتصنيفات</li>
+        <li><?= icon('image', 18) ?> مكتبة صور وألبومات</li>
+        <li><?= icon('video', 18) ?> مكتبة فيديو متكاملة</li>
+        <li><?= icon('shield', 18) ?> صلاحيات وسير عمل للمراجعة</li>
+      </ul>
+    </div>
+  </section>
+  <section class="login-panel">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي / النهاري" aria-pressed="false">
+      <span class="theme-ic-moon"><?= icon('moon', 18) ?></span>
+      <span class="theme-ic-sun"><?= icon('sun', 18) ?></span>
+    </button>
+    <?php if ($otpUser): ?>
+    <form class="login-card" method="post" autocomplete="off">
+      <?= csrf_field() ?><input type="hidden" name="step" value="code">
+      <h1>رمز التحقق</h1>
+      <p class="sub">أرسلنا رمزاً من 6 أرقام إلى <span dir="ltr"><?= e(preg_replace('/(?<=.).(?=[^@]*@)/', '*', (string)$otpUser['email'])) ?></span></p>
+      <?php if ($error): ?><div class="alert"><?= icon('alert', 18) ?><span><?= e($error) ?></span></div><?php endif; ?>
+      <?php foreach (pull_flashes() as $f): ?><div class="alert alert-ok"><?= icon('check', 18) ?><span><?= e($f['m']) ?></span></div><?php endforeach; ?>
+      <label for="code">الرمز</label>
+      <div class="field"><?= icon('shield', 18) ?><input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" dir="ltr" autocomplete="one-time-code" required autofocus></div>
+      <button class="submit" type="submit">تأكيد <?= icon('chevron-left', 18) ?></button>
+      <div class="login-links">
+        <button class="link-btn" type="submit" name="resend" value="1" formnovalidate>إعادة إرسال الرمز</button>
+        <button class="link-btn" type="submit" name="step" value="cancel" formnovalidate>← رجوع</button>
+      </div>
+    </form>
+    <?php else: ?>
+    <form class="login-card" method="post" autocomplete="on">
+      <?= csrf_field() ?>
+      <h1>تسجيل الدخول</h1>
+      <p class="sub">أدخل بياناتك للوصول إلى لوحة التحكم</p>
+      <?php if ($error): ?><div class="alert"><?= icon('alert', 18) ?><span><?= e($error) ?></span></div><?php endif; ?>
+      <?php foreach (pull_flashes() as $f): ?><div class="alert alert-ok"><?= icon('check', 18) ?><span><?= e($f['m']) ?></span></div><?php endforeach; ?>
+      <label for="username">اسم المستخدم أو البريد</label>
+      <div class="field"><?= icon('user', 18) ?><input id="username" name="username" type="text" value="<?= e($username) ?>" dir="ltr" autocomplete="username" required autofocus></div>
+      <label for="password">كلمة المرور</label>
+      <div class="field"><?= icon('lock', 18) ?><input id="password" name="password" type="password" dir="ltr" autocomplete="current-password" required></div>
+      <button class="submit" type="submit">دخول <?= icon('chevron-left', 18) ?></button>
+      <div class="login-links">
+        <a href="<?= e(url('forgot.php')) ?>">نسيت كلمة المرور؟</a>
+        <a href="<?= e(url('')) ?>">← العودة إلى الموقع</a>
+      </div>
+    </form>
+    <?php endif; ?>
+  </section>
+</div>
+</body>
+</html>

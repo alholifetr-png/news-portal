@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+
+$id = get_int('id');
+$cat = $id ? category_by_id($id) : null;
+if (!$cat || !(int)$cat['is_active']) {
+    render_404('التصنيف المطلوب غير موجود.');
+}
+
+$perPage = max(6, (int)setting('per_page', 12));
+$total = public_news_count(['category_id' => $id]);
+$pg = paginate($total, $perPage, get_int('page', 1));
+$items = $total ? public_news(['category_id' => $id, 'limit' => $perPage, 'offset' => $pg['offset']]) : [];
+
+$page_title = $cat['name'];
+$meta_desc = $cat['description'] ?: 'أحدث أخبار ' . $cat['name'];
+$meta_canonical = category_url($cat);
+$nav_active = 'cat:' . $id;
+
+require APP_ROOT . '/includes/partials/front_header.php';
+?>
+<div class="page-hero" style="--accent:<?= e($cat['color']) ?>">
+  <div class="container">
+    <nav class="crumbs crumbs-light"><a href="<?= e(url('')) ?>">الرئيسية</a><?= icon('chevron-left', 14) ?><span>التصنيفات</span></nav>
+    <h1><?= e($cat['name']) ?></h1>
+    <?php if ($cat['description']): ?><p><?= e($cat['description']) ?></p><?php endif; ?>
+    <span class="count-pill"><?= number_format($total) ?> خبر</span>
+  </div>
+</div>
+
+<div class="container page-pad">
+  <?php if ($items): ?>
+    <div class="news-grid news-grid-3"><?php foreach ($items as $n): ?><?= news_card($n) ?><?php endforeach; ?></div>
+    <?= pagination($pg, ['id']) ?>
+  <?php else: ?>
+    <?= empty_state('لا توجد أخبار في هذا التصنيف حالياً.') ?>
+  <?php endif; ?>
+</div>
+<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>

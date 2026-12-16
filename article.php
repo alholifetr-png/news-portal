@@ -1,0 +1,198 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+
+$id = get_int('id');
+$n = $id ? db_row(news_base_sql() . ' WHERE n.id = ?', [$id]) : null;
+if (!$n) {
+    render_404('الخبر المطلوب غير موجود.');
+}
+
+$isLive = $n['status'] === 'published' && strtotime((string)$n['published_at']) <= time();
+$preview = false;
+if (!$isLive) {
+    $u = current_user();
+    $allowed = $u && (in_array($u['role'], ['admin', 'editor'], true) || (int)$u['id'] === (int)$n['author_id']);
+    if (!$allowed) {
+        render_404('الخبر المطلوب غير متاح.');
+    }
+    $preview = true;
+}
+if (!$preview && pretty_urls()) {
+    $reqPath = rawurldecode((string)strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?'));
+    $expPath = rawurldecode(news_url($n));
+    if ($reqPath !== $expPath) {
+        redirect(news_url($n), 301);
+    }
+}
+if (empty($n['published_at'])) {
+    $n['published_at'] = $n['created_at'];
+}
+
+if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl|spider|slurp/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''))) {
+    dbq('UPDATE news SET views = views + 1 WHERE id = ?', [$id]);
+    track_daily_view();
+    $_SESSION['viewed_news'][$id] = 1;
+    $n['views'] = (int)$n['views'] + 1;
+}
+
+$video = !empty($n['video_id']) ? db_row("SELECT * FROM videos WHERE id = ? AND status = 'published'", [(int)$n['video_id']]) : null;
+$albumPhotos = !empty($n['album_id']) ? db_all('SELECT * FROM media WHERE album_id = ? ORDER BY id ASC LIMIT 30', [(int)$n['album_id']]) : [];
+$tags = news_tags($id);
+$related = $preview ? [] : related_news($n, 3);
+$mostRead = cache_remember('most_read_side', 300, fn() => public_news(['order' => 'views', 'limit' => 5, 'since' => date('Y-m-d H:i:s', strtotime('-30 days'))]));
+$mostRead = array_values(array_filter($mostRead, fn($r) => (int)$r['id'] !== $id));
+
+$page_title = $n['title'];
+$meta_desc = $n['summary'] ?: str_limit((string)$n['body'], 200);
+$meta_type = 'article';
+$meta_image = cover_url($n, 'full');
+$preload_image = $meta_image;
+$meta_canonical = news_url($n);
+$nav_active = $n['category_id'] ? 'cat:' . $n['category_id'] : '';
+$shareUrl = abs_url(news_url($n));
+$shareText = $n['title'];
+
+$ld = [
+    '@context' => 'https://schema.org',
+    '@type' => 'NewsArticle',
+    'headline' => (string)$n['title'],
+    'description' => (string)$meta_desc,
+    'datePublished' => date('c', strtotime((string)$n['published_at'])),
+    'dateModified' => date('c', strtotime((string)($n['updated_at'] ?: $n['published_at']))),
+    'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $shareUrl],
+    'author' => ['@type' => 'Person', 'name' => (string)($n['author_name'] ?: setting('site_name'))],
+    'publisher' => ['@type' => 'Organization', 'name' => (string)setting('site_name')],
+];
+if ($meta_image) {
+    $ld['image'] = [abs_url($meta_image)];
+}
+
+$bodyHtml = inject_mid_article((string)$n['body'], ad_slot('article_mid', 'ad-in-article'));
+
+require APP_ROOT . '/includes/partials/front_header.php';
+?>
+<div class="read-progress" aria-hidden="true"><i id="read-progress-bar"></i></div>
+<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
+
+<?php if ($preview): ?>
+  <div class="preview-bar"><div class="container"><?= icon('eye', 16) ?> وضع المعاينة — هذا الخبر غير منشور (الحالة: <?= e(status_label(news_display_status($n))) ?>) ولا يراه الزوار.</div></div>
+<?php endif; ?>
+
+<div class="container layout article-layout">
+  <article class="layout-main article">
+    <nav class="crumbs" aria-label="مسار التصفح">
+      <a href="<?= e(url('')) ?>">الرئيسية</a><?= icon('chevron-left', 14) ?>
+      <?php if ($n['category_name']): ?><a href="<?= e(category_url(['id' => $n['category_id'], 'slug' => $n['category_slug'] ?: slugify((string)$n['category_name'])])) ?>"><?= e($n['category_name']) ?></a><?= icon('chevron-left', 14) ?><?php endif; ?>
+      <span>الخبر</span>
+    </nav>
+
+    <header class="article-head">
+      <?= category_tag($n) ?>
+      <h1><?= e($n['title']) ?></h1>
+      <?php if ($n['summary']): ?><p class="lead"><?= e($n['summary']) ?></p><?php endif; ?>
+      <div class="byline">
+        <span class="by-item"><?= icon('user', 16) ?><?php if (!empty($n['author_id'])): ?><a href="<?= e(author_url(['id' => $n['author_id']])) ?>"><?= e($n['author_name'] ?: 'التحرير') ?></a><?php else: ?><span>التحرير</span><?php endif; ?></span>
+        <span class="by-item"><?= icon('calendar', 16) ?><time datetime="<?= e(date('c', strtotime((string)$n['published_at']))) ?>"><?= e(ar_date($n['published_at'], true)) ?></time></span>
+        <span class="by-item"><?= icon('clock', 16) ?><?= e(reading_time((string)$n['body'])) ?> د للقراءة</span>
+        <span class="by-item"><?= icon('eye', 16) ?><?= e(number_format((int)$n['views'])) ?></span>
+      </div>
+    </header>
+
+    <?php if ($n['cover_path']): ?>
+      <figure class="article-cover"><?= cover_img($n, 'full', $n['title'], '', true) ?></figure>
+    <?php endif; ?>
+
+    <div class="article-tools">
+      <div class="share" aria-label="مشاركة الخبر">
+        <span class="share-label"><?= icon('share', 16) ?> شارك</span>
+        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="واتساب" href="https://wa.me/?text=<?= e(rawurlencode($shareText . ' ' . $shareUrl)) ?>"><?= icon('whatsapp', 18) ?></a>
+        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="إكس" href="https://twitter.com/intent/tweet?text=<?= e(rawurlencode($shareText)) ?>&amp;url=<?= e(rawurlencode($shareUrl)) ?>"><?= icon('x', 18) ?></a>
+        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="تيليجرام" href="https://t.me/share/url?url=<?= e(rawurlencode($shareUrl)) ?>&amp;text=<?= e(rawurlencode($shareText)) ?>"><?= icon('telegram', 18) ?></a>
+        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="فيسبوك" href="https://www.facebook.com/sharer/sharer.php?u=<?= e(rawurlencode($shareUrl)) ?>"><?= icon('facebook', 18) ?></a>
+        <button class="share-btn" type="button" aria-label="نسخ الرابط" data-copy="<?= e($shareUrl) ?>"><?= icon('link', 18) ?></button>
+      </div>
+      <div class="font-tools" aria-label="حجم الخط">
+        <button type="button" data-font-act="down" title="تصغير الخط">أ-</button>
+        <button type="button" data-font-act="reset" title="الحجم الافتراضي">أ</button>
+        <button type="button" data-font-act="up" title="تكبير الخط">أ+</button>
+      </div>
+    </div>
+
+    <?= ad_slot('article_top') ?>
+
+    <div class="article-body" id="article-body"><?= $bodyHtml ?></div>
+
+    <?php if ($albumPhotos): ?>
+      <section class="article-album">
+        <h3><?= icon('image', 19) ?> معرض الصور المرفق</h3>
+        <div class="photo-grid"><?php foreach ($albumPhotos as $m): ?><?= photo_tile($m) ?><?php endforeach; ?></div>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($video): ?>
+      <section class="article-video">
+        <h2><?= icon('video', 20) ?> فيديو مرفق: <?= e($video['title']) ?></h2>
+        <div class="video-frame"><?= video_embed_html($video) ?></div>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($tags): ?>
+      <div class="article-tags" aria-label="الوسوم">
+        <span class="tags-lbl"><?= icon('tag', 15) ?> الوسوم:</span>
+        <?php foreach ($tags as $t): ?><a class="tag-pill" href="<?= e(tag_url($t)) ?>">#<?= e($t['name']) ?></a><?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($n['source']): ?><p class="source">المصدر: <strong><?= e($n['source']) ?></strong></p><?php endif; ?>
+
+    <?= author_card($n) ?>
+  </article>
+
+  <aside class="layout-side">
+    <?= ad_slot('sidebar') ?>
+    <?php if ($mostRead): ?>
+    <div class="widget">
+      <?= section_head('الأكثر قراءة') ?>
+      <div class="rank-list"><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
+    </div>
+    <?php endif; ?>
+  </aside>
+</div>
+
+<?php if ($related): ?>
+<section class="container section">
+  <?= section_head('أخبار ذات صلة') ?>
+  <div class="news-grid news-grid-3"><?php foreach ($related as $r): ?><?= news_card($r) ?><?php endforeach; ?></div>
+</section>
+<?php endif; ?>
+
+<script>
+(function(){
+  var body=document.getElementById('article-body'), bar=document.getElementById('read-progress-bar');
+  if(body&&bar){
+    var upd=function(){
+      var r=body.getBoundingClientRect(), h=body.offsetHeight-window.innerHeight*0.5;
+      var p=h>0?Math.min(100,Math.max(0,((-r.top+120)/h)*100)):100;
+      bar.style.width=p+'%';
+    };
+    window.addEventListener('scroll',upd,{passive:true});upd();
+  }
+  if(body){
+    var sz=18;
+    try{var sv=parseInt(localStorage.getItem('newsroom_font')||'18',10);if(sv>=15&&sv<=24)sz=sv;}catch(e){}
+    var apply=function(){body.style.fontSize=sz+'px';try{localStorage.setItem('newsroom_font',String(sz));}catch(e){}};
+    apply();
+    document.querySelectorAll('[data-font-act]').forEach(function(b){
+      b.addEventListener('click',function(){
+        var a=b.getAttribute('data-font-act');
+        if(a==='up')sz=Math.min(24,sz+2);
+        else if(a==='down')sz=Math.max(15,sz-2);
+        else sz=18;
+        apply();
+      });
+    });
+  }
+})();
+</script>
+<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>

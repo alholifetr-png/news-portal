@@ -1,0 +1,113 @@
+(function () {
+  /* قائمة الجوال */
+  var navBtn = document.querySelector('[data-nav-toggle]');
+  var nav = document.getElementById('site-nav');
+  if (navBtn && nav) {
+    navBtn.addEventListener('click', function () {
+      var open = nav.classList.toggle('is-open');
+      navBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+        nav.classList.remove('is-open');
+        navBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  /* نسخ الروابط */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    var text = btn.getAttribute('data-copy') || '';
+    var done = function () {
+      btn.classList.add('is-done');
+      setTimeout(function () { btn.classList.remove('is-done'); }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(done);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (err) {}
+      document.body.removeChild(ta);
+      done();
+    }
+  });
+
+  /* عارض الصور (Lightbox) */
+  var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
+  if (!tiles.length) return;
+
+  var lb, lbImg, lbCap, lbCount, idx = 0, touchX = 0;
+
+  function buildLightbox() {
+    if (lb) return;
+    lb = document.createElement('div');
+    lb.className = 'lb';
+    lb.setAttribute('role', 'dialog');
+    lb.setAttribute('aria-modal', 'true');
+    lb.setAttribute('aria-label', 'عارض الصور');
+    lb.innerHTML =
+      '<span class="lb-count"></span>' +
+      '<button type="button" class="lb-close" aria-label="إغلاق">&times;</button>' +
+      '<button type="button" class="lb-prev" aria-label="السابق">&#8250;</button>' +
+      '<figure><img alt=""><figcaption></figcaption></figure>' +
+      '<button type="button" class="lb-next" aria-label="التالي">&#8249;</button>';
+    document.body.appendChild(lb);
+    lbImg = lb.querySelector('img');
+    lbCap = lb.querySelector('figcaption');
+    lbCount = lb.querySelector('.lb-count');
+
+    lb.querySelector('.lb-close').addEventListener('click', closeLb);
+    lb.querySelector('.lb-prev').addEventListener('click', function () { showLb(idx - 1); });
+    lb.querySelector('.lb-next').addEventListener('click', function () { showLb(idx + 1); });
+    lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+    lb.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener('touchend', function (e) {
+      var dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 45) showLb(dx > 0 ? idx - 1 : idx + 1);
+    }, { passive: true });
+  }
+
+  function showLb(i) {
+    if (!tiles.length) return;
+    idx = (i + tiles.length) % tiles.length;
+    var el = tiles[idx];
+    lbImg.src = el.getAttribute('href') || '';
+    lbCap.textContent = el.getAttribute('data-caption') || '';
+    lbCount.textContent = (idx + 1) + ' / ' + tiles.length;
+  }
+
+  function openLb(i) {
+    buildLightbox();
+    showLb(i);
+    lb.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLb() {
+    if (!lb) return;
+    lb.classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-lightbox]');
+    if (!a) return;
+    e.preventDefault();
+    var i = tiles.indexOf(a);
+    openLb(i >= 0 ? i : 0);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!lb || !lb.classList.contains('is-open')) return;
+    if (e.key === 'Escape') closeLb();
+    else if (e.key === 'ArrowRight') showLb(idx - 1);
+    else if (e.key === 'ArrowLeft') showLb(idx + 1);
+  });
+})();

@@ -1,0 +1,334 @@
+<?php
+declare(strict_types=1);
+
+function news_base_sql(): string
+{
+    return 'SELECT n.*, c.name AS category_name, c.slug AS category_slug, c.color AS category_color,
+                   m.path AS cover_path, m.thumb_path AS cover_thumb, m.width AS cover_w, m.height AS cover_h,
+                   u.name AS author_name, u.job_title AS author_title, u.bio AS author_bio, u.role AS author_role
+            FROM news n
+            LEFT JOIN categories c ON c.id = n.category_id
+            LEFT JOIN media m ON m.id = n.cover_id
+            LEFT JOIN users u ON u.id = n.author_id';
+}
+
+/** استعلام خفيف لقوائم الأخبار دون جلب كامل حقل body الضخم */
+function news_list_sql(): string
+{
+    return "SELECT n.id, n.title, n.slug, n.summary,
+                   CASE WHEN n.summary IS NOT NULL AND n.summary <> '' THEN '' ELSE SUBSTRING(n.body, 1, 900) END AS body,
+                   n.category_id, n.cover_id, n.video_id, n.author_id, n.source, n.status,
+                   n.is_featured, n.is_breaking, n.views, n.reject_note, n.published_at, n.created_at, n.updated_at, n.album_id,
+                   c.name AS category_name, c.slug AS category_slug, c.color AS category_color,
+                   m.path AS cover_path, m.thumb_path AS cover_thumb, m.width AS cover_w, m.height AS cover_h,
+                   u.name AS author_name
+            FROM news n
+            LEFT JOIN categories c ON c.id = n.category_id
+            LEFT JOIN media m ON m.id = n.cover_id
+            LEFT JOIN users u ON u.id = n.author_id";
+}
+
+function public_news_where(array $o): array
+{
+    $w = ["n.status = 'published'", 'n.published_at <= ?'];
+    $p = [now()];
+    if (!empty($o['category_id'])) {
+        $w[] = 'n.category_id = ?';
+        $p[] = (int)$o['category_id'];
+    }
+    if (!empty($o['author_id'])) {
+        $w[] = 'n.author_id = ?';
+        $p[] = (int)$o['author_id'];
+    }
+    if (!empty($o['tag_id'])) {
+        $w[] = 'EXISTS (SELECT 1 FROM news_tags nt WHERE nt.news_id = n.id AND nt.tag_id = ?)';
+        $p[] = (int)$o['tag_id'];
+    }
+    if (!empty($o['exclude'])) {
+        $ids = array_map('intval', (array)$o['exclude']);
+        $w[] = 'n.id NOT IN (' . in_placeholders($ids) . ')';
+        array_push($p, ...$ids);
+    }
+    if (!empty($o['featured'])) {
+        $w[] = 'n.is_featured = 1';
+    }
+    if (!empty($o['breaking'])) {
+        $w[] = 'n.is_breaking = 1';
+    }
+    if (!empty($o['since'])) {
+        $w[] = 'n.published_at >= ?';
+        $p[] = (string)$o['since'];
+    }
+    if (isset($o['q']) && $o['q'] !== '') {
+        $q = trim((string)$o['q']);
+        $words = array_values(array_filter(preg_split('/\s+/u', $q) ?: [], fn($x) => mb_strlen($x) >= 3));
+        if (db_driver() === 'mysql' && setting('has_fulltext') === '1' && $words) {
+            $bool = implode(' ', array_map(fn($x) => '+' . preg_replace('/[^\p{L}\p{N}]/u', '', $x) . '*', $words));
+            $like = '%' . like_escape($q) . '%';
+            $w[] = "(MATCH(n.title, n.summary, n.body) AGAINST(? IN BOOLEAN MODE) OR n.title LIKE ? ESCAPE '!')";
+            array_push($p, $bool, $like);
+        } else {
+            $like = '%' . like_escape($q) . '%';
+            $w[] = "(n.title LIKE ? ESCAPE '!' OR n.summary LIKE ? ESCAPE '!' OR n.body LIKE ? ESCAPE '!')";
+            array_push($p, $like, $like, $like);
+        }
+    }
+    return [implode(' AND ', $w), $p];
+}
+
+function public_news(array $o = []): array
+{
+    [$where, $params] = public_news_where($o);
+    $order = ($o['order'] ?? 'latest') === 'views'
+        ? 'n.views DESC, n.published_at DESC'
+        : 'n.published_at DESC, n.id DESC';
+    $sql = news_list_sql() . ' WHERE ' . $where . ' ORDER BY ' . $order;
+    if (isset($o['limit'])) {
+        $sql .= ' LIMIT ' . max(1, (int)$o['limit']) . ' OFFSET ' . max(0, (int)($o['offset'] ?? 0));
+    }
+    return db_all($sql, $params);
+}
+
+function public_news_count(array $o = []): int
+{
+    [$where, $params] = public_news_where($o);
+    return (int)db_val('SELECT COUNT(*) FROM news n WHERE ' . $where, $params);
+}
+
+function nav_categories(): array
+{
+    static $c = null;
+    if ($c === null) {
+        $c = cache_remember('nav_categories', 600, fn() => db_all('SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'));
+    }
+    return $c;
+}
+
+function all_categories(): array
+{
+    return db_all('SELECT * FROM categories ORDER BY sort_order ASC, id ASC');
+}
+
+function category_by_id(int $id): ?array
+{
+    return db_row('SELECT * FROM categories WHERE id = ?', [$id]);
+}
+
+function news_tags(int $newsId): array
+{
+    return db_all('SELECT t.* FROM tags t JOIN news_tags nt ON nt.tag_id = t.id WHERE nt.news_id = ? ORDER BY t.name ASC', [$newsId]);
+}
+
+function popular_tags(int $limit = 15): array
+{
+    return db_all('SELECT t.*, COUNT(nt.news_id) AS cnt FROM tags t JOIN news_tags nt ON nt.tag_id = t.id GROUP BY t.id ORDER BY cnt DESC, t.id DESC LIMIT ' . max(1, $limit));
+}
+
+function sync_news_tags(int $newsId, string $raw): void
+{
+    db_delete('news_tags', 'news_id = ?', [$newsId]);
+    $parts = array_unique(array_filter(array_map('trim', preg_split('/[,،]+/u', $raw) ?: []), fn($x) => $x !== ''));
+    foreach (array_slice($parts, 0, 12) as $name) {
+        $name = mb_substr($name, 0, 80);
+        $slug = slugify($name, 85);
+        $tid = (int)db_val('SELECT id FROM tags WHERE slug = ?', [$slug]);
+        if (!$tid) {
+            $tid = db_insert('tags', ['name' => $name, 'slug' => $slug, 'created_at' => now()]);
+        }
+        try {
+            dbq('INSERT INTO news_tags (news_id, tag_id) VALUES (?, ?)', [$newsId, $tid]);
+        } catch (Throwable $e) {
+        }
+    }
+}
+
+function save_news_revision(array $news, int $userId): void
+{
+    $id = (int)$news['id'];
+    db_insert('news_revisions', [
+        'news_id'    => $id,
+        'user_id'    => $userId,
+        'title'      => (string)$news['title'],
+        'summary'    => $news['summary'],
+        'body'       => (string)$news['body'],
+        'created_at' => now(),
+    ]);
+    $keep = db_all('SELECT id FROM news_revisions WHERE news_id = ? ORDER BY id DESC LIMIT 10', [$id]);
+    if (count($keep) === 10) {
+        $minId = (int)$keep[9]['id'];
+        db_delete('news_revisions', 'news_id = ? AND id < ?', [$id, $minId]);
+    }
+}
+
+function news_revisions(int $newsId): array
+{
+    return db_all('SELECT r.*, u.name AS uname FROM news_revisions r LEFT JOIN users u ON u.id = r.user_id WHERE r.news_id = ? ORDER BY r.id DESC LIMIT 10', [$newsId]);
+}
+
+function track_daily_view(): void
+{
+    try {
+        $d = date('Y-m-d');
+        if (db_driver() === 'sqlite') {
+            dbq('INSERT INTO daily_stats (stat_date, views) VALUES (?, 1) ON CONFLICT(stat_date) DO UPDATE SET views = views + 1', [$d]);
+        } else {
+            dbq('INSERT INTO daily_stats (stat_date, views) VALUES (?, 1) ON DUPLICATE KEY UPDATE views = views + 1', [$d]);
+        }
+    } catch (Throwable $e) {
+    }
+}
+
+function related_news(array $n, int $limit = 3): array
+{
+    $rel = [];
+    $id = (int)$n['id'];
+    $tags = db_all('SELECT tag_id FROM news_tags WHERE news_id = ?', [$id]);
+    if ($tags) {
+        $tids = array_map('intval', array_column($tags, 'tag_id'));
+        $ph = in_placeholders($tids);
+        $rel = db_all(
+            news_list_sql() . " WHERE n.status = 'published' AND n.published_at <= ? AND n.id <> ? AND EXISTS (SELECT 1 FROM news_tags nt WHERE nt.news_id = n.id AND nt.tag_id IN ({$ph})) ORDER BY n.published_at DESC LIMIT " . $limit,
+            array_merge([now(), $id], $tids)
+        );
+    }
+    if (count($rel) < $limit && !empty($n['category_id'])) {
+        $ex = array_merge([$id], array_column($rel, 'id'));
+        $rel = array_merge($rel, public_news(['category_id' => $n['category_id'], 'exclude' => $ex, 'limit' => $limit - count($rel)]));
+    }
+    if (count($rel) < $limit) {
+        $ex = array_merge([$id], array_column($rel, 'id'));
+        $rel = array_merge($rel, public_news(['exclude' => $ex, 'limit' => $limit - count($rel)]));
+    }
+    return $rel;
+}
+
+function latest_photos(int $n = 8): array
+{
+    return db_all('SELECT * FROM media ORDER BY created_at DESC, id DESC LIMIT ' . max(1, $n));
+}
+
+function albums_with_counts(): array
+{
+    return db_all(
+        'SELECT a.*,
+                (SELECT COUNT(*) FROM media m WHERE m.album_id = a.id) AS photos_count,
+                (SELECT COALESCE(
+                    (SELECT m2.thumb_path FROM media m2 WHERE m2.id = a.cover_media_id),
+                    (SELECT m3.thumb_path FROM media m3 WHERE m3.album_id = a.id ORDER BY m3.id DESC LIMIT 1))
+                ) AS cover_thumb
+         FROM albums a ORDER BY a.sort_order ASC, a.id DESC'
+    );
+}
+
+function video_albums_with_counts(bool $publicOnly = false): array
+{
+    $albums = db_all('SELECT * FROM video_albums ORDER BY sort_order ASC, id DESC');
+    if (!$albums) {
+        return [];
+    }
+    $cond = $publicOnly ? "album_id IS NOT NULL AND status = 'published' AND published_at <= ?" : 'album_id IS NOT NULL';
+    $videos = db_all("SELECT id, album_id, source, external_id, thumb_path FROM videos WHERE {$cond} ORDER BY id DESC", $publicOnly ? [now()] : []);
+    $counts = [];
+    $covers = [];
+    foreach ($videos as $v) {
+        $aid = (int)$v['album_id'];
+        $counts[$aid] = ($counts[$aid] ?? 0) + 1;
+        if (!isset($covers[$aid])) {
+            $covers[$aid] = video_thumb_url($v);
+        }
+    }
+    foreach ($albums as &$a) {
+        $aid = (int)$a['id'];
+        $a['videos_count'] = $counts[$aid] ?? 0;
+        $a['cover_url'] = !empty($a['cover_thumb']) ? upload_url($a['cover_thumb']) : ($covers[$aid] ?? '');
+    }
+    unset($a);
+    return $albums;
+}
+
+function latest_videos(int $n = 4, array $exclude = []): array
+{
+    $w = "status = 'published' AND published_at <= ?";
+    $p = [now()];
+    if ($exclude) {
+        $w .= ' AND id NOT IN (' . in_placeholders($exclude) . ')';
+        array_push($p, ...array_map('intval', $exclude));
+    }
+    return db_all("SELECT * FROM videos WHERE {$w} ORDER BY published_at DESC, id DESC LIMIT " . max(1, $n), $p);
+}
+
+function video_thumb_url(array $v): string
+{
+    if (!empty($v['thumb_path'])) {
+        return upload_url($v['thumb_path']);
+    }
+    if (($v['source'] ?? '') === 'youtube' && !empty($v['external_id'])) {
+        return 'https://img.youtube.com/vi/' . rawurlencode((string)$v['external_id']) . '/hqdefault.jpg';
+    }
+    if (($v['source'] ?? '') === 'dailymotion' && !empty($v['external_id'])) {
+        return 'https://www.dailymotion.com/thumbnail/video/' . rawurlencode((string)$v['external_id']);
+    }
+    return '';
+}
+
+function video_embed_html(array $v): string
+{
+    $src = $v['source'] ?? '';
+    if ($src === 'youtube' && !empty($v['external_id'])) {
+        return '<iframe src="https://www.youtube-nocookie.com/embed/' . e($v['external_id']) . '?rel=0" title="' . e($v['title']) . '" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    }
+    if ($src === 'vimeo' && !empty($v['external_id'])) {
+        return '<iframe src="https://player.vimeo.com/video/' . e($v['external_id']) . '" title="' . e($v['title']) . '" loading="lazy" allowfullscreen></iframe>';
+    }
+    if ($src === 'dailymotion' && !empty($v['external_id'])) {
+        return '<iframe src="https://www.dailymotion.com/embed/video/' . e($v['external_id']) . '" title="' . e($v['title']) . '" loading="lazy" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>';
+    }
+    if ($src === 'file' && !empty($v['file_path'])) {
+        $poster = video_thumb_url($v);
+        return '<video controls preload="metadata" playsinline' . ($poster ? ' poster="' . e($poster) . '"' : '') . '><source src="' . e(upload_url($v['file_path'])) . '"></video>';
+    }
+    return '';
+}
+
+function cover_img(array $row, string $size = 'thumb', string $alt = '', string $class = '', bool $eager = false): string
+{
+    $rel = $size === 'full' ? ($row['cover_path'] ?? null) : ($row['cover_thumb'] ?? null);
+    if ($rel) {
+        $dim = '';
+        if ($size === 'full' && !empty($row['cover_w']) && !empty($row['cover_h'])) {
+            $dim = ' width="' . (int)$row['cover_w'] . '" height="' . (int)$row['cover_h'] . '"';
+        }
+        $load = $eager ? 'loading="eager" fetchpriority="high" decoding="sync"' : 'loading="lazy" decoding="async"';
+        return '<img class="' . e($class) . '" src="' . e(upload_url($rel)) . '" alt="' . e($alt) . '" ' . $load . $dim . '>';
+    }
+    return '<span class="ph ' . e($class) . '" aria-hidden="true"></span>';
+}
+
+function cover_url(array $row, string $size = 'full'): string
+{
+    $rel = $size === 'full' ? ($row['cover_path'] ?? null) : ($row['cover_thumb'] ?? null);
+    return $rel ? upload_url($rel) : '';
+}
+
+function social_links(): array
+{
+    $defs = [
+        'x'         => ['إكس', 'x'],
+        'instagram' => ['إنستغرام', 'instagram'],
+        'youtube'   => ['يوتيوب', 'youtube'],
+        'facebook'  => ['فيسبوك', 'facebook'],
+        'telegram'  => ['تيليجرام', 'telegram'],
+        'whatsapp'  => ['واتساب', 'whatsapp'],
+        'tiktok'    => ['تيك توك', 'tiktok'],
+        'snapchat'  => ['سناب شات', 'snapchat'],
+        'linkedin'  => ['لينكدإن', 'linkedin'],
+    ];
+    $out = [];
+    foreach ($defs as $k => [$label, $ic]) {
+        $v = trim((string)setting('social_' . $k, ''));
+        if ($v !== '' && preg_match('~^https?://~i', $v)) {
+            $out[] = ['label' => $label, 'icon' => $ic, 'url' => $v];
+        }
+    }
+    return $out;
+}

@@ -1,0 +1,49 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/includes/bootstrap.php';
+$user = require_login_json();
+
+if (!is_post()) {
+    json_out(['ok' => false, 'error' => 'طريقة الطلب غير مسموحة.'], 405);
+}
+csrf_guard(true);
+if (!can('media.upload')) {
+    json_out(['ok' => false, 'error' => 'ليست لديك صلاحية الرفع.'], 403);
+}
+
+$albumId = post_int('album_id');
+if ($albumId && !db_val('SELECT COUNT(*) FROM albums WHERE id = ?', [$albumId])) {
+    $albumId = 0;
+}
+
+$files = normalize_files($_FILES['files'] ?? ($_FILES['file'] ?? []));
+if (!$files) {
+    json_out(['ok' => false, 'error' => 'لم يصل أي ملف. قد يتجاوز الحجم الحد المسموح في السيرفر.'], 400);
+}
+if (count($files) > 30) {
+    json_out(['ok' => false, 'error' => 'الحد الأقصى 30 صورة في المرة الواحدة.'], 400);
+}
+
+$items = [];
+$errors = [];
+foreach ($files as $f) {
+    $name = (string)($f['name'] ?? 'ملف');
+    try {
+        $r = save_uploaded_image($f);
+        $id = db_insert('media', [
+            'title' => $r['title'], 'alt' => $r['title'], 'caption' => null, 'path' => $r['path'], 'thumb_path' => $r['thumb'],
+            'width' => $r['width'], 'height' => $r['height'], 'size' => $r['size'], 'mime' => $r['mime'],
+            'album_id' => $albumId ?: null, 'uploaded_by' => (int)$user['id'], 'created_at' => now(),
+        ]);
+        log_activity('media.upload', 'media', $id, $r['title']);
+        $items[] = [
+            'id' => $id, 'title' => $r['title'], 'alt' => $r['title'],
+            'url' => upload_url($r['path']), 'thumb' => upload_url($r['thumb']),
+            'width' => $r['width'], 'height' => $r['height'],
+        ];
+    } catch (Throwable $e) {
+        $errors[] = $name . ': ' . $e->getMessage();
+    }
+}
+
+json_out(['ok' => $items !== [], 'items' => $items, 'errors' => $errors, 'error' => $items ? '' : ($errors[0] ?? 'فشل الرفع.')], $items ? 200 : 422);

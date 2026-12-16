@@ -1,0 +1,438 @@
+<?php
+declare(strict_types=1);
+
+function e($v): string
+{
+    return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function cfg(string $key, $default = null)
+{
+    $c = $GLOBALS['CONFIG'] ?? [];
+    return $c[$key] ?? $default;
+}
+
+function is_https(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+        || ((string)($_SERVER['SERVER_PORT'] ?? '') === '443');
+}
+
+function detect_base_path(): string
+{
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+    $c = cfg('base_path');
+    if (is_string($c)) {
+        return $cached = rtrim($c, '/');
+    }
+    $root = str_replace('\\', '/', (string)realpath(APP_ROOT));
+    $dr = (string)($_SERVER['DOCUMENT_ROOT'] ?? '');
+    $doc = $dr !== '' ? str_replace('\\', '/', (string)realpath($dr)) : '';
+    if ($doc !== '' && $root !== '' && strpos($root, $doc) === 0) {
+        return $cached = rtrim(substr($root, strlen($doc)), '/');
+    }
+    $dir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+    $dir = (string)preg_replace('~/(admin|staff|install|api)$~', '', $dir);
+    return $cached = ($dir === '/' || $dir === '.' ? '' : rtrim($dir, '/'));
+}
+
+function url(string $path = ''): string
+{
+    return detect_base_path() . '/' . ltrim($path, '/');
+}
+
+function asset(string $path): string
+{
+    $f = APP_ROOT . '/assets/' . $path;
+    $v = is_file($f) ? (string)filemtime($f) : APP_VERSION;
+    return url('assets/' . $path) . '?v=' . $v;
+}
+
+function upload_url(?string $rel): string
+{
+    return $rel ? url('uploads/' . ltrim($rel, '/')) : '';
+}
+
+function site_origin(): string
+{
+    $s = trim((string)setting('site_url', ''));
+    if ($s !== '' && preg_match('~^https?://~i', $s)) {
+        return rtrim($s, '/');
+    }
+    $host = preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    return (is_https() ? 'https' : 'http') . '://' . $host;
+}
+
+function abs_url(string $path): string
+{
+    if (preg_match('~^https?://~i', $path)) {
+        return $path;
+    }
+    return site_origin() . ($path !== '' && $path[0] === '/' ? $path : '/' . $path);
+}
+
+function redirect(string $to, int $code = 302): never
+{
+    if (!preg_match('~^https?://~i', $to)) {
+        $to = (string)preg_replace('~^[/\\\\]{2,}~', '/', $to);
+        if ($to === '' || $to[0] !== '/') {
+            $to = url($to);
+        }
+    }
+    header('Location: ' . $to, true, $code);
+    exit;
+}
+
+function redirect_self(): never
+{
+    redirect((string)($_SERVER['REQUEST_URI'] ?? url('')));
+}
+
+function pretty_urls(): bool
+{
+    return (bool)cfg('pretty_urls', false);
+}
+
+function news_url(array $n): string
+{
+    $id = (int)$n['id'];
+    if (pretty_urls()) {
+        return url('news/' . $id . '-' . rawurlencode((string)($n['slug'] ?? '')));
+    }
+    return url('article.php?id=' . $id);
+}
+
+function category_url(array $c): string
+{
+    $id = (int)$c['id'];
+    $slug = (string)($c['slug'] ?? $c['category_slug'] ?? '');
+    return pretty_urls() ? url('category/' . $id . '-' . rawurlencode($slug)) : url('category.php?id=' . $id);
+}
+
+function album_url(array $a): string
+{
+    $id = (int)$a['id'];
+    return pretty_urls() ? url('gallery/' . $id . '-' . rawurlencode((string)($a['slug'] ?? ''))) : url('gallery.php?album=' . $id);
+}
+
+function video_album_url(array $a): string
+{
+    return url('videos.php?album=' . (int)$a['id']);
+}
+
+function video_url(array $v): string
+{
+    $id = (int)$v['id'];
+    return pretty_urls() ? url('video/' . $id) : url('video.php?id=' . $id);
+}
+
+function tag_url(array $t): string
+{
+    return url('tag.php?id=' . (int)$t['id']);
+}
+
+function author_url(array $u): string
+{
+    return url('author.php?id=' . (int)$u['id']);
+}
+
+function is_post(): bool
+{
+    return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+}
+
+function post_str(string $k, string $d = ''): string
+{
+    $v = $_POST[$k] ?? $d;
+    return is_string($v) ? trim($v) : $d;
+}
+
+function get_str(string $k, string $d = ''): string
+{
+    $v = $_GET[$k] ?? $d;
+    return is_string($v) ? trim($v) : $d;
+}
+
+function post_int(string $k, int $d = 0): int
+{
+    return isset($_POST[$k]) && is_scalar($_POST[$k]) ? (int)$_POST[$k] : $d;
+}
+
+function get_int(string $k, int $d = 0): int
+{
+    return isset($_GET[$k]) && is_scalar($_GET[$k]) ? (int)$_GET[$k] : $d;
+}
+
+function client_ip(): string
+{
+    return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+}
+
+function flash(string $type, string $msg): void
+{
+    $_SESSION['flash'][] = ['t' => $type, 'm' => $msg];
+}
+
+function pull_flashes(): array
+{
+    $f = $_SESSION['flash'] ?? [];
+    unset($_SESSION['flash']);
+    return $f;
+}
+
+function json_out(array $data, int $code = 200): never
+{
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function slugify(string $s, int $max = 80): string
+{
+    $s = mb_strtolower(trim($s));
+    $s = (string)preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $s);
+    $s = (string)preg_replace('/[^\p{L}\p{N}]+/u', '-', $s);
+    $s = trim($s, '-');
+    if (mb_strlen($s) > $max) {
+        $s = trim(mb_substr($s, 0, $max), '-');
+    }
+    return $s !== '' ? $s : 'item';
+}
+
+function plain_text(string $html): string
+{
+    $html = str_ireplace(['</p>', '<br>', '<br/>', '<br />', '</li>', '</h2>', '</h3>', '</h4>', '</div>', '</blockquote>'], ' ', $html);
+    $t = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return trim((string)preg_replace('/\s+/u', ' ', $t));
+}
+
+function str_limit(string $html, int $n = 140): string
+{
+    $s = plain_text($html);
+    return mb_strlen($s) > $n ? rtrim(mb_substr($s, 0, $n - 1)) . '…' : $s;
+}
+
+function inject_mid_article(string $html, string $insert): string
+{
+    if (trim($insert) === '') {
+        return $html;
+    }
+    $count = 0;
+    return (string)preg_replace_callback('~</p>~i', function ($m) use (&$count, $insert) {
+        $count++;
+        return $count === 2 ? $m[0] . "\n" . $insert : $m[0];
+    }, $html, 2);
+}
+
+function reading_time(string $html): int
+{
+    $t = plain_text($html);
+    if ($t === '') {
+        return 1;
+    }
+    $words = count(preg_split('/\s+/u', $t) ?: []);
+    return max(1, (int)ceil($words / 180));
+}
+
+function format_bytes(int $b): string
+{
+    if ($b >= 1048576) {
+        return round($b / 1048576, 1) . ' م.ب';
+    }
+    if ($b >= 1024) {
+        return round($b / 1024) . ' ك.ب';
+    }
+    return $b . ' بايت';
+}
+
+function format_num($n): string
+{
+    $n = (int)$n;
+    if ($n >= 1000000) {
+        return round($n / 1000000, 1) . ' مليون';
+    }
+    if ($n >= 10000) {
+        return round($n / 1000, 1) . ' ألف';
+    }
+    return number_format($n);
+}
+
+function ar_months(): array
+{
+    return ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+}
+
+function ar_days(): array
+{
+    return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+}
+
+function to_ts($dt): int
+{
+    if ($dt instanceof DateTimeInterface) {
+        return $dt->getTimestamp();
+    }
+    if (is_int($dt)) {
+        return $dt;
+    }
+    $t = strtotime((string)$dt);
+    return $t === false ? 0 : $t;
+}
+
+function ar_time($dt): string
+{
+    $ts = to_ts($dt);
+    $h = (int)date('G', $ts);
+    $h12 = ($h % 12) ?: 12;
+    return $h12 . ':' . date('i', $ts) . ' ' . ($h >= 12 ? 'م' : 'ص');
+}
+
+function ar_date($dt, bool $withTime = false): string
+{
+    $ts = to_ts($dt);
+    if (!$ts) {
+        return '';
+    }
+    $m = ar_months();
+    $s = (int)date('j', $ts) . ' ' . $m[(int)date('n', $ts)] . ' ' . date('Y', $ts);
+    return $withTime ? $s . ' - ' . ar_time($ts) : $s;
+}
+
+function ar_full_date(?int $ts = null): string
+{
+    $ts = $ts ?? time();
+    $s = ar_days()[(int)date('w', $ts)] . '، ' . ar_date($ts);
+    if (class_exists('IntlDateFormatter')) {
+        try {
+            $f = new IntlDateFormatter('ar_SA@calendar=islamic-umalqura', IntlDateFormatter::LONG, IntlDateFormatter::NONE, date_default_timezone_get(), IntlDateFormatter::TRADITIONAL, 'd MMMM y');
+            $h = $f->format($ts);
+            if (is_string($h) && $h !== '') {
+                $s .= ' م  |  ' . $h;
+            }
+        } catch (Throwable $e) {
+        }
+    }
+    return $s;
+}
+
+function ar_unit(int $n, string $one, string $two, string $few, string $many): string
+{
+    if ($n === 1) {
+        return $one;
+    }
+    if ($n === 2) {
+        return $two;
+    }
+    return $n . ' ' . ($n >= 3 && $n <= 10 ? $few : $many);
+}
+
+function time_ago($dt): string
+{
+    $ts = to_ts($dt);
+    if (!$ts) {
+        return '';
+    }
+    $d = time() - $ts;
+    if ($d < 0) {
+        return ar_date($ts);
+    }
+    if ($d < 60) {
+        return 'الآن';
+    }
+    if ($d < 3600) {
+        return 'منذ ' . ar_unit((int)floor($d / 60), 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة');
+    }
+    if ($d < 86400) {
+        return 'منذ ' . ar_unit((int)floor($d / 3600), 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
+    }
+    if ($d < 86400 * 30) {
+        return 'منذ ' . ar_unit((int)floor($d / 86400), 'يوم', 'يومين', 'أيام', 'يومًا');
+    }
+    return ar_date($ts);
+}
+
+function paginate(int $total, int $perPage, int $page): array
+{
+    $perPage = max(1, $perPage);
+    $pages = max(1, (int)ceil($total / $perPage));
+    $page = min(max(1, $page), $pages);
+    return ['total' => $total, 'perPage' => $perPage, 'pages' => $pages, 'page' => $page, 'offset' => ($page - 1) * $perPage];
+}
+
+function page_link(int $page, array $drop = []): string
+{
+    $q = $_GET;
+    foreach ($drop as $k) {
+        unset($q[$k]);
+    }
+    if ($page <= 1) {
+        unset($q['page']);
+    } else {
+        $q['page'] = $page;
+    }
+    $path = (string)strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?');
+    return $path . ($q ? '?' . http_build_query($q) : '');
+}
+
+function pagination(array $p, array $drop = []): string
+{
+    if ($p['pages'] <= 1) {
+        return '';
+    }
+    $cur = $p['page'];
+    $last = $p['pages'];
+    $set = array_unique(array_filter([1, 2, $cur - 1, $cur, $cur + 1, $last - 1, $last], fn($x) => $x >= 1 && $x <= $last));
+    sort($set);
+    $h = '<nav class="pager" aria-label="التنقل بين الصفحات">';
+    if ($cur > 1) {
+        $h .= '<a class="pager-nav" rel="prev" href="' . e(page_link($cur - 1, $drop)) . '">' . icon('chevron-right', 16) . '<span>السابق</span></a>';
+    }
+    $prev = 0;
+    foreach ($set as $n) {
+        if ($prev && $n - $prev > 1) {
+            $h .= '<span class="pager-gap">…</span>';
+        }
+        $h .= $n === $cur
+            ? '<span class="pager-num is-current" aria-current="page">' . $n . '</span>'
+            : '<a class="pager-num" href="' . e(page_link($n, $drop)) . '">' . $n . '</a>';
+        $prev = $n;
+    }
+    if ($cur < $last) {
+        $h .= '<a class="pager-nav" rel="next" href="' . e(page_link($cur + 1, $drop)) . '"><span>التالي</span>' . icon('chevron-left', 16) . '</a>';
+    }
+    return $h . '</nav>';
+}
+
+function status_label(string $s): string
+{
+    return ['draft' => 'مسودة', 'pending' => 'بانتظار المراجعة', 'published' => 'منشور', 'archived' => 'مؤرشف', 'scheduled' => 'مجدول'][$s] ?? $s;
+}
+
+function status_class(string $s): string
+{
+    return ['draft' => 'b-gray', 'pending' => 'b-amber', 'published' => 'b-green', 'archived' => 'b-slate', 'scheduled' => 'b-blue'][$s] ?? 'b-gray';
+}
+
+function role_label(string $r): string
+{
+    return ['admin' => 'المدير', 'editor' => 'محرر', 'reporter' => 'مراسل'][$r] ?? $r;
+}
+
+function news_display_status(array $n): string
+{
+    if (($n['status'] ?? '') === 'published' && !empty($n['published_at']) && strtotime((string)$n['published_at']) > time()) {
+        return 'scheduled';
+    }
+    return (string)($n['status'] ?? 'draft');
+}
+
+function random_name(): string
+{
+    return bin2hex(random_bytes(10));
+}

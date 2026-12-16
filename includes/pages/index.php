@@ -1,0 +1,149 @@
+<?php
+declare(strict_types=1);
+if (!defined('PANEL')) {
+    http_response_code(404);
+    exit;
+}
+require_once dirname(__DIR__) . '/bootstrap.php';
+$user = require_panel(PANEL);
+$isAdmin = $user['role'] === 'admin';
+$seeAll = can('news.view_all');
+$uid = (int)$user['id'];
+
+$scope = $seeAll ? '1=1' : 'author_id = ' . $uid;
+$count = fn(string $extra) => (int)db_val("SELECT COUNT(*) FROM news WHERE {$scope} AND {$extra}");
+
+$stats = [
+    'published' => $count("status = 'published' AND published_at <= '" . now() . "'"),
+    'pending' => $count("status = 'pending'"),
+    'draft' => $count("status = 'draft'"),
+    'views' => (int)db_val("SELECT COALESCE(SUM(views),0) FROM news WHERE {$scope}"),
+];
+$photos = (int)db_val('SELECT COUNT(*) FROM media');
+$videos = (int)db_val('SELECT COUNT(*) FROM videos');
+
+$attention = [];
+if ($seeAll) {
+    $attention = db_all(news_list_sql() . " WHERE n.status = 'pending' ORDER BY n.updated_at DESC LIMIT 6");
+} else {
+    $attention = db_all(news_list_sql() . " WHERE n.author_id = ? AND n.status = 'draft' AND n.reject_note IS NOT NULL AND n.reject_note <> '' ORDER BY n.updated_at DESC LIMIT 6", [$uid]);
+}
+
+$recent = db_all(news_list_sql() . ($seeAll ? '' : ' WHERE n.author_id = ' . $uid) . ' ORDER BY n.updated_at DESC LIMIT 8');
+$top = db_all(news_list_sql() . " WHERE n.status = 'published'" . ($seeAll ? '' : ' AND n.author_id = ' . $uid) . ' ORDER BY n.views DESC LIMIT 5');
+
+$days = [];
+$viewDays = [];
+for ($i = 13; $i >= 0; $i--) {
+    $k = date('Y-m-d', strtotime("-{$i} day"));
+    $days[$k] = 0;
+    $viewDays[$k] = 0;
+}
+$rows = db_all("SELECT published_at FROM news WHERE {$scope} AND status = 'published' AND published_at >= ?", [date('Y-m-d 00:00:00', strtotime('-13 day'))]);
+foreach ($rows as $r) {
+    $d = substr((string)$r['published_at'], 0, 10);
+    if (isset($days[$d])) {
+        $days[$d]++;
+    }
+}
+$maxDay = max(1, max($days));
+
+if ($isAdmin) {
+    foreach (db_all('SELECT stat_date, views FROM daily_stats WHERE stat_date >= ?', [date('Y-m-d', strtotime('-13 day'))]) as $vr) {
+        if (isset($viewDays[$vr['stat_date']])) {
+            $viewDays[$vr['stat_date']] = (int)$vr['views'];
+        }
+    }
+}
+$maxView = max(1, max($viewDays));
+
+$activity = $isAdmin ? db_all('SELECT a.*, u.name AS uname FROM activity_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8') : [];
+
+panel_begin('لوحة المعلومات', 'dashboard');
+?>
+<section class="welcome">
+  <div>
+    <h2>أهلاً <?= e(explode(' ', trim((string)$user['name']))[0]) ?> 👋</h2>
+    <p><?= $isAdmin ? 'نظرة شاملة على نشاط الموقع والفريق اليوم.' : ($seeAll ? 'إليك الأخبار التي تنتظر مراجعتك ونشاط الفريق.' : 'تابع أخبارك وحالتها وابدأ بكتابة خبر جديد.') ?></p>
+  </div>
+  <a class="btn btn-gold" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a>
+</section>
+
+<section class="stats">
+  <?= stat_card('خبر منشور', $stats['published'], 'check', 'green', panel_url('news.php?status=published')) ?>
+  <?= stat_card($seeAll ? 'بانتظار المراجعة' : 'قيد المراجعة', $stats['pending'], 'clock', 'amber', panel_url('news.php?status=pending')) ?>
+  <?= stat_card('مسودات', $stats['draft'], 'edit', 'slate', panel_url('news.php?status=draft')) ?>
+  <?= stat_card('إجمالي المشاهدات', $stats['views'], 'eye', 'gold') ?>
+  <?= stat_card('صورة في المكتبة', $photos, 'image', 'blue', panel_url('media.php')) ?>
+  <?= stat_card('فيديو', $videos, 'video', 'purple', panel_url('videos.php')) ?>
+</section>
+
+<div class="grid-2">
+  <section class="panel-card">
+    <div class="card-head"><h3><?= $isAdmin ? 'المشاهدات اليومية (14 يوماً)' : 'الأخبار المنشورة خلال 14 يوماً' ?></h3></div>
+    <?php $chart = $isAdmin ? $viewDays : $days; $maxV = $isAdmin ? $maxView : $maxDay; ?>
+    <div class="bars" role="img" aria-label="مخطط النشاط اليومي">
+      <?php foreach ($chart as $d => $c): ?>
+        <div class="bar-col" title="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
+          <span class="bar-val"><?= $c ? e(format_num($c)) : '' ?></span>
+          <span class="bar-fill" style="height:<?= (int)round($c / $maxV * 100) ?>%"></span>
+          <span class="bar-lbl"><?= (int)date('j', strtotime($d)) ?></span>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+
+  <section class="panel-card">
+    <div class="card-head"><h3><?= $seeAll ? 'تحتاج مراجعتك' : 'أخبار أُعيدت للتعديل' ?></h3></div>
+    <?php if ($attention): ?>
+      <ul class="plain-list">
+        <?php foreach ($attention as $n): ?>
+          <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><b><?= e($n['title']) ?></b><small><?= e($n['author_name']) ?> · <?= e(time_ago($n['updated_at'])) ?><?= !$seeAll && $n['reject_note'] ? ' · ملاحظة: ' . e(str_limit((string)$n['reject_note'], 60)) : '' ?></small></a></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php else: ?>
+      <p class="muted-center"><?= icon('check', 28) ?><br>لا شيء ينتظر إجراءً الآن.</p>
+    <?php endif; ?>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="panel-card">
+    <div class="card-head"><h3>آخر النشاط على الأخبار</h3><a href="<?= e(panel_url('news.php')) ?>">عرض الكل</a></div>
+    <?php if ($recent): ?>
+    <table class="table table-compact">
+      <tbody>
+      <?php foreach ($recent as $n): $ds = news_display_status($n); ?>
+        <tr>
+          <td><a class="t-title" href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><?= e(str_limit((string)$n['title'], 70)) ?></a><small class="t-sub"><?= e($n['author_name']) ?> · <?= e(time_ago($n['updated_at'])) ?></small></td>
+          <td class="t-end"><?= status_badge($ds) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+    <?php else: ?><p class="muted-center">لا توجد أخبار بعد. ابدأ بإضافة أول خبر.</p><?php endif; ?>
+  </section>
+
+  <section class="panel-card">
+    <div class="card-head"><h3>الأكثر مشاهدة</h3></div>
+    <?php if ($top): ?>
+      <ol class="top-list">
+        <?php foreach ($top as $i => $n): ?>
+          <li><span class="top-n"><?= $i + 1 ?></span><a href="<?= e(news_url($n)) ?>" target="_blank" rel="noopener"><?= e(str_limit((string)$n['title'], 62)) ?></a><span class="top-v"><?= icon('eye', 14) ?> <?= e(format_num($n['views'])) ?></span></li>
+        <?php endforeach; ?>
+      </ol>
+    <?php else: ?><p class="muted-center">لا توجد بيانات مشاهدات بعد.</p><?php endif; ?>
+  </section>
+</div>
+
+<?php if ($isAdmin && $activity): ?>
+<section class="panel-card">
+  <div class="card-head"><h3>آخر نشاط الفريق</h3><a href="<?= e(panel_url('activity.php')) ?>">السجل الكامل</a></div>
+  <ul class="timeline">
+    <?php foreach ($activity as $a): ?>
+      <li><span class="dot"></span><div><b><?= e($a['uname'] ?: 'النظام') ?></b> — <?= e(activity_label((string)$a['action'])) ?><?= $a['details'] ? ': ' . e(str_limit((string)$a['details'], 70)) : '' ?><small><?= e(time_ago($a['created_at'])) ?></small></div></li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
+<?php panel_end(); ?>

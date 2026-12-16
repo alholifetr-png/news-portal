@@ -1,0 +1,17 @@
+<script>
+(function(){
+  try{if(localStorage.getItem('newsroom_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}
+  document.addEventListener('click',function(ev){
+    var b=ev.target&&ev.target.closest?ev.target.closest('[data-theme-toggle]'):null;
+    if(!b)return;
+    var d=document.documentElement.getAttribute('data-theme')!=='dark';
+    if(d)document.documentElement.setAttribute('data-theme','dark');else document.documentElement.removeAttribute('data-theme');
+    b.setAttribute('aria-pressed',d?'true':'false');
+    try{localStorage.setItem('newsroom_theme',d?'dark':'light');}catch(e){}
+  });
+  document.addEventListener('DOMContentLoaded',function(){
+    var d=document.documentElement.getAttribute('data-theme')==='dark';
+    document.querySelectorAll('[data-theme-toggle]').forEach(function(b){b.setAttribute('aria-pressed',d?'true':'false');});
+  });
+})();
+</script>
