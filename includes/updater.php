@@ -1,502 +1,575 @@
 <?php
 declare(strict_types=1);
 
-/**
- * نظام التحديث عبر GitHub Releases.
- *
- * التدفق: فحص الإصدار الأحدث ← تنزيل الحزمة والتحقق من التوقيع (Ed25519) وبصمات الملفات
- *         ← نسخة احتياطية (الكود + قاعدة البيانات) ← وضع الصيانة ← استبدال الملفات ذرّياً
- *         ← (عند الفشل: تراجع تلقائي عن الكود) ← إعادة توجيه لطلب جديد لتشغيل ترقية قاعدة البيانات.
- */
+/* ============================================================
+ *  التحديث عبر GitHub Releases + التحقق بتوقيع Ed25519 + الباك آب والاسترجاع التلقائي
+ * ============================================================ */
 
-const UPD_PROTECTED_DIRS = ['uploads', 'cache', 'backups', 'database', 'install'];
-const UPD_PROTECTED_FILES = ['includes/config.php', 'includes/installed.lock', 'assets/css/custom.css', '.htaccess', 'release.key'];
-const UPD_MAX_UNPACKED = 200 * 1024 * 1024;
-
-function upd_repo(): string
+function updater_backups_dir(): string
 {
-    $r = trim((string)cfg('update_repo', APP_UPDATE_REPO));
-    return preg_match('~^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$~', $r) && $r !== 'OWNER/REPO' ? $r : '';
-}
-
-function upd_api_url(): string
-{
-    $o = trim((string)cfg('update_api_url', ''));
-    if ($o !== '') {
-        return $o;
+    $dir = APP_ROOT . '/cache/backups';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
     }
-    $r = upd_repo();
-    return $r === '' ? '' : 'https://api.github.com/repos/' . $r . '/releases/latest';
-}
-
-function upd_pubkey(): string
-{
-    return trim((string)cfg('update_pubkey', APP_UPDATE_PUBKEY));
-}
-
-function upd_is_protected(string $rel): bool
-{
-    $rel = ltrim(str_replace('\\', '/', $rel), '/');
-    if (in_array($rel, UPD_PROTECTED_FILES, true)) {
-        return true;
-    }
-    $first = explode('/', $rel, 2)[0];
-    return in_array($first, UPD_PROTECTED_DIRS, true);
-}
-
-function upd_safe_rel(string $rel): bool
-{
-    return $rel !== '' && $rel[0] !== '/' && strpos($rel, "\0") === false && strpos($rel, '\\') === false
-        && strpos($rel, '..') === false && !preg_match('~^[A-Za-z]:~', $rel);
-}
-
-/** طلب HTTP بسيط. يعيد [رمز الحالة, النص] أو يكتب في ملف عند تمرير $dest. */
-function upd_http(string $url, int $timeout = 10, ?string $dest = null): array
-{
-    if (!function_exists('curl_init')) {
-        return [0, 'امتداد curl غير مفعّل.'];
-    }
-    $isLocal = !preg_match('~^https://~i', $url);
-    if ($isLocal && !cfg('update_api_url')) {
-        return [0, 'يُسمح بروابط HTTPS فقط.'];
-    }
-    $ch = curl_init($url);
-    $fp = null;
-    $opts = [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5,
-        CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => $timeout,
-        CURLOPT_USERAGENT => 'NewsPortal-Updater/' . APP_VERSION,
-        CURLOPT_HTTPHEADER => ['Accept: application/vnd.github+json, application/octet-stream, */*'],
-    ];
-    if (!$isLocal) {
-        $opts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
-        $opts[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
-    }
-    if ($dest !== null) {
-        $fp = fopen($dest, 'wb');
-        if (!$fp) {
-            return [0, 'تعذّر إنشاء ملف التنزيل.'];
+    if (is_dir($dir) && is_writable($dir)) {
+        if (!is_file($dir . '/.htaccess')) {
+            @file_put_contents($dir . '/.htaccess', "Deny from all\n");
         }
-        $opts[CURLOPT_FILE] = $fp;
-        $opts[CURLOPT_RETURNTRANSFER] = false;
+        if (!is_file($dir . '/index.html')) {
+            @file_put_contents($dir . '/index.html', '');
+        }
     }
-    curl_setopt_array($ch, $opts);
-    $body = curl_exec($ch);
+    return $dir;
+}
+
+function updater_valid_repo(string $repo): bool
+{
+    return preg_match('/^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/', trim($repo)) === 1;
+}
+
+function updater_repo(): string
+{
+    $cfgRepo = trim((string)cfg('update_repo', ''));
+    if ($cfgRepo !== '' && updater_valid_repo($cfgRepo)) {
+        return $cfgRepo;
+    }
+    $constRepo = defined('APP_UPDATE_REPO') ? trim((string)APP_UPDATE_REPO) : '';
+    return updater_valid_repo($constRepo) ? $constRepo : '';
+}
+
+function updater_pubkey_bytes(): ?string
+{
+    if (!defined('APP_UPDATE_PUBKEY') || !function_exists('sodium_crypto_sign_verify_detached')) {
+        return null;
+    }
+    $pubStr = trim((string)APP_UPDATE_PUBKEY);
+    if ($pubStr === '') {
+        return null;
+    }
+    if (preg_match('/^[0-9a-fA-F]{64}$/', $pubStr)) {
+        return hex2bin($pubStr) ?: null;
+    }
+    $raw = base64_decode($pubStr, true);
+    if ($raw !== false && strlen($raw) === SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+        return $raw;
+    }
+    return null;
+}
+
+function updater_verify_signature(string $zipPath, ?string $sigContent): void
+{
+    $pub = updater_pubkey_bytes();
+    if ($pub === null) {
+        return;
+    }
+    if ($sigContent === null || trim($sigContent) === '') {
+        throw new RuntimeException('حزمة التحديث غير موقّعة رقمياً (ملف .sig مفقود).');
+    }
+
+    $sig = null;
+    $trimmed = trim($sigContent);
+    if (strlen($sigContent) === SODIUM_CRYPTO_SIGN_BYTES) {
+        $sig = $sigContent;
+    } elseif (preg_match('/^[0-9a-fA-F]{128}$/', $trimmed)) {
+        $sig = hex2bin($trimmed) ?: null;
+    } else {
+        $dec = base64_decode($trimmed, true);
+        if ($dec !== false && strlen($dec) === SODIUM_CRYPTO_SIGN_BYTES) {
+            $sig = $dec;
+        }
+    }
+
+    if ($sig === null || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) {
+        throw new RuntimeException('توقيع الحزمة (Ed25519) غير صالح.');
+    }
+    $data = (string)file_get_contents($zipPath);
+    if (!sodium_crypto_sign_verify_detached($sig, $data, $pub)) {
+        throw new RuntimeException('فشل التحقق من توقيع الحزمة الرقمي! تم رفض التحديث لحماية النظام.');
+    }
+}
+
+function updater_check(bool $force = false): ?array
+{
+    $repo = updater_repo();
+    if ($repo === '') {
+        return null;
+    }
+
+    $cacheKey = 'github_release_' . md5($repo);
+    if (!$force) {
+        $cached = cache_get($cacheKey, 21600);
+        if (is_array($cached)) {
+            return $cached;
+        }
+    }
+
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'error' => 'إضافة cURL غير مفعّلة على السيرفر.'];
+    }
+
+    $token = trim((string)setting('github_token', ''));
+    $headers = [
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+    ];
+    if ($token !== '') {
+        $headers[] = 'Authorization: Bearer ' . $token;
+    }
+
+    $ch = curl_init('https://api.github.com/repos/' . $repo . '/releases/latest');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
+        CURLOPT_HTTPHEADER     => $headers,
+    ]);
+    $res = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
     curl_close($ch);
-    if ($fp) {
-        fclose($fp);
+
+    if ($err || !$res || $code >= 400) {
+        $msg = $code === 404 ? 'لم يُعثر على إصدارات (Releases) في المستودع.' : ("تعذّر الاتصال بـ GitHub (HTTP {$code}) " . $err);
+        $out = ['ok' => false, 'error' => $msg, 'checked_at' => now()];
+        if (!$force) {
+            cache_set($cacheKey, $out);
+        }
+        return $out;
     }
-    if ($body === false && $err !== '') {
-        return [0, $err];
+
+    $data = json_decode((string)$res, true);
+    if (!is_array($data) || empty($data['tag_name'])) {
+        return ['ok' => false, 'error' => 'استجابة غير صالحة من GitHub.', 'checked_at' => now()];
     }
-    return [$code, $dest !== null ? '' : (string)$body];
-}
 
-function upd_cache_file(): string
-{
-    return APP_ROOT . '/cache/update_check.json';
-}
+    $tag = (string)$data['tag_name'];
+    $ver = ltrim($tag, 'vV ');
+    $downloadUrl = (string)($data['zipball_url'] ?? '');
+    $sigUrl = '';
 
-/** يقرأ نتيجة الفحص المخزّنة دون اتصال بالشبكة. */
-function upd_cached(): ?array
-{
-    $f = upd_cache_file();
-    $d = is_file($f) ? json_decode((string)@file_get_contents($f), true) : null;
-    return is_array($d) ? $d : null;
-}
-
-function upd_cache_fresh(?array $d, int $ttl = 43200): bool
-{
-    return $d !== null && (time() - (int)($d['checked_at'] ?? 0)) < $ttl && ($d['current'] ?? '') === APP_VERSION;
-}
-
-/** يفحص وجود إصدار أحدث. يستخدم الكاش (12 ساعة) ما لم يُطلب $force. */
-function upd_check(bool $force = false, int $timeout = 8): array
-{
-    $c = upd_cached();
-    if (!$force && upd_cache_fresh($c)) {
-        return $c;
-    }
-    $res = ['current' => APP_VERSION, 'latest' => APP_VERSION, 'available' => false, 'notes' => '', 'name' => '',
-        'zip_url' => '', 'sig_url' => '', 'published' => '', 'checked_at' => time(), 'error' => ''];
-    $api = upd_api_url();
-    if ($api === '') {
-        $res['error'] = 'لم يُضبط مستودع التحديثات (APP_UPDATE_REPO).';
-    } else {
-        [$code, $body] = upd_http($api, $timeout);
-        $j = $code === 200 ? json_decode($body, true) : null;
-        if (!is_array($j) || empty($j['tag_name'])) {
-            $res['error'] = $code === 404 ? 'لا توجد إصدارات منشورة في المستودع بعد.'
-                : ($code === 403 || $code === 429 ? 'تجاوزت حدّ طلبات GitHub مؤقتاً، حاول لاحقاً.' : 'تعذّر الاتصال بخادم التحديثات' . ($code ? " ($code)" : '') . '.');
-        } else {
-            $ver = ltrim((string)$j['tag_name'], 'vV');
-            if (!preg_match('/^\d+\.\d+\.\d+$/', $ver)) {
-                $res['error'] = 'صيغة رقم الإصدار غير صالحة: ' . $ver;
-            } else {
-                $res['latest'] = $ver;
-                $res['name'] = (string)($j['name'] ?? $j['tag_name']);
-                $res['notes'] = mb_substr((string)($j['body'] ?? ''), 0, 6000);
-                $res['published'] = (string)($j['published_at'] ?? '');
-                foreach (($j['assets'] ?? []) as $a) {
-                    $n = (string)($a['name'] ?? '');
-                    $u = (string)($a['browser_download_url'] ?? '');
-                    if (preg_match('/^newsportal-\d+\.\d+\.\d+\.zip$/', $n)) $res['zip_url'] = $u;
-                    if (preg_match('/^newsportal-\d+\.\d+\.\d+\.zip\.sig$/', $n)) $res['sig_url'] = $u;
-                }
-                $res['available'] = version_compare($ver, APP_VERSION, '>') && $res['zip_url'] !== '';
-            }
+    foreach (($data['assets'] ?? []) as $asset) {
+        $nm = (string)($asset['name'] ?? '');
+        $u = $token !== '' ? (string)($asset['url'] ?? $asset['browser_download_url'] ?? '') : (string)($asset['browser_download_url'] ?? '');
+        if ($u === '') {
+            continue;
+        }
+        if (preg_match('/\.zip$/i', $nm)) {
+            $downloadUrl = $u;
+        } elseif (preg_match('/\.sig$/i', $nm)) {
+            $sigUrl = $u;
         }
     }
-    if (is_dir(APP_ROOT . '/cache') && is_writable(APP_ROOT . '/cache')) {
-        @file_put_contents(upd_cache_file(), json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+
+    $info = [
+        'ok'           => true,
+        'repo'         => $repo,
+        'tag'          => $tag,
+        'version'      => $ver,
+        'has_update'   => version_compare($ver, APP_VERSION, '>'),
+        'title'        => (string)($data['name'] ?? $tag),
+        'notes'        => (string)($data['body'] ?? ''),
+        'published_at' => (string)($data['published_at'] ?? ''),
+        'html_url'     => (string)($data['html_url'] ?? ''),
+        'download_url' => $downloadUrl,
+        'sig_url'      => $sigUrl,
+        'checked_at'   => now(),
+    ];
+    cache_set($cacheKey, $info);
+    return $info;
+}
+
+function updater_has_available(): ?array
+{
+    static $done = false, $res = null;
+    if ($done) {
+        return $res;
+    }
+    $done = true;
+    $repo = updater_repo();
+    if ($repo === '') {
+        return null;
+    }
+    $cached = cache_get('github_release_' . md5($repo), 21600);
+    if (is_array($cached) && !empty($cached['ok']) && !empty($cached['has_update'])) {
+        $res = $cached;
     }
     return $res;
 }
 
-/** فحوصات الجاهزية قبل التحديث. تعيد قائمة مشاكل (فارغة = جاهز). */
-function upd_preflight(): array
+function updater_export_sql(): string
 {
-    $p = [];
-    if (!class_exists('ZipArchive')) $p[] = 'امتداد zip غير مفعّل على الخادم.';
-    if (!function_exists('sodium_crypto_sign_verify_detached')) $p[] = 'امتداد sodium غير مفعّل (مطلوب للتحقق من توقيع التحديث).';
-    if (upd_pubkey() === '') $p[] = 'المفتاح العام للتحقق من التوقيع غير مضبوط (APP_UPDATE_PUBKEY) — لن يُسمح بالتثبيت الآلي.';
-    if (!function_exists('curl_init')) $p[] = 'امتداد curl غير مفعّل.';
-    foreach (['backups', 'cache'] as $d) {
-        if (!is_dir(APP_ROOT . '/' . $d) || !is_writable(APP_ROOT . '/' . $d)) $p[] = "المجلد {$d}/ غير قابل للكتابة.";
+    if (db_driver() === 'sqlite') {
+        return '';
     }
-    foreach (['includes', 'assets', 'admin'] as $d) {
-        if (!is_writable(APP_ROOT . '/' . $d)) $p[] = "المجلد {$d}/ غير قابل للكتابة؛ لن يتمكن النظام من استبدال الملفات.";
-    }
-    return $p;
-}
-
-/* ---------- وضع الصيانة ---------- */
-
-function upd_flag_file(): string
-{
-    return APP_ROOT . '/cache/maintenance.flag';
-}
-
-function upd_maintenance_active(): bool
-{
-    $f = upd_flag_file();
-    return is_file($f) && (time() - (int)@filemtime($f)) < 600;
-}
-
-/* ---------- النسخ الاحتياطي ---------- */
-
-function upd_backup_dir(): string
-{
-    return APP_ROOT . '/backups';
-}
-
-function upd_dump_sql(string $path): void
-{
     $pdo = db();
-    $fp = fopen($path, 'wb');
-    if (!$fp) {
-        throw new RuntimeException('تعذّر إنشاء ملف النسخة الاحتياطية لقاعدة البيانات.');
-    }
-    fwrite($fp, "-- " . APP_NAME . " SQL Backup v" . APP_VERSION . " (" . date('c') . ")\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
+    $out = "-- Backup v" . APP_VERSION . " (" . date('c') . ")\nSET FOREIGN_KEY_CHECKS=0;\n\n";
     foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $tbl) {
         $cr = $pdo->query("SHOW CREATE TABLE `{$tbl}`")->fetch(PDO::FETCH_NUM);
-        fwrite($fp, "DROP TABLE IF EXISTS `{$tbl}`;\n" . $cr[1] . ";\n\n");
+        $out .= "DROP TABLE IF EXISTS `{$tbl}`;\n" . $cr[1] . ";\n\n";
         $st = $pdo->query("SELECT * FROM `{$tbl}`");
         while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
             $vals = array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row);
-            fwrite($fp, "INSERT INTO `{$tbl}` (`" . implode('`,`', array_keys($row)) . "`) VALUES (" . implode(',', $vals) . ");\n");
+            $out .= "INSERT INTO `{$tbl}` (`" . implode('`,`', array_keys($row)) . "`) VALUES (" . implode(',', $vals) . ");\n";
         }
-        fwrite($fp, "\n");
+        $out .= "\n";
     }
-    fwrite($fp, "SET FOREIGN_KEY_CHECKS=1;\n");
-    fclose($fp);
+    return $out . "SET FOREIGN_KEY_CHECKS=1;\n";
 }
 
-/** ينشئ نسخة احتياطية كاملة (كود + قاعدة بيانات) ويعيد اسم المجلد. */
-function upd_backup(): string
+function updater_restore_sql(string $sql): void
 {
-    $name = 'backup-' . date('Ymd-His') . '-v' . APP_VERSION;
-    $dir = upd_backup_dir() . '/' . $name;
-    if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
-        throw new RuntimeException('تعذّر إنشاء مجلد النسخ الاحتياطي.');
+    if (trim($sql) === '' || db_driver() === 'sqlite') {
+        return;
     }
-    // 1) الكود
+    $pdo = db();
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+    $buf = '';
+    foreach (preg_split('/\r?\n/', $sql) ?: [] as $line) {
+        $trim = trim($line);
+        if ($trim === '' || strpos($trim, '--') === 0) {
+            continue;
+        }
+        $buf .= $line . "\n";
+        if (substr($trim, -1) === ';') {
+            $pdo->exec($buf);
+            $buf = '';
+        }
+    }
+    if (trim($buf) !== '') {
+        $pdo->exec($buf);
+    }
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+}
+
+function updater_is_excluded(string $rel): bool
+{
+    $rel = ltrim(str_replace('\\', '/', $rel), '/');
+    foreach (['uploads/', 'cache/', '.git/', 'node_modules/'] as $pre) {
+        if ($rel === rtrim($pre, '/') || strpos($rel, $pre) === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function updater_is_protected(string $rel): bool
+{
+    $rel = ltrim(str_replace('\\', '/', $rel), '/');
+    if (updater_is_excluded($rel)) {
+        return true;
+    }
+    if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css') {
+        return true;
+    }
+    if (preg_match('/^database\/.*\.sqlite$/i', $rel)) {
+        return true;
+    }
+    return false;
+}
+
+function updater_create_backup(): string
+{
+    if (!class_exists('ZipArchive')) {
+        throw new RuntimeException('إضافة ZipArchive غير مفعّلة على السيرفر.');
+    }
+    @set_time_limit(180);
+    $dir = updater_backups_dir();
+    if (!is_writable($dir)) {
+        throw new RuntimeException('مجلد النسخ الاحتياطي غير قابل للكتابة.');
+    }
+
+    $name = 'backup_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '.zip';
+    $zipPath = $dir . '/' . $name;
+
     $zip = new ZipArchive();
-    if ($zip->open($dir . '/code.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-        throw new RuntimeException('تعذّر إنشاء أرشيف الكود.');
+    if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        throw new RuntimeException('تعذّر إنشاء ملف النسخة الاحتياطية.');
     }
-    $skip = ['backups', 'cache', 'uploads', 'database', '.git'];
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(APP_ROOT, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::LEAVES_ONLY);
-    foreach ($it as $f) {
-        if (!$f->isFile()) continue;
-        $rel = str_replace('\\', '/', substr($f->getPathname(), strlen(APP_ROOT) + 1));
-        if (in_array(explode('/', $rel, 2)[0], $skip, true)) continue;
-        $zip->addFile($f->getPathname(), $rel);
+
+    $root = str_replace('\\', '/', (string)realpath(APP_ROOT));
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY
+    );
+
+    foreach ($it as $file) {
+        if (!$file->isFile()) {
+            continue;
+        }
+        $full = str_replace('\\', '/', $file->getPathname());
+        $rel = ltrim(substr($full, strlen($root)), '/');
+        if (updater_is_excluded($rel)) {
+            continue;
+        }
+        $zip->addFile($full, 'files/' . $rel);
     }
-    $zip->close();
-    // 2) قاعدة البيانات
+
     if (db_driver() === 'sqlite') {
-        $p = (string)(cfg('db', [])['sqlite_path'] ?? '');
-        $real = $p !== '' ? realpath($p) : false;
-        if (!$real || !@copy($real, $dir . '/db.sqlite')) {
-            throw new RuntimeException('تعذّر نسخ قاعدة SQLite.');
+        $sp = cfg('db', [])['sqlite_path'] ?? (APP_ROOT . '/database/data.sqlite');
+        if (is_file($sp)) {
+            $zip->addFile($sp, 'backup_db.sqlite');
         }
     } else {
-        upd_dump_sql($dir . '/db.sql');
+        $zip->addFromString('backup_db.sql', updater_export_sql());
     }
-    @file_put_contents($dir . '/info.json', json_encode(['version' => APP_VERSION, 'created' => date('c'), 'driver' => db_driver()]));
-    upd_prune_backups(3);
+    $zip->addFromString('meta.json', (string)json_encode(['version' => APP_VERSION, 'created_at' => now()], JSON_UNESCAPED_UNICODE));
+    $zip->close();
+
     return $name;
 }
 
-function upd_list_backups(): array
+function updater_list_backups(): array
 {
-    $out = [];
-    foreach (glob(upd_backup_dir() . '/backup-*', GLOB_ONLYDIR) ?: [] as $d) {
-        $n = basename($d);
-        $size = 0;
-        foreach (glob($d . '/*') ?: [] as $f) $size += (int)@filesize($f);
-        $out[] = ['name' => $n, 'time' => (int)@filemtime($d), 'size' => $size,
-            'files' => array_map('basename', glob($d . '/{code.zip,db.sql,db.sqlite}', GLOB_BRACE) ?: [])];
-    }
-    usort($out, fn($a, $b) => $b['time'] <=> $a['time']);
-    return $out;
+    $dir = updater_backups_dir();
+    $files = glob($dir . '/backup_*.zip') ?: [];
+    usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
+    return array_map(fn($f) => [
+        'name' => basename($f),
+        'size' => (int)filesize($f),
+        'date' => date('Y-m-d H:i:s', (int)filemtime($f)),
+    ], $files);
 }
 
-function upd_rmtree(string $dir): void
+function updater_rrmdir(string $dir): void
 {
-    if (!is_dir($dir)) return;
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+    if (!is_dir($dir)) {
+        return;
+    }
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($it as $item) {
+        if ($item->isDir()) {
+            @rmdir($item->getPathname());
+        } else {
+            @unlink($item->getPathname());
+        }
     }
     @rmdir($dir);
 }
 
-function upd_prune_backups(int $keep): void
+function updater_restore_from_zip(string $backupZipPath, array $addedFiles = []): void
 {
-    foreach (array_slice(upd_list_backups(), $keep) as $b) {
-        if (preg_match('/^backup-[0-9]{8}-[0-9]{6}-v[0-9.]+$/', $b['name'])) {
-            upd_rmtree(upd_backup_dir() . '/' . $b['name']);
+    $zip = new ZipArchive();
+    if ($zip->open($backupZipPath) !== true) {
+        throw new RuntimeException('تعذّر فتح ملف النسخة الاحتياطية للاسترجاع.');
+    }
+
+    foreach ($addedFiles as $rel) {
+        $p = APP_ROOT . '/' . ltrim($rel, '/');
+        if (is_file($p)) {
+            @unlink($p);
         }
     }
-}
 
-/* ---------- التطبيق ---------- */
-
-function upd_log(string $msg): void
-{
-    @file_put_contents(upd_backup_dir() . '/update.log', '[' . date('c') . '] ' . $msg . "\n", FILE_APPEND | LOCK_EX);
-}
-
-function upd_verify_signature(string $zipFile, string $sigB64): bool
-{
-    $pk = base64_decode(upd_pubkey(), true);
-    $sig = base64_decode(trim($sigB64), true);
-    if ($pk === false || $sig === false || strlen($pk) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) {
-        return false;
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $entry = $zip->getNameIndex($i);
+        if (!is_string($entry) || strpos($entry, '..') !== false) {
+            continue;
+        }
+        if (strpos($entry, 'files/') === 0) {
+            $rel = substr($entry, 6);
+            if ($rel === '' || substr($rel, -1) === '/' || updater_is_excluded($rel)) {
+                continue;
+            }
+            $dest = APP_ROOT . '/' . $rel;
+            $d = dirname($dest);
+            if (!is_dir($d)) {
+                @mkdir($d, 0755, true);
+            }
+            $data = $zip->getFromIndex($i);
+            if ($data !== false) {
+                @file_put_contents($dest, $data, LOCK_EX);
+            }
+        }
     }
-    $data = file_get_contents($zipFile);
-    return $data !== false && sodium_crypto_sign_verify_detached($sig, $data, $pk);
+
+    if (db_driver() === 'sqlite') {
+        $sp = cfg('db', [])['sqlite_path'] ?? (APP_ROOT . '/database/data.sqlite');
+        $dbData = $zip->getFromName('backup_db.sqlite');
+        if ($dbData !== false && $sp) {
+            @file_put_contents($sp, $dbData, LOCK_EX);
+        }
+    } else {
+        $sql = $zip->getFromName('backup_db.sql');
+        if ($sql !== false) {
+            updater_restore_sql($sql);
+        }
+    }
+    $zip->close();
+    if (function_exists('opcache_reset')) {
+        @opcache_reset();
+    }
 }
 
-/**
- * ينفّذ التحديث. يعيد ['ok'=>bool, 'message'=>string, 'backup'=>string].
- * عند النجاح تكون الملفات قد استُبدلت ويجب إعادة التوجيه لطلب جديد يُكمل ترقية قاعدة البيانات.
- */
-function upd_apply(): array
+function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): array
 {
-    @set_time_limit(600);
-    ignore_user_abort(true);
-    $backup = '';
-    $touched = [];
-    $flagSet = false;
-    $tmp = APP_ROOT . '/cache/update-tmp';
-    $lockFp = null;
+    if (!class_exists('ZipArchive')) {
+        throw new RuntimeException('إضافة ZipArchive غير مفعّلة على السيرفر.');
+    }
+    @set_time_limit(180);
 
+    updater_verify_signature($pkgZipPath, $sigContent);
+
+    $backupName = updater_create_backup();
+    $backupPath = updater_backups_dir() . '/' . $backupName;
+
+    $stage = APP_ROOT . '/cache/stage_' . bin2hex(random_bytes(6));
+    if (!@mkdir($stage, 0755, true)) {
+        throw new RuntimeException('تعذّر إنشاء مجلد فك التحديث المؤقت.');
+    }
+
+    $added = [];
     try {
-        $problems = upd_preflight();
-        if ($problems) {
-            return ['ok' => false, 'message' => implode(' ', $problems), 'backup' => ''];
-        }
-        $lockFp = fopen(upd_backup_dir() . '/.update.lock', 'c');
-        if (!$lockFp || !flock($lockFp, LOCK_EX | LOCK_NB)) {
-            return ['ok' => false, 'message' => 'عملية تحديث أخرى جارية الآن.', 'backup' => ''];
-        }
-        $info = upd_check(true, 12);
-        if (!$info['available']) {
-            return ['ok' => false, 'message' => $info['error'] ?: 'لا يوجد تحديث متاح.', 'backup' => ''];
-        }
-        if ($info['sig_url'] === '') {
-            return ['ok' => false, 'message' => 'الإصدار لا يحتوي ملف التوقيع (.sig) فتم رفضه.', 'backup' => ''];
-        }
-
-        upd_rmtree($tmp);
-        @mkdir($tmp, 0750, true);
-        $zipFile = $tmp . '/package.zip';
-        [$c1] = upd_http($info['zip_url'], 300, $zipFile);
-        [$c2, $sig] = upd_http($info['sig_url'], 20);
-        if ($c1 !== 200 || $c2 !== 200 || !is_file($zipFile) || filesize($zipFile) < 1000) {
-            throw new RuntimeException('فشل تنزيل حزمة التحديث.');
-        }
-        if (!upd_verify_signature($zipFile, $sig)) {
-            throw new RuntimeException('توقيع الحزمة غير صحيح — أُلغي التحديث حمايةً للموقع.');
-        }
-
         $zip = new ZipArchive();
-        if ($zip->open($zipFile) !== true) {
-            throw new RuntimeException('الحزمة تالفة.');
-        }
-        $manifest = json_decode((string)$zip->getFromName('manifest.json'), true);
-        if (!is_array($manifest) || ($manifest['version'] ?? '') !== $info['latest'] || !is_array($manifest['files'] ?? null)) {
-            throw new RuntimeException('ملف manifest في الحزمة غير صالح أو لا يطابق رقم الإصدار.');
-        }
-        $files = [];
-        $total = 0;
-        foreach ($manifest['files'] as $rel => $hash) {
-            $rel = (string)$rel;
-            if (!upd_safe_rel($rel) || !preg_match('/^[a-f0-9]{64}$/', (string)$hash)) {
-                throw new RuntimeException('مسار غير آمن في الحزمة: ' . $rel);
-            }
-            if (upd_is_protected($rel)) continue;
-            $st = $zip->statName($rel);
-            if ($st === false) {
-                throw new RuntimeException('ملف ناقص في الحزمة: ' . $rel);
-            }
-            $total += (int)$st['size'];
-            $files[$rel] = (string)$hash;
-        }
-        if ($total > UPD_MAX_UNPACKED || !isset($files['includes/version.php'])) {
-            throw new RuntimeException('محتوى الحزمة غير متوقع.');
+        if ($zip->open($pkgZipPath) !== true) {
+            throw new RuntimeException('ملف التحديث المضغوط (ZIP) غير صالح أو تالف.');
         }
 
-        // نسخة احتياطية قبل أي تعديل
-        $backup = upd_backup();
-        upd_log("backup created: {$backup}; updating " . APP_VERSION . " -> {$info['latest']}");
-
-        // وضع الصيانة
-        file_put_contents(upd_flag_file(), (string)time());
-        $flagSet = true;
-
-        $codeBackup = new ZipArchive();
-        $codeBackup->open(upd_backup_dir() . '/' . $backup . '/code.zip');
-
-        foreach ($files as $rel => $hash) {
-            $target = APP_ROOT . '/' . $rel;
-            $data = $zip->getFromName($rel);
-            if ($data === false || hash('sha256', $data) !== $hash) {
-                throw new RuntimeException('بصمة الملف لا تطابق: ' . $rel);
-            }
-            $dir = dirname($target);
-            if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
-                throw new RuntimeException('تعذّر إنشاء المجلد: ' . dirname($rel));
-            }
-            $touched[] = [$rel, is_file($target)];
-            $part = $target . '.upd-new';
-            if (@file_put_contents($part, $data) === false || !@rename($part, $target)) {
-                @unlink($part);
-                throw new RuntimeException('تعذّرت كتابة الملف: ' . $rel);
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = str_replace('\\', '/', (string)$zip->getNameIndex($i));
+            if ($name === '' || $name[0] === '/' || strpos($name, '..') !== false || strpos($name, "\0") !== false) {
+                $zip->close();
+                throw new RuntimeException('ملف التحديث يحتوي على مسار غير آمن.');
             }
         }
-
-        // حذف الملفات التي أُزيلت في الإصدار الجديد
-        $oldManifest = is_file(APP_ROOT . '/manifest.json') ? json_decode((string)file_get_contents(APP_ROOT . '/manifest.json'), true) : null;
-        if (is_array($oldManifest['files'] ?? null)) {
-            foreach (array_keys($oldManifest['files']) as $rel) {
-                $rel = (string)$rel;
-                if (!isset($files[$rel]) && upd_safe_rel($rel) && !upd_is_protected($rel) && is_file(APP_ROOT . '/' . $rel)) {
-                    @unlink(APP_ROOT . '/' . $rel);
-                }
-            }
+        if (!$zip->extractTo($stage)) {
+            $zip->close();
+            throw new RuntimeException('فشل استخراج ملفات التحديث.');
         }
-        file_put_contents(APP_ROOT . '/manifest.json', json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        $codeBackup->close();
         $zip->close();
-        upd_rmtree($tmp);
-        @unlink(upd_cache_file());
-        if (function_exists('opcache_reset')) @opcache_reset();
-        upd_log("files replaced OK -> {$info['latest']}");
-        return ['ok' => true, 'message' => 'استُبدلت الملفات بنجاح.', 'backup' => $backup, 'version' => $info['latest']];
-    } catch (Throwable $e) {
-        upd_log('FAILED: ' . $e->getMessage());
-        $rolled = false;
-        if ($backup !== '' && $touched) {
-            $rolled = upd_rollback_code($backup, $touched);
-        }
-        if ($flagSet) @unlink(upd_flag_file());
-        upd_rmtree($tmp);
-        return ['ok' => false, 'backup' => $backup,
-            'message' => $e->getMessage() . ($rolled ? ' — تم التراجع تلقائياً إلى الإصدار السابق.' : '')];
-    } finally {
-        if ($lockFp) {
-            flock($lockFp, LOCK_UN);
-            fclose($lockFp);
-        }
-    }
-}
 
-/** يعيد الملفات المعدَّلة إلى حالتها من نسخة الكود الاحتياطية. */
-function upd_rollback_code(string $backup, array $touched): bool
-{
-    $z = new ZipArchive();
-    if ($z->open(upd_backup_dir() . '/' . $backup . '/code.zip') !== true) {
-        return false;
-    }
-    $ok = true;
-    foreach ($touched as [$rel, $existed]) {
-        $target = APP_ROOT . '/' . $rel;
-        if ($existed) {
-            $d = $z->getFromName($rel);
-            if ($d === false || @file_put_contents($target, $d) === false) $ok = false;
-        } else {
-            @unlink($target);
+        $srcRoot = $stage;
+        $entries = array_values(array_diff(scandir($stage) ?: [], ['.', '..']));
+        if (count($entries) === 1 && is_dir($stage . '/' . $entries[0])) {
+            $sub = $stage . '/' . $entries[0];
+            $subEntries = array_values(array_diff(scandir($sub) ?: [], ['.', '..']));
+            if (is_file($sub . '/includes/bootstrap.php') || is_file($sub . '/index.php')) {
+                $srcRoot = $sub;
+            } elseif (count($subEntries) === 1 && is_dir($sub . '/' . $subEntries[0])) {
+                $srcRoot = $sub . '/' . $subEntries[0];
+            }
         }
-    }
-    $z->close();
-    if (function_exists('opcache_reset')) @opcache_reset();
-    return $ok;
-}
 
-/** استعادة كل الكود من نسخة احتياطية (لا تمسّ قاعدة البيانات). */
-function upd_restore_code(string $name): array
-{
-    if (!preg_match('/^backup-[0-9]{8}-[0-9]{6}-v[0-9.]+$/', $name)) {
-        return ['ok' => false, 'message' => 'اسم نسخة غير صالح.'];
-    }
-    $z = new ZipArchive();
-    if ($z->open(upd_backup_dir() . '/' . $name . '/code.zip') !== true) {
-        return ['ok' => false, 'message' => 'أرشيف الكود غير موجود.'];
-    }
-    $n = 0;
-    for ($i = 0; $i < $z->numFiles; $i++) {
-        $rel = (string)$z->getNameIndex($i);
-        if (!upd_safe_rel($rel) || substr($rel, -1) === '/' || upd_is_protected($rel)) continue;
-        $d = $z->getFromIndex($i);
-        $t = APP_ROOT . '/' . $rel;
-        if ($d !== false && (is_dir(dirname($t)) || @mkdir(dirname($t), 0755, true)) && @file_put_contents($t, $d) !== false) $n++;
-    }
-    $z->close();
-    @unlink(upd_cache_file());
-    if (function_exists('opcache_reset')) @opcache_reset();
-    return ['ok' => true, 'message' => "استُعيد {$n} ملفاً من النسخة {$name}. إن كان التحديث قد غيّر بنية قاعدة البيانات فاستعدها من ملف db أيضاً."];
-}
+        if (!is_file($srcRoot . '/includes/bootstrap.php') && !is_file($srcRoot . '/index.php')) {
+            throw new RuntimeException('الحزمة المرفوعة لا تحتوي على ملفات النظام الصحيحة.');
+        }
 
-/** يُستدعى في طلب جديد بعد التحديث: يتأكد من ترقية قاعدة البيانات ويرفع وضع الصيانة. */
-function upd_finish(): array
-{
-    try {
-        maybe_upgrade_schema();
-        $ver = (int)setting('schema_version', '1');
-        if ($ver < SCHEMA_VERSION) {
-            return ['ok' => false, 'message' => "لم تكتمل ترقية قاعدة البيانات (الإصدار {$ver} من " . SCHEMA_VERSION . ')، راجع سجل الأخطاء.'];
+        $srcRootNorm = str_replace('\\', '/', (string)realpath($srcRoot));
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($srcRootNorm, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::LEAVES_ONLY
+        );
+        $count = 0;
+        foreach ($it as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $full = str_replace('\\', '/', $file->getPathname());
+            $rel = ltrim(substr($full, strlen($srcRootNorm)), '/');
+            if ($rel === '' || updater_is_protected($rel)) {
+                continue;
+            }
+            $dest = APP_ROOT . '/' . $rel;
+            $destDir = dirname($dest);
+            if (!is_dir($destDir) && !@mkdir($destDir, 0755, true)) {
+                throw new RuntimeException("تعذّر إنشاء المجلد: {$rel}");
+            }
+            $existed = is_file($dest);
+            if (!@copy($full, $dest)) {
+                throw new RuntimeException("فشل كتابة الملف: {$rel}");
+            }
+            if (!$existed) {
+                $added[] = $rel;
+            }
+            $count++;
+        }
+
+        if ($count === 0) {
+            throw new RuntimeException('لم يتم تحديث أي ملف من الحزمة.');
+        }
+
+        if (!is_file(APP_ROOT . '/includes/bootstrap.php') || !is_file(APP_ROOT . '/includes/config.php')) {
+            throw new RuntimeException('فشل التحقق من سلامة الملفات الأساسية بعد التحديث.');
+        }
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+        db_val('SELECT 1');
+        if (function_exists('maybe_upgrade_schema')) {
+            maybe_upgrade_schema();
         }
         cache_flush();
-        @unlink(upd_flag_file());
-        upd_log('finished OK; running ' . APP_VERSION);
-        return ['ok' => true, 'message' => 'اكتمل التحديث إلى الإصدار ' . APP_VERSION . '.'];
+
+        return ['backup' => $backupName, 'files_updated' => $count];
     } catch (Throwable $e) {
-        upd_log('finish FAILED: ' . $e->getMessage());
-        return ['ok' => false, 'message' => 'فشلت ترقية قاعدة البيانات: ' . $e->getMessage() . ' — يمكنك استعادة النسخة الاحتياطية من هذه الصفحة.'];
+        try {
+            updater_restore_from_zip($backupPath, $added);
+            cache_flush();
+        } catch (Throwable $re) {
+            throw new RuntimeException($e->getMessage() . ' — وفشل الاسترجاع التلقائي: ' . $re->getMessage());
+        }
+        throw new RuntimeException('فشل التحديث وتم استرجاع جميع الملفات وقاعدة البيانات كما كانت بنجاح. السبب: ' . $e->getMessage());
+    } finally {
+        updater_rrmdir($stage);
     }
+}
+
+function updater_download_github(string $url, bool $isText = false): string
+{
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('إضافة cURL غير مفعّلة.');
+    }
+    $token = trim((string)setting('github_token', ''));
+    $headers = ['Accept: ' . ($isText ? 'application/octet-stream, text/plain' : 'application/octet-stream')];
+    if ($token !== '') {
+        $headers[] = 'Authorization: Bearer ' . $token;
+    }
+
+    if ($isText) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+        $res = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (!$res || $code >= 400) {
+            throw new RuntimeException("فشل تنزيل ملف التوقيع الرقمي (HTTP {$code}).");
+        }
+        return (string)$res;
+    }
+
+    $tmp = APP_ROOT . '/cache/gh_pkg_' . bin2hex(random_bytes(6)) . '.zip';
+    $fp = @fopen($tmp, 'wb');
+    if (!$fp) {
+        throw new RuntimeException('تعذّر إنشاء ملف التحميل المؤقت.');
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_FILE           => $fp,
+        CURLOPT_TIMEOUT        => 120,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
+        CURLOPT_HTTPHEADER     => $headers,
+    ]);
+    $ok = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    fclose($fp);
+
+    if (!$ok || $code >= 400 || !is_file($tmp) || filesize($tmp) < 200) {
+        @unlink($tmp);
+        throw new RuntimeException("فشل تنزيل حزمة التحديث من GitHub (HTTP {$code}) {$err}");
+    }
+    return $tmp;
 }

@@ -20,9 +20,24 @@ if ($action !== '') {
             flash('error', 'اسم التصنيف مطلوب.');
             panel_back('categories.php');
         }
+        $rawLink = (string)preg_replace('/[\x00-\x20\x7F]+/', '', post_str('link_url'));
+        $linkUrl = null;
+        if ($rawLink !== '') {
+            $okLink = preg_match('~^https?://~i', $rawLink) || (strpos($rawLink, '..') === false && !preg_match('~^(javascript|data|vbscript):~i', $rawLink));
+            if (!$okLink) {
+                flash('error', 'الرابط المخصّص غير صالح.');
+                panel_back('categories.php');
+            }
+            $linkUrl = mb_substr($rawLink, 0, 500);
+        }
+
         $data = [
-            'name' => $name, 'description' => mb_substr(post_str('description'), 0, 250) ?: null, 'color' => $color,
-            'sort_order' => post_int('sort_order'), 'is_active' => isset($_POST['is_active']) ? 1 : 0,
+            'name'        => $name,
+            'description' => mb_substr(post_str('description'), 0, 250) ?: null,
+            'link_url'    => $linkUrl,
+            'color'       => $color,
+            'sort_order'  => post_int('sort_order'),
+            'is_active'   => isset($_POST['is_active']) ? 1 : 0,
         ];
         if ($id && db_val('SELECT COUNT(*) FROM categories WHERE id = ?', [$id])) {
             $data['slug'] = unique_slug('categories', 'slug', $name, $id);
@@ -61,6 +76,8 @@ panel_begin('التصنيفات', 'categories');
       <?= csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= (int)($edit['id'] ?? 0) ?>">
       <label class="lbl">اسم التصنيف</label><input class="in" name="name" value="<?= e($edit['name'] ?? '') ?>" maxlength="120" required>
       <label class="lbl">الوصف <small>(اختياري)</small></label><input class="in" name="description" value="<?= e($edit['description'] ?? '') ?>" maxlength="250">
+      <label class="lbl">رابط مخصّص <small>(اختياري — اتركه فارغاً للتصنيف الإخباري العادي)</small></label>
+      <input class="in" dir="ltr" name="link_url" value="<?= e($edit['link_url'] ?? '') ?>" maxlength="500" placeholder="https://... أو /page.php">
       <div class="form-grid">
         <div><label class="lbl">اللون</label><input class="in in-color" type="color" name="color" value="<?= e($edit['color'] ?? '#0c7048') ?>"></div>
         <div><label class="lbl">الترتيب</label><input class="in" type="number" name="sort_order" value="<?= (int)($edit['sort_order'] ?? count($cats) + 1) ?>"></div>
@@ -76,7 +93,12 @@ panel_begin('التصنيفات', 'categories');
       <tbody>
       <?php foreach ($cats as $c): ?>
         <tr>
-          <td><span class="cat-dot" style="--c:<?= e($c['color']) ?>"></span><b><?= e($c['name']) ?></b><?php if ($c['description']): ?><small class="t-sub"><?= e($c['description']) ?></small><?php endif; ?></td>
+          <td>
+            <span class="cat-dot" style="--c:<?= e($c['color']) ?>"></span><b><?= e($c['name']) ?></b>
+            <?php if (!empty($c['link_url'])): ?><span class="mini mini-gold" style="margin-inline-start:6px"><?= icon('link', 11) ?> رابط</span><?php endif; ?>
+            <?php if ($c['description']): ?><small class="t-sub"><?= e($c['description']) ?></small><?php endif; ?>
+            <?php if (!empty($c['link_url'])): ?><small class="t-sub" dir="ltr" style="text-align:right"><?= e($c['link_url']) ?></small><?php endif; ?>
+          </td>
           <td><?= (int)$c['news_count'] ?></td>
           <td><?= (int)$c['sort_order'] ?></td>
           <td><?= $c['is_active'] ? '<span class="badge b-green">ظاهر</span>' : '<span class="badge b-gray">مخفي</span>' ?></td>

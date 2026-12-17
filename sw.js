@@ -1,4 +1,4 @@
-var CACHE = 'newsportal-v1';
+var CACHE = 'newsroom-v2';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(

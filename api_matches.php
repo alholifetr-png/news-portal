@@ -121,6 +121,7 @@ function write_match_cache(string $filePath, string $content): void
 function translate_team_ar(string $name): string
 {
     static $map = [
+        'Al-Ahli' => 'الأهلي السعودي', 'Al Ahli' => 'الأهلي السعودي', 'Al-Ahli Saudi' => 'الأهلي السعودي', 'Al Ahli SC' => 'الأهلي السعودي',
         'Al-Hilal' => 'الهلال', 'Al Hilal' => 'الهلال', 'Al-Nassr' => 'النصر', 'Al Nassr' => 'النصر',
         'Al-Ittihad' => 'الاتحاد', 'Al Ittihad' => 'الاتحاد', 'Al-Shabab' => 'الشباب', 'Al Shabab' => 'الشباب',
         'Al-Ettifaq' => 'الاتفاق', 'Al Ettifaq' => 'الاتفاق', 'Al-Fateh' => 'الفتح', 'Al Fateh' => 'الفتح',
@@ -131,8 +132,10 @@ function translate_team_ar(string $name): string
         'Al-Qadsiah' => 'القادسية', 'Al Qadsiah' => 'القادسية', 'Al Qadisiyah' => 'القادسية', 'Al-Kholood' => 'الخلود', 'Al Kholood' => 'الخلود',
         'Al-Orobah' => 'العروبة', 'Al Orobah' => 'العروبة', 'Al-Wehda' => 'الوحدة', 'Al Wehda' => 'الوحدة',
         'Al-Hazem' => 'الحزم', 'Al Hazem' => 'الحزم', 'Al-Hazm' => 'الحزم', 'NEOM' => 'نيوم', 'Neom SC' => 'نيوم',
-        'Al-Diriyah' => 'الدرعية', 'Al Diriyah' => 'الدرعية', 'Al-Zulfi' => 'الزلفي', 'Al Zulfi' => 'الزلفي',
-        'Al-Najma' => 'النجمة', 'Al Najma' => 'النجمة', 'Abha' => 'أبها', 'Al-Tai' => 'الطائي', 'Al Tai' => 'الطائي',
+        'Al-Najma' => 'النجمة', 'Al Najma' => 'النجمة', 'Al-Diriyah' => 'الدرعية', 'Al Diriyah' => 'الدرعية', 'Diriyah' => 'الدرعية',
+        'Al-Ula' => 'العلا', 'Al Ula' => 'العلا', 'Al-Zulfi' => 'الزلفي', 'Al Zulfi' => 'الزلفي',
+        'Abha' => 'أبها', 'Al-Tai' => 'الطائي', 'Al Tai' => 'الطائي', 'Al-Adalah' => 'العدالة', 'Al-Batin' => 'الباطن',
+        'Al-Jabalain' => 'الجبلين', 'Al-Arabi' => 'العربي',
         'Al-Ain' => 'العين', 'Al Ain' => 'العين', 'Al-Sadd' => 'السد', 'Al Sadd' => 'السد',
         'Al-Duhail' => 'الدحيل', 'Al Duhail' => 'الدحيل', 'Al-Rayyan' => 'الريان', 'Al Rayyan' => 'الريان',
         'Al-Gharafa' => 'الغرافة', 'Al Gharafa' => 'الغرافة', 'Al-Wasl' => 'الوصل', 'Al Wasl' => 'الوصل',
@@ -152,65 +155,23 @@ function translate_team_ar(string $name): string
 
 function translate_league_ar(string $name): string
 {
-    // يمكن للمشرف تعريف ترجمات خاصة في الإعداد league_names (سطر لكل بطولة: English|العربية)
-    $custom = (string)setting('league_names', '');
-    foreach (preg_split('/\R/u', $custom) ?: [] as $line) {
-        $parts = array_map('trim', explode('|', $line, 2));
-        if (count($parts) === 2 && $parts[0] !== '' && strcasecmp($parts[0], trim($name)) === 0) return $parts[1];
-    }
+    $l = strtolower(trim($name));
+    if (strpos($l, 'saudi') !== false && (strpos($l, 'pro') !== false || strpos($l, 'roshn') !== false || strpos($l, 'league') !== false)) return 'دوري روشن السعودي';
+    if (strpos($l, 'king') !== false || strpos($l, 'custodian') !== false) return 'كأس خادم الحرمين الشريفين';
+    if (strpos($l, 'super') !== false) return 'كأس السوبر السعودي';
+    if (strpos($l, 'afc') !== false || strpos($l, 'champions league') !== false) return 'دوري أبطال آسيا للنخبة';
     return $name;
 }
 
-/** كلمات تعريف الفريق (من الإعدادات): team_keywords مفصولة بفاصلة، إضافةً إلى team_name. */
-function team_keywords(): array
+/** فريق الموقع يُحدَّد حصراً بمعرّفه في الإعدادات (goal_api_team_id). */
+function is_alahli_team(string $name, string $teamId = '', string $knownId = ''): bool
 {
-    static $kw = null;
-    if ($kw === null) {
-        $kw = [];
-        foreach (explode(',', (string)setting('team_keywords', '')) as $k) {
-            $k = mb_strtolower(trim($k));
-            if ($k !== '') $kw[] = $k;
-        }
-        $tn = mb_strtolower(trim((string)setting('team_name', '')));
-        if ($tn !== '') $kw[] = $tn;
-        $kw = array_values(array_unique($kw));
-    }
-    return $kw;
+    return $knownId !== '' && $teamId !== '' && $teamId === $knownId;
 }
 
-function is_my_team(string $name, string $teamId = '', string $knownId = ''): bool
+function goal_resolve_ahli(string $apiKey): array
 {
-    if ($knownId !== '' && $teamId !== '' && $teamId === $knownId) return true;
-    $n = mb_strtolower(trim($name));
-    if ($n === '') return false;
-    foreach (team_keywords() as $k) {
-        if (mb_strpos($n, $k) !== false) return true;
-    }
-    return false;
-}
-
-function goal_resolve_team(string $apiKey): array
-{
-    $id = trim((string)setting('goal_api_team_id', ''));
-    $badge = trim((string)setting('goal_api_team_badge', ''));
-    if ($id !== '') return [$id, $badge];
-
-    $q = trim((string)setting('team_search', ''));
-    if ($q === '') return ['', $badge];
-    $r = goal_probe('teams?search=' . rawurlencode($q), $apiKey, 8);
-    foreach (($r['json']['data'] ?? []) as $t) {
-        $nm = (string)($t['name'] ?? '');
-        if ($nm !== '' && (is_my_team($nm) || strcasecmp($nm, $q) === 0)) {
-            $id = (string)($t['id'] ?? '');
-            $badge = (string)($t['badge'] ?? $t['logo'] ?? '');
-            if ($id !== '') {
-                set_setting('goal_api_team_id', $id);
-                if ($badge !== '') set_setting('goal_api_team_badge', $badge);
-                return [$id, $badge];
-            }
-        }
-    }
-    return ['', $badge];
+    return [trim((string)setting('goal_api_team_id', '')), trim((string)setting('goal_api_team_badge', ''))];
 }
 
 function parse_goal_timestamp(array $fx, int $refNow): array
@@ -262,7 +223,7 @@ function map_goal_status(array $fx, $hg, $ag, int $ts, int $refNow): array
     return ['لم تبدأ', 'upcoming'];
 }
 
-function parse_goal_fixture(array $fx, string $teamId0, string $teamBadge, int $refNow): ?array
+function parse_goal_fixture(array $fx, string $ahliId, string $ahliBadge, int $refNow): ?array
 {
     $id = trim((string)($fx['id'] ?? ''));
     if ($id === '') return null;
@@ -274,9 +235,9 @@ function parse_goal_fixture(array $fx, string $teamId0, string $teamBadge, int $
     $awayId = (string)($fx['awayTeamId'] ?? $at['id'] ?? '');
     if ($homeRaw === '' || $awayRaw === '') return null;
 
-    $teamHome = is_my_team($homeRaw, $homeId, $teamId0);
-    $teamAway = is_my_team($awayRaw, $awayId, $teamId0);
-    if (!$teamHome && !$teamAway) return null;
+    $ahliHome = is_alahli_team($homeRaw, $homeId, $ahliId);
+    $ahliAway = is_alahli_team($awayRaw, $awayId, $ahliId);
+    if (!$ahliHome && !$ahliAway) return null;
 
     [$ts, $tbd] = parse_goal_timestamp($fx, $refNow);
     [$hg, $ag] = parse_goal_scores($fx, $ht, $at);
@@ -285,8 +246,8 @@ function parse_goal_fixture(array $fx, string $teamId0, string $teamBadge, int $
 
     $lgObj = is_array($fx['league'] ?? null) ? $fx['league'] : [];
     $leagueRaw = (string)($fx['leagueName'] ?? $lgObj['name'] ?? 'دوري روشن السعودي');
-    $homeLogo = (string)($fx['teamHomeBadge'] ?? $ht['badge'] ?? ($teamHome ? $teamBadge : ''));
-    $awayLogo = (string)($fx['teamAwayBadge'] ?? $at['badge'] ?? ($teamAway ? $teamBadge : ''));
+    $homeLogo = (string)($fx['teamHomeBadge'] ?? $ht['badge'] ?? ($ahliHome ? $ahliBadge : ''));
+    $awayLogo = (string)($fx['teamAwayBadge'] ?? $at['badge'] ?? ($ahliAway ? $ahliBadge : ''));
     $venue = trim((string)($fx['matchStadium'] ?? $fx['stadium'] ?? ''));
     if ($venue === '' && is_string($fx['venue'] ?? null)) $venue = trim((string)$fx['venue']);
 
@@ -298,7 +259,7 @@ function parse_goal_fixture(array $fx, string $teamId0, string $teamBadge, int $
 
     $res = null;
     if ($bucket === 'finished' && $hg !== null && $ag !== null) {
-        $res = $hg === $ag ? 'draw' : (($teamHome && $hg > $ag) || ($teamAway && $ag > $hg) ? 'win' : 'loss');
+        $res = $hg === $ag ? 'draw' : (($ahliHome && $hg > $ag) || ($ahliAway && $ag > $hg) ? 'win' : 'loss');
     }
 
     return [
@@ -310,7 +271,7 @@ function parse_goal_fixture(array $fx, string $teamId0, string $teamBadge, int $
         'home_name' => translate_team_ar($homeRaw), 'away_name' => translate_team_ar($awayRaw),
         'home_logo' => $homeLogo, 'away_logo' => $awayLogo,
         'home_goals' => $hg, 'away_goals' => $ag,
-        'is_team_home' => $teamHome, 'is_team_away' => $teamAway, 'team_result' => $res,
+        'is_ahli_home' => $ahliHome, 'is_ahli_away' => $ahliAway, 'ahli_result' => $res,
     ];
 }
 
@@ -371,7 +332,6 @@ function extract_details_from_fixture(array $d, array $match): array
         if (!isset($statAr[$tp])) continue;
         $stats[$tp] = ['label' => $statAr[$tp], 'home' => (string)($st['home'] ?? '0'), 'away' => (string)($st['away'] ?? '0')];
     }
-
     return ['events' => $events, 'lineups' => $lineups, 'statistics' => array_values($stats)];
 }
 
@@ -406,70 +366,28 @@ function get_match_votes(string $matchId): array
     return ['home' => $h, 'draw' => $d, 'away' => $a, 'total' => $h + $d + $a, 'user_pick' => (string)($_SESSION['voted_matches'][$matchId] ?? '')];
 }
 
-function pick_num(array $arr, array $keys, int $default = 0): int
+function pick_first_int(array $src, array $keys): int
 {
     foreach ($keys as $k) {
-        if (isset($arr[$k]) && is_numeric($arr[$k])) {
-            return (int)$arr[$k];
-        }
+        if (isset($src[$k]) && is_numeric($src[$k])) return (int)$src[$k];
     }
-    return $default;
+    return 0;
 }
 
-function fetch_league_standings(string $apiKey): array
-{
-    $lid = trim((string)setting('goal_api_league_id', ''));
-    $rows = [];
-    if ($lid === '') return $rows;
-    foreach (["standings?leagueId={$lid}", "leagues/{$lid}/standings"] as $ep) {
-        $r = goal_probe($ep, $apiKey, 8);
-        if ($r['ok'] && !empty($r['json']['data']) && is_array($r['json']['data'])) {
-            $raw = $r['json']['data'];
-            $list = isset($raw[0]) ? $raw : ($raw['standings'] ?? ($raw['table'] ?? []));
-            foreach ($list as $it) {
-                $tname = (string)($it['standingTeam'] ?? $it['teamName'] ?? $it['team']['name'] ?? $it['name'] ?? '');
-                if ($tname === '') continue;
-                $all = is_array($it['all'] ?? null) ? $it['all'] : (is_array($it['stats'] ?? null) ? $it['stats'] : $it);
-                $played = pick_num($it, ['standingP', 'standing_P', 'played', 'playedGames', 'gamesPlayed', 'matchesPlayed', 'matches', 'totalPlayed', 'mp', 'MP', 'p']);
-                if (!$played && $all !== $it) $played = pick_num($all, ['played', 'games', 'matches']);
-                $points = pick_num($it, ['standingPTS', 'standing_PTS', 'points', 'pts', 'PTS', 'totalPoints', 'standingPoints']);
-                if (!$points && $all !== $it) $points = pick_num($all, ['points', 'pts']);
-
-                $rows[] = [
-                    'rank'    => pick_num($it, ['standingPlace', 'standing_place', 'rank', 'position', 'place'], count($rows) + 1),
-                    'team'    => translate_team_ar($tname),
-                    'is_team' => is_my_team($tname, (string)($it['teamId'] ?? $it['team']['id'] ?? ''), (string)setting('goal_api_team_id', '')),
-                    'played'  => $played,
-                    'points'  => $points,
-                ];
-            }
-            if ($rows) break;
-        }
-    }
-    return $rows;
-}
-
-/* ---------- تشخيص وتصويت وترتيب ---------- */
+$apiKey = goal_api_key();
 
 if (isset($_GET['diag'])) {
     if (!is_role('admin')) json_out(['ok' => false, 'message' => 'غير مصرّح.'], 403);
-    $apiKey = goal_api_key();
-    $sampleSt = null;
-    $lidDiag = trim((string)setting('goal_api_league_id', ''));
-    if ($apiKey !== '' && $lidDiag !== '') {
-        $r = goal_probe('standings?leagueId=' . rawurlencode($lidDiag), $apiKey, 8);
-        $raw = $r['json']['data'] ?? [];
-        $list = isset($raw[0]) ? $raw : ($raw['standings'] ?? ($raw['table'] ?? []));
-        $sampleSt = $list[0] ?? null;
-    }
     json_out([
-        'ok' => true, 'team_id' => (string)setting('goal_api_team_id', ''),
-        'api_calls_today' => goal_track_quota(0), 'daily_limit' => 1000,
-        'sample_standing' => $sampleSt,
+        'ok'              => true,
+        'ahli_id'         => (string)setting('goal_api_team_id', ''),
+        'api_calls_today' => goal_track_quota(0),
+        'daily_limit'     => 1000,
+        'cache_exists'    => is_file(APP_ROOT . '/cache/goal_api_schedule.json'),
     ]);
 }
 
-if (setting('matches_enabled', '0') !== '1') {
+if (setting('matches_enabled', '1') !== '1') {
     json_out(['ok' => false, 'disabled' => true, 'message' => 'مركز المباريات معطّل.']);
 }
 
@@ -493,25 +411,48 @@ if (is_post() && post_str('action') === 'vote') {
     json_out(['ok' => true, 'votes' => get_match_votes($mid)]);
 }
 
-$apiKey = goal_api_key();
 if ($apiKey === '') json_out(['ok' => false, 'message' => 'يرجى إضافة مفتاح GOAL API في إعدادات الموقع.']);
 
 if (isset($_GET['standings'])) {
     $stCache = APP_ROOT . '/cache/goal_standings.json';
-    if (is_file($stCache) && (time() - (int)filemtime($stCache) < 21600)) {
-        header('Content-Type: application/json; charset=utf-8');
-        echo file_get_contents($stCache);
-        exit;
+    $forceSt = isset($_GET['refresh']) && is_role('admin');
+    if (!$forceSt && is_file($stCache) && (time() - (int)filemtime($stCache) < 21600)) {
+        $tmpSt = json_decode((string)file_get_contents($stCache), true);
+        if (!empty($tmpSt['rows']) && (int)($tmpSt['rows'][0]['points'] ?? 0) > 0) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($tmpSt, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
     }
-    $rows = fetch_league_standings($apiKey);
+    $lid = 'cmr77dvw600b9rx06euixf818';
+    $rows = [];
+    $r = goal_probe("leagues/{$lid}/standings", $apiKey, 8);
+    if ($r['ok'] && !empty($r['json']['data']) && is_array($r['json']['data'])) {
+        $raw = $r['json']['data'];
+        $list = isset($raw[0]) ? $raw : ($raw['standings'] ?? ($raw['table'] ?? []));
+        foreach ($list as $it) {
+            $tname = (string)($it['teamName'] ?? $it['team']['name'] ?? $it['name'] ?? '');
+            if ($tname === '') continue;
+            $rank = pick_first_int($it, ['overallLeaguePosition', 'standingPlace', 'rank', 'position']) ?: (count($rows) + 1);
+            $played = pick_first_int($it, ['overallLeaguePlayed', 'standingP', 'played', 'matchesPlayed']);
+            $points = pick_first_int($it, ['overallLeaguePTS', 'standingPTS', 'points', 'totalPoints']);
+
+            $rows[] = [
+                'rank'    => $rank,
+                'team'    => translate_team_ar($tname),
+                'is_ahli' => is_alahli_team($tname, (string)($it['teamId'] ?? $it['team']['id'] ?? ''), (string)setting('goal_api_team_id', '')),
+                'played'  => $played,
+                'points'  => $points,
+            ];
+        }
+    }
+    usort($rows, fn($a, $b) => $a['rank'] <=> $b['rank']);
     $payload = json_encode(['ok' => $rows !== [], 'rows' => array_slice($rows, 0, 18)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($rows) write_match_cache($stCache, (string)$payload);
     header('Content-Type: application/json; charset=utf-8');
     echo $payload;
     exit;
 }
-
-/* ---------- نقطة المباريات الرئيسية ---------- */
 
 try {
     $scheduleCache = APP_ROOT . '/cache/goal_api_schedule.json';
@@ -531,7 +472,9 @@ try {
     $forceRefresh = isset($_GET['refresh']) && is_role('admin');
     if ($forceRefresh) {
         @unlink(APP_ROOT . '/cache/goal_standings.json');
+        @unlink(APP_ROOT . '/cache/goal_squad.json');
     }
+
     $scheduleData = is_file($scheduleCache) ? json_decode((string)file_get_contents($scheduleCache), true) : null;
     $hasCache = is_array($scheduleData) && !empty($scheduleData['matches']);
     $cacheAge = $hasCache ? (time() - (int)filemtime($scheduleCache)) : PHP_INT_MAX;
@@ -575,13 +518,13 @@ try {
                         }
                     }
                 } else {
-                    [$teamId0, $teamBadge] = goal_resolve_team($apiKey);
-                    $tid = rawurlencode($teamId0);
-                    $paths = $teamId0 !== '' ? ['fx_p1' => "fixtures?teamId={$tid}&limit=100&page=1", 'res_p1' => "results?teamId={$tid}&limit=100&page=1"] : ['fx_all' => 'fixtures?limit=100'];
+                    [$ahliId, $ahliBadge] = goal_resolve_ahli($apiKey);
+                    $tid = rawurlencode($ahliId);
+                    $paths = $ahliId !== '' ? ['fx_p1' => "fixtures?teamId={$tid}&limit=100&page=1", 'res_p1' => "results?teamId={$tid}&limit=100&page=1"] : ['fx_all' => 'fixtures?limit=100'];
                     $realNow = 0;
                     $responses = goal_multi($paths, $apiKey, 10, $realNow);
                     if ($realNow <= 0) $realNow = time();
-                    if ($teamId0 !== '' && (int)($responses['fx_p1']['pagination']['totalPages'] ?? 1) >= 2) {
+                    if ($ahliId !== '' && (int)($responses['fx_p1']['pagination']['totalPages'] ?? 1) >= 2) {
                         $p2 = goal_probe("fixtures?teamId={$tid}&limit=100&page=2", $apiKey, 8);
                         if ($p2['ok']) $responses['fx_p2'] = $p2['json'];
                     }
@@ -589,7 +532,7 @@ try {
                     foreach ($responses as $r) {
                         foreach (($r['data'] ?? []) as $fx) {
                             if (!is_array($fx)) continue;
-                            $m = parse_goal_fixture($fx, $teamId0, $teamBadge, $realNow);
+                            $m = parse_goal_fixture($fx, $ahliId, $ahliBadge, $realNow);
                             if ($m) {
                                 if (isset($byId[$m['id']])) {
                                     $prev = $byId[$m['id']];
@@ -639,9 +582,7 @@ try {
     $finished = array_values(array_reverse(array_filter($matches, fn($m) => ($m['bucket'] ?? '') === 'finished')));
 
     $nextMatch = $upcoming[0] ?? null;
-    if ($nextMatch) {
-        $nextMatch['votes'] = get_match_votes((string)$nextMatch['id']);
-    }
+    if ($nextMatch) $nextMatch['votes'] = get_match_votes((string)$nextMatch['id']);
 
     $latestFinished = $finished[0] ?? null;
     if ($latestFinished) {

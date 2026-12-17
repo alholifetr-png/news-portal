@@ -1,35 +1,43 @@
 <?php
 declare(strict_types=1);
 
-/**
- * أيقونات SVG مضمّنة + شعار الموقع.
- * إن رُفع شعار من الإعدادات يُستخدم، وإلا يُرسم شعار عام بألوان الهوية.
- */
 function brand_crest_svg(int $size = 44): string
 {
-    $logo = trim((string)setting('logo_url', ''));
-    if ($logo !== '') {
-        $src = preg_match('~^https?://~i', $logo) ? $logo : url($logo);
-        return '<img class="brand-logo-img" src="' . e($src) . '" alt="" width="' . $size . '" height="' . $size . '" style="object-fit:contain;border-radius:10px">';
-    }
-    static $n = 0;
-    $n++;
-    $g = 'bc-g' . $n;
-    $d = 'bc-d' . $n;
-    return '<svg class="brand-crest-svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+    $w = $size;
+    return '<svg class="brand-crest-svg" width="' . $w . '" height="' . $w . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
         . '<defs>'
-        . '<linearGradient id="' . $g . '" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="var(--g-500)"/><stop offset="1" stop-color="var(--g-900)"/></linearGradient>'
-        . '<linearGradient id="' . $d . '" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="var(--gold-light)"/><stop offset=".55" stop-color="var(--gold)"/><stop offset="1" stop-color="var(--gold-dark)"/></linearGradient>'
+        . '<linearGradient id="crest-em" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#007e45"/><stop offset="1" stop-color="#012e1a"/></linearGradient>'
+        . '<linearGradient id="crest-gd" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#f2d785"/><stop offset=".5" stop-color="#c8a24a"/><stop offset="1" stop-color="#967222"/></linearGradient>'
         . '</defs>'
-        . '<rect x="6" y="6" width="52" height="52" rx="15" fill="url(#' . $g . ')" stroke="url(#' . $d . ')" stroke-width="2.4"/>'
-        . '<path d="M18 22h28M18 32h28M18 42h17" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/>'
-        . '<circle cx="45" cy="42" r="4" fill="url(#' . $d . ')"/>'
+        . '<path d="M32 4L54 11V30C54 45.2 44.3 55.4 32 60C19.7 55.4 10 45.2 10 30V11L32 4Z" fill="url(#crest-em)" stroke="url(#crest-gd)" stroke-width="2.6"/>'
+        . '<path d="M32 9.5L49 15V29.5C49 41.8 41.4 50.2 32 54.2C22.6 50.2 15 41.8 15 29.5V15L32 9.5Z" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>'
+        . '<path d="M32 16L34.2 20.6L39.2 21.3L35.6 24.8L36.5 29.8L32 27.4L27.5 29.8L28.4 24.8L24.8 21.3L29.8 20.6L32 16Z" fill="url(#crest-gd)"/>'
+        . '<path d="M21 36.5C25.5 39.5 38.5 39.5 43 36.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>'
+        . '<path d="M24.5 42.5C28 44.8 36 44.8 39.5 42.5" stroke="url(#crest-gd)" stroke-width="2" stroke-linecap="round"/>'
+        . '<circle cx="32" cy="32.5" r="2.2" fill="#ffffff"/>'
         . '</svg>';
 }
 
 function icon(string $name, int $size = 20, string $class = ''): string
 {
-    static $paths = null;
+    static $brand = null, $paths = null;
+    if ($brand === null) {
+        $brand = [
+            'x'         => '<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>',
+            'instagram' => '<path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4zm9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3"/>',
+            'youtube'   => '<path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.38.55A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.55 9.38.55 9.38.55s7.5 0 9.38-.55a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81M9.54 15.57V8.43L15.82 12z"/>',
+            'facebook'  => '<path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4z"/>',
+            'telegram'  => '<path d="M21.94 3.45a1.2 1.2 0 0 0-1.23-.21L2.5 10.67a1.1 1.1 0 0 0 .08 2.08l4.53 1.41 1.74 5.56a.9.9 0 0 0 1.49.38l2.53-2.57 4.77 3.5a1.2 1.2 0 0 0 1.88-.73l3.15-15.48a1.2 1.2 0 0 0-.73-1.37M9.67 14.37l-.38 3.24-1.12-3.59L18.42 6.8z"/>',
+            'whatsapp'  => '<path d="M12.04 2a9.93 9.93 0 0 0-8.5 15.05L2 22l5.09-1.33A9.93 9.93 0 1 0 12.04 2m5.79 14.13c-.24.69-1.42 1.31-1.96 1.39-.5.08-1.14.11-1.84-.11-.43-.14-.97-.32-1.67-.62-2.94-1.27-4.86-4.24-5.01-4.44-.14-.2-1.19-1.59-1.19-3.03s.75-2.15 1.02-2.44c.27-.29.59-.37.78-.37h.56c.18 0 .42-.07.66.5.24.59.83 2.04.9 2.19.08.15.13.32.03.52-.1.2-.15.32-.3.5-.15.17-.31.39-.44.52-.15.15-.3.31-.13.61.18.29.78 1.29 1.68 2.09 1.16 1.03 2.13 1.35 2.43 1.5.3.15.47.12.64-.07.18-.2.74-.86.93-1.16.2-.29.39-.24.66-.14.27.1 1.72.81 2.02.96.3.15.49.22.56.34.08.12.08.71-.16 1.4"/>',
+            'tiktok'    => '<path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.74a4.85 4.85 0 0 1-1.01-.05"/>',
+            'snapchat'  => '<path d="M12.2 2c2.95 0 4.95 1.88 4.95 4.84 0 .88-.12 1.74-.12 1.74s.6-.29 1.14-.29c.58 0 .97.37.97.81 0 .51-.5.83-1.16 1.08-.47.18-.79.31-.85.64-.05.29.27.86.99 1.65.87.95 2.06 1.49 2.79 1.75.4.14.6.38.6.67 0 .45-.45.77-1.26.96-.83.2-1.4.43-1.56.92-.12.37-.24.71-.73.71-.31 0-.73-.17-1.24-.3-.56-.14-1.2-.22-1.93-.22-.68 0-1.27.14-1.89.5-.76.44-1.46 1.15-2.61 1.15s-1.85-.71-2.61-1.15c-.62-.36-1.21-.5-1.89-.5-.73 0-1.37.08-1.93.22-.51.13-.93.3-1.24.3-.49 0-.61-.34-.73-.71-.16-.49-.73-.72-1.56-.92-.81-.19-1.26-.51-1.26-.96 0-.29.2-.53.6-.67.73-.26 1.92-.8 2.79-1.75.72-.79 1.04-1.36.99-1.65-.06-.33-.38-.46-.85-.64-.66-.25-1.16-.57-1.16-1.08 0-.44.39-.81.97-.81.54 0 1.14.29 1.14.29s-.12-.86-.12-1.74C7.05 3.88 9.05 2 12 2z"/>',
+            'linkedin'  => '<path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93zM6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37z"/>',
+        ];
+    }
+    if (isset($brand[$name])) {
+        return '<svg class="i i-brand ' . e($class) . '" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' . $brand[$name] . '</svg>';
+    }
+
     if ($paths === null) {
         $paths = [
             'search'   => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -88,20 +96,11 @@ function icon(string $name, int $size = 20, string $class = ''): string
             'align-center' => '<path d="M3 6h18M7 12h10M5 18h14"/>',
             'align-left'   => '<path d="M3 6h18M3 12h12M3 18h16"/>',
             'eraser'   => '<path d="m7 21-4-4 10-11 7 7-6 8z"/><path d="M10 21h11"/>',
-            'youtube'  => '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>',
-            'instagram' => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>',
-            'facebook' => '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/>',
-            'x'        => '<path d="M4 4l16 16M20 4 4 20"/>',
-            'telegram' => '<path d="m21 4-3 16-6-5-3 3v-5L21 4z"/><path d="m9 13 12-9"/>',
-            'whatsapp' => '<path d="M21 12a9 9 0 0 1-13.4 7.8L3 21l1.3-4.4A9 9 0 1 1 21 12z"/><path d="M9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>',
             'maximize' => '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
             'sun'      => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
             'moon'     => '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
             'download' => '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 20h14"/>',
             'history'  => '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
-            'tiktok'   => '<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/>',
-            'snapchat' => '<path d="M12 3c-2.8 0-4.5 2-4.5 4.8 0 1 .2 2-.2 2.7-.4.5-1.1.7-1.6.9-.4.1-.5.6-.1.9.6.5 1.3.7 1.4 1.3.1.8-.8 1.9-2.2 2.5-.5.2-.4.8.1.9 1.2.3 2.1.7 2.8 1.5.5.6 1.1.5 1.7.3.8-.3 1.7-.3 2.6-.3s1.8 0 2.6.3c.6.2 1.2.3 1.7-.3.7-.8 1.6-1.2 2.8-1.5.5-.1.6-.7.1-.9-1.4-.6-2.3-1.7-2.2-2.5.1-.6.8-.8 1.4-1.3.4-.3.3-.8-.1-.9-.5-.2-1.2-.4-1.6-.9-.4-.7-.2-1.7-.2-2.7C16.5 5 14.8 3 12 3z"/>',
-            'linkedin' => '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v5M8 8v.01M12 16v-5M16 16v-3a2 2 0 0 0-4 0"/>',
         ];
     }
     $p = $paths[$name] ?? $paths['info'];

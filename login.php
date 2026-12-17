@@ -101,7 +101,6 @@ $siteName = (string)setting('site_name');
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('css/login.css')) ?>">
-<?= theme_style_tag() ?>
 </head>
 <body class="login-body">
 <div class="login-shell">

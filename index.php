@@ -17,9 +17,9 @@ $mostRead = cache_remember('home_most_read', 300, fn() => public_news(['order' =
 $photos = cache_remember('home_photos_8', 120, fn() => latest_photos(8));
 $videos = cache_remember('home_videos', 120, fn() => latest_videos(3));
 $tags = cache_remember('home_tags', 300, fn() => popular_tags(14));
-$cats = nav_categories();
+$cats = array_values(array_filter(nav_categories(), fn($c) => empty($c['link_url'])));
 $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
-$matchesOn = setting('matches_enabled', '0') === '1';
+$matchesOn = setting('matches_enabled', '1') === '1';
 $nextMatch = $matchesOn ? cached_next_match() : null;
 
 $preload_image = !empty($heroNews[0]['cover_path']) ? upload_url($heroNews[0]['cover_path']) : '';
@@ -62,7 +62,7 @@ require APP_ROOT . '/includes/partials/front_header.php';
         <span class="mc-shield-icon"><?= brand_crest_svg(34) ?></span>
         <div>
           <h2>
-            مركز المباريات<?= trim((string)setting('team_name', '')) !== '' ? ' — ' . e(setting('team_name')) : '' ?>
+            مركز المباريات
             <span id="mc-live-badge" class="mc-live-pill" hidden>مباشر الآن</span>
           </h2>
           <div class="mc-sync-txt" id="mc-sync-label">جاري مزامنة المباريات والنتائج...</div>

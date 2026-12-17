@@ -1,0 +1,12 @@
+includes/config.php
+database/data.sqlite
+uploads/*
+!uploads/index.html
+!uploads/.htaccess
+cache/*
+!cache/index.html
+!cache/.htaccess
+!cache/backups/
+cache/backups/*
+!cache/backups/index.html
+!cache/backups/.htaccess

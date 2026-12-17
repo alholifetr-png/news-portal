@@ -5,6 +5,7 @@ if (!defined('PANEL')) {
     exit;
 }
 require_once dirname(__DIR__) . '/bootstrap.php';
+require_once APP_ROOT . '/includes/demo.php';
 $user = require_panel(PANEL);
 if ($user['role'] !== 'admin') {
     deny();
@@ -22,17 +23,31 @@ $socialFields = [
     'linkedin'  => 'لينكدإن',
 ];
 
+$adSlots = [
+    'ad_header'      => 'إعلان أعلى الموقع (Header)',
+    'ad_home_mid'    => 'إعلان منتصف الرئيسية',
+    'ad_article_top' => 'إعلان أعلى المقال',
+    'ad_article_mid' => 'إعلان وسط المقال (بعد الفقرة الثانية)',
+    'ad_sidebar'     => 'إعلان الشريط الجانبي (Sidebar)',
+];
+
 $action = panel_post_action();
 if ($action === 'save') {
     $text = ['site_name' => 120, 'site_tagline' => 160, 'site_description' => 300, 'footer_about' => 400, 'footer_text' => 200, 'contact_email' => 160];
     foreach ($text as $k => $max) {
         set_setting($k, mb_substr(post_str($k), 0, $max));
     }
-    if (post_str('site_name') === '') {
-        set_setting('site_name', 'بوابتي الإخبارية');
-    }
     $siteUrl = rtrim(post_str('site_url'), '/');
     set_setting('site_url', preg_match('~^https?://[^\s/]+(/[^\s]*)?$~i', $siteUrl) ? $siteUrl : '');
+
+    $pCol = post_str('primary_color', '#006838');
+    $aCol = post_str('accent_color', '#c8a24a');
+    set_setting('primary_color', preg_match('/^#[0-9a-fA-F]{6}$/', $pCol) ? $pCol : '#006838');
+    set_setting('accent_color', preg_match('/^#[0-9a-fA-F]{6}$/', $aCol) ? $aCol : '#c8a24a');
+    $logo = ltrim(post_str('site_logo'), '/');
+    $logoOk = $logo === '' || preg_match('~^https?://~i', $logo) || (strpos($logo, '..') === false && preg_match('/^[A-Za-z0-9_.\-\/]+\.(png|jpe?g|webp|svg|gif)$/i', $logo));
+    set_setting('site_logo', $logoOk ? mb_substr($logo, 0, 255) : '');
+
     foreach (array_keys($socialFields) as $s) {
         $v = post_str('social_' . $s);
         set_setting('social_' . $s, preg_match('~^https?://~i', $v) ? mb_substr($v, 0, 250) : '');
@@ -42,30 +57,13 @@ if ($action === 'save') {
     set_setting('max_video_mb', (string)min(2000, max(5, post_int('max_video_mb', 200))));
     set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
 
-    // الفريق والبطولات (اختياري)
-    set_setting('team_name', mb_substr(post_str('team_name'), 0, 80));
-    set_setting('team_keywords', mb_substr(post_str('team_keywords'), 0, 200));
-    set_setting('team_search', mb_substr(post_str('team_search'), 0, 80));
-    set_setting('squad_title', mb_substr(post_str('squad_title'), 0, 80) ?: 'قائمة الفريق');
-    set_setting('trophies_text', mb_substr(trim((string)($_POST['trophies_text'] ?? '')), 0, 4000));
-    set_setting('league_names', mb_substr(trim((string)($_POST['league_names'] ?? '')), 0, 2000));
-    set_setting('goal_api_league_id', mb_substr((string)preg_replace('/[^A-Za-z0-9_\-]/', '', post_str('goal_api_league_id')), 0, 60));
-    // الهوية البصرية
-    foreach (['theme_primary', 'theme_accent'] as $tk) {
-        $tv = strtolower(post_str($tk));
-        set_setting($tk, preg_match('/^#[0-9a-f]{6}$/', $tv) ? $tv : '');
-    }
-    $logo = post_str('logo_url');
-    set_setting('logo_url', (preg_match('~^https?://~i', $logo) || preg_match('~^uploads/[A-Za-z0-9_./\-]+$~', $logo)) ? mb_substr($logo, 0, 250) : '');
-    set_setting('show_credit', isset($_POST['show_credit']) ? '1' : '0');
-    cache_flush();
-
-    // إعدادات مركز المباريات (GOAL API)
     set_setting('matches_enabled', isset($_POST['matches_enabled']) ? '1' : '0');
     set_setting('goal_api_key', mb_substr((string)preg_replace('/[\x00-\x20\x7F]+/', '', post_str('goal_api_key')), 0, 200));
     set_setting('goal_api_team_id', mb_substr((string)preg_replace('/[^A-Za-z0-9_\-]/', '', post_str('goal_api_team_id')), 0, 60));
     $goalUrl = rtrim(post_str('goal_api_url'), '/');
     set_setting('goal_api_url', preg_match('~^https?://[^\s/]+(/[^\s]*)?$~i', $goalUrl) ? mb_substr($goalUrl, 0, 250) : '');
+
+    set_setting('trophies_list', mb_substr(trim((string)($_POST['trophies_list'] ?? '')), 0, 3000));
 
     $lm = post_str('login_mode', 'password');
     set_setting('login_mode', $lm === 'otp_2fa' ? 'otp_2fa' : 'password');
@@ -84,8 +82,9 @@ if ($action === 'save') {
     set_setting('onesignal_app_id', preg_match('/^[0-9a-f\-]{36}$/i', $osId) ? $osId : '');
 
     set_setting('ads_enabled', isset($_POST['ads_enabled']) ? '1' : '0');
-    foreach (['ad_header', 'ad_home_mid', 'ad_article_top', 'ad_article_mid', 'ad_sidebar'] as $ak) {
+    foreach (array_keys($adSlots) as $ak) {
         set_setting($ak, trim((string)($_POST[$ak] ?? '')));
+        set_setting($ak . '_on', isset($_POST[$ak . '_on']) ? '1' : '0');
     }
 
     log_activity('settings.update', 'settings', null, 'تحديث إعدادات الموقع');
@@ -136,6 +135,14 @@ if ($action === 'backup_db') {
         exit;
     }
 }
+if ($action === 'delete_demo') {
+    $n = delete_demo_content();
+    log_activity('demo.delete', 'settings', null, 'حذف المحتوى التجريبي');
+    flash('success', $n ? 'تم حذف المحتوى التجريبي.' : 'لا يوجد محتوى تجريبي لحذفه.');
+    redirect(panel_url('settings.php'));
+}
+
+$hasDemo = trim((string)setting('demo_ids', '')) !== '';
 $S = fn(string $k) => (string)setting($k, '');
 panel_begin('إعدادات الموقع', 'settings');
 ?>
@@ -155,25 +162,20 @@ panel_begin('إعدادات الموقع', 'settings');
   <section class="panel-card">
     <div class="card-head"><h3>الألوان والشعار</h3></div>
     <div class="form-grid">
-      <div><label class="lbl">اللون الأساسي</label><input class="in" type="color" name="theme_primary" value="<?= e(theme_colors()['primary']) ?>" style="height:46px;padding:4px"></div>
-      <div><label class="lbl">لون التمييز (الذهبي)</label><input class="in" type="color" name="theme_accent" value="<?= e(theme_colors()['accent']) ?>" style="height:46px;padding:4px"></div>
-      <div class="span-2"><label class="lbl">رابط الشعار <small>(اختياري — رابط كامل أو مسار مثل uploads/images/logo.png؛ اتركه فارغاً لاستخدام الشعار الافتراضي)</small></label><input class="in" dir="ltr" name="logo_url" value="<?= e($S('logo_url')) ?>" placeholder="https://example.com/logo.png"></div>
-      <div class="span-2"><label class="chk"><input type="checkbox" name="show_credit" value="1" <?= $S('show_credit') !== '0' ? 'checked' : '' ?>><span>إظهار «مدعوم بنظام نيوز بورتال» في التذييل</span></label></div>
+      <div>
+        <label class="lbl">اللون الأساسي</label>
+        <input class="in in-color" type="color" name="primary_color" value="<?= e($S('primary_color') ?: '#006838') ?>">
+      </div>
+      <div>
+        <label class="lbl">لون التمييز (الذهبي)</label>
+        <input class="in in-color" type="color" name="accent_color" value="<?= e($S('accent_color') ?: '#c8a24a') ?>">
+      </div>
+      <div class="span-2">
+        <label class="lbl">رابط الشعار <small>(اختياري — رابط كامل أو مسار مثل uploads/images/logo.png؛ اتركه فارغاً لاستخدام الشعار الافتراضي)</small></label>
+        <input class="in" dir="ltr" name="site_logo" value="<?= e($S('site_logo')) ?>" placeholder="https://example.com/logo.png">
+      </div>
     </div>
-    <p class="hint">لتعديلات أعمق أنشئ الملف <code dir="ltr">assets/css/custom.css</code> وسيُحمَّل تلقائياً بعد باقي الأنماط ولا يُمسّ عند التحديثات.</p>
-  </section>
-
-  <section class="panel-card">
-    <div class="card-head"><h3>الفريق والبطولات <small style="font-weight:400">(اختياري — لمواقع الأندية والفرق)</small></h3></div>
-    <div class="form-grid">
-      <div><label class="lbl">اسم الفريق (يظهر في مركز المباريات)</label><input class="in" name="team_name" value="<?= e($S('team_name')) ?>" maxlength="80"></div>
-      <div><label class="lbl">عنوان صفحة الفريق</label><input class="in" name="squad_title" value="<?= e($S('squad_title')) ?>" maxlength="80"></div>
-      <div><label class="lbl">كلمات تعريف الفريق <small>(مفصولة بفاصلة، عربي وإنجليزي، لمطابقة اسم الفريق في نتائج الـ API)</small></label><input class="in" name="team_keywords" value="<?= e($S('team_keywords')) ?>" placeholder="مثال: الهلال, al-hilal"></div>
-      <div><label class="lbl">اسم الفريق بالإنجليزية للبحث التلقائي</label><input class="in" dir="ltr" name="team_search" value="<?= e($S('team_search')) ?>" placeholder="Al Hilal"></div>
-      <div><label class="lbl">معرّف الدوري لجدول الترتيب <small>(GOAL API leagueId)</small></label><input class="in" dir="ltr" name="goal_api_league_id" value="<?= e($S('goal_api_league_id')) ?>"></div>
-      <div class="span-2"><label class="lbl">البطولات <small>(سطر لكل بطولة بالصيغة: الاسم|العدد|وصف اختياري — تظهر صفحة «البطولات» فقط عند تعبئتها)</small></label><textarea class="in" name="trophies_text" rows="5" placeholder="الدوري|10|عدد مرات التتويج"><?= e($S('trophies_text')) ?></textarea></div>
-      <div class="span-2"><label class="lbl">ترجمة أسماء البطولات <small>(سطر لكل بطولة: English|العربية)</small></label><textarea class="in" name="league_names" rows="3" dir="ltr"><?= e($S('league_names')) ?></textarea></div>
-    </div>
+    <p class="hint">لتعديلات أعمق أنشئ الملف <code dir="ltr">assets/css/custom.css</code> وسيُحمّل تلقائياً بعد باقي الأنماط ولا يُمس عند التحديثات.</p>
   </section>
 
   <section class="panel-card">
@@ -185,11 +187,11 @@ panel_begin('إعدادات الموقع', 'settings');
     <div class="form-grid">
       <div>
         <label class="lbl">مفتاح GOAL API</label>
-        <input class="in" dir="ltr" name="goal_api_key" value="<?= e($S('goal_api_key')) ?>" placeholder="gapk_..." autocomplete="off">
+        <input class="in" dir="ltr" name="goal_api_key" value="<?= e($S('goal_api_key')) ?>" placeholder="gapi_..." autocomplete="off">
       </div>
       <div>
-        <label class="lbl">معرّف فريقك في GOAL API <small>(اختياري — يُكتشف تلقائياً من «اسم الفريق للبحث»)</small></label>
-        <input class="in" dir="ltr" name="goal_api_team_id" value="<?= e($S('goal_api_team_id')) ?>" placeholder="مثال: 1234" autocomplete="off">
+        <label class="lbl">معرّف الفريق في GOAL API <small>(اختياري)</small></label>
+        <input class="in" dir="ltr" name="goal_api_team_id" value="<?= e($S('goal_api_team_id')) ?>" placeholder="مثال: cmr7be2n..." autocomplete="off">
       </div>
       <div class="span-2">
         <label class="lbl">رابط الـ API في GOAL API <small>(اختياري — اتركه فارغاً للاعتماد على الرابط الافتراضي في الكود)</small></label>
@@ -206,12 +208,19 @@ panel_begin('إعدادات الموقع', 'settings');
   </section>
 
   <section class="panel-card">
+    <div class="card-head"><h3>خزانة البطولات (صفحة البطولات)</h3></div>
+    <label class="lbl">قائمة البطولات <small>(سطر لكل بطولة بصيغة: اسم البطولة | العدد | الوصف)</small></label>
+    <textarea class="in" name="trophies_list" rows="8" maxlength="3000"><?= e($S('trophies_list')) ?></textarea>
+    <p class="hint">يمكنك تعديل أي رقم أو إضافة بطولات جديدة في أي وقت ثم الضغط على حفظ.</p>
+  </section>
+
+  <section class="panel-card">
     <div class="card-head"><h3>حسابات التواصل الاجتماعي (تظهر في التذييل والشريط العلوي)</h3></div>
     <div class="form-grid">
       <?php foreach ($socialFields as $k => $l): ?>
         <div><label class="lbl"><?= e($l) ?></label><input class="in" dir="ltr" name="social_<?= e($k) ?>" value="<?= e($S('social_' . $k)) ?>" placeholder="https://"></div>
       <?php endforeach; ?>
-      <div><label class="lbl">البريد العام للتواصل</label><input class="in" dir="ltr" type="email" name="contact_email" value="<?= e($S('contact_email')) ?>" placeholder="info@example.com"></div>
+      <div><label class="lbl">البريد العام للتواصل</label><input class="in" dir="ltr" type="email" name="contact_email" value="<?= e($S('contact_email')) ?>" placeholder="info@alrage.net"></div>
     </div>
     <p class="hint">اترك أي حقل فارغاً لإخفاء أيقونته من الموقع.</p>
   </section>
@@ -235,7 +244,7 @@ panel_begin('إعدادات الموقع', 'settings');
           <option value="otp_2fa" <?= login_mode() === 'otp_2fa' ? 'selected' : '' ?>>كلمة المرور + رمز تحقق على البريد (اختبر البريد أولاً!)</option>
         </select>
       </div>
-      <div><label class="lbl">بريد المرسل (From) <small>(اتركه فارغاً للتلقائي)</small></label><input class="in" dir="ltr" type="email" name="mail_from" value="<?= e($S('mail_from')) ?>" placeholder="no-reply@example.com"></div>
+      <div><label class="lbl">بريد المرسل (From) <small>(اتركه فارغاً للتلقائي)</small></label><input class="in" dir="ltr" type="email" name="mail_from" value="<?= e($S('mail_from')) ?>" placeholder="no-reply@alrage.net"></div>
       <div><label class="lbl">خادم SMTP <small>(اتركه فارغاً لاستخدام بريد السيرفر الافتراضي)</small></label><input class="in" dir="ltr" name="smtp_host" value="<?= e($S('smtp_host')) ?>" placeholder="smtp.gmail.com"></div>
       <div><label class="lbl">منفذ SMTP <small>(587 لـ TLS أو 465 لـ SSL)</small></label><input class="in" dir="ltr" type="number" name="smtp_port" value="<?= e($S('smtp_port') ?: '587') ?>"></div>
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>
@@ -245,13 +254,14 @@ panel_begin('إعدادات الموقع', 'settings');
 
   <section class="panel-card">
     <div class="card-head"><h3>المساحات الإعلانية</h3></div>
-    <label class="chk" style="margin-bottom:12px"><input type="checkbox" name="ads_enabled" value="1" <?= $S('ads_enabled') === '1' ? 'checked' : '' ?>><span>تفعيل عرض الإعلانات في الموقع</span></label>
+    <label class="chk" style="margin-bottom:16px"><input type="checkbox" name="ads_enabled" value="1" <?= $S('ads_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل نظام الإعلانات العام في الموقع</strong></span></label>
     <div class="form-grid">
-      <div><label class="lbl">إعلان أعلى الموقع (Header)</label><textarea class="in" dir="ltr" name="ad_header" rows="2"><?= e($S('ad_header')) ?></textarea></div>
-      <div><label class="lbl">إعلان منتصف الرئيسية</label><textarea class="in" dir="ltr" name="ad_home_mid" rows="2"><?= e($S('ad_home_mid')) ?></textarea></div>
-      <div><label class="lbl">إعلان أعلى المقال</label><textarea class="in" dir="ltr" name="ad_article_top" rows="2"><?= e($S('ad_article_top')) ?></textarea></div>
-      <div><label class="lbl">إعلان وسط المقال (بعد الفقرة الثانية)</label><textarea class="in" dir="ltr" name="ad_article_mid" rows="2"><?= e($S('ad_article_mid')) ?></textarea></div>
-      <div class="span-2"><label class="lbl">إعلان الشريط الجانبي (Sidebar)</label><textarea class="in" dir="ltr" name="ad_sidebar" rows="2"><?= e($S('ad_sidebar')) ?></textarea></div>
+      <?php foreach ($adSlots as $ak => $al): ?>
+        <div<?= $ak === 'ad_sidebar' ? ' class="span-2"' : '' ?>>
+          <label class="chk" style="margin:6px 0 8px"><input type="checkbox" name="<?= e($ak) ?>_on" value="1" <?= $S($ak . '_on') === '1' ? 'checked' : '' ?>><span><strong><?= e($al) ?></strong></span></label>
+          <textarea class="in" dir="ltr" name="<?= e($ak) ?>" rows="2" placeholder="أدخل كود HTML / AdSense الخاص بـ <?= e($al) ?>"><?= e($S($ak)) ?></textarea>
+        </div>
+      <?php endforeach; ?>
     </div>
   </section>
 
@@ -280,4 +290,12 @@ panel_begin('إعدادات الموقع', 'settings');
   </div>
 </section>
 
+<?php if ($hasDemo): ?>
+<section class="panel-card danger-zone">
+  <div class="card-head"><h3>المحتوى التجريبي</h3></div>
+  <p>أُضيف محتوى تجريبي أثناء التثبيت (أخبار وصور وألبومات). احذفه قبل الإطلاق الفعلي للموقع.</p>
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="delete_demo">
+    <button class="btn btn-danger" type="submit" data-confirm="سيتم حذف الأخبار والصور والألبومات التجريبية فقط. متابعة؟"><?= icon('trash', 17) ?> حذف المحتوى التجريبي</button></form>
+</section>
+<?php endif; ?>
 <?php panel_end(); ?>

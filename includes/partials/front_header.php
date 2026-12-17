@@ -13,7 +13,8 @@ if (setting('ticker_enabled') === '1') {
 $socials = social_links();
 $osId = trim((string)setting('onesignal_app_id', ''));
 $curUrl = $meta_canonical ?? (string)($_SERVER['REQUEST_URI'] ?? '');
-$matchesOn = setting('matches_enabled', '0') === '1';
+$matchesOn = setting('matches_enabled', '1') === '1';
+$themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color', '')) ? hex_mix((string)setting('primary_color'), '#000000', 0.54) : '#01321c';
 ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -21,7 +22,7 @@ $matchesOn = setting('matches_enabled', '0') === '1';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?></title>
 <meta name="description" content="<?= e(str_limit($desc, 200)) ?>">
-<meta name="theme-color" content="<?= e(theme_colors()['primary']) ?>">
+<meta name="theme-color" content="<?= e($themeColor) ?>">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <link rel="icon" type="image/svg+xml" href="<?= e(url('favicon.svg')) ?>">
 <link rel="apple-touch-icon" href="<?= e(url('favicon.svg')) ?>">
@@ -46,8 +47,7 @@ $matchesOn = setting('matches_enabled', '0') === '1';
 <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/extras.css')) ?>">
-<?= theme_style_tag() ?>
-<?php if (is_file(APP_ROOT . '/assets/css/custom.css')): ?><link rel="stylesheet" href="<?= e(asset('css/custom.css')) ?>"><?php endif; ?>
+<?= theme_custom_head() ?>
 <?php if (preg_match('/^[0-9a-f\-]{36}$/i', $osId)): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:<?= json_encode($osId) ?>});});</script>
@@ -63,7 +63,7 @@ $matchesOn = setting('matches_enabled', '0') === '1';
       <?php if ($socials): ?>
         <ul class="social" aria-label="حسابات التواصل">
           <?php foreach ($socials as $s): ?>
-            <li><a href="<?= e($s['url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e($s['label']) ?>"><?= icon($s['icon'], 16) ?></a></li>
+            <li><a data-social="<?= e($s['icon']) ?>" href="<?= e($s['url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e($s['label']) ?>"><?= icon($s['icon'], 15) ?></a></li>
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
@@ -80,7 +80,7 @@ $matchesOn = setting('matches_enabled', '0') === '1';
   <div class="container header-in">
     <button class="icon-btn nav-toggle" type="button" aria-label="القائمة" aria-expanded="false" data-nav-toggle><?= icon('menu', 24) ?></button>
     <a class="brand" href="<?= e(url('')) ?>" aria-label="<?= e($siteName) ?>">
-      <span class="brand-crest"><?= brand_crest_svg(44) ?></span>
+      <span class="brand-crest"><?= site_logo_html(44) ?></span>
       <span class="brand-text">
         <strong><?= e($siteName) ?></strong>
         <small><?= e(setting('site_tagline')) ?></small>
@@ -95,11 +95,11 @@ $matchesOn = setting('matches_enabled', '0') === '1';
     <div class="container nav-in">
       <a class="nav-link <?= $nav_active === 'home' ? 'is-active' : '' ?>" href="<?= e(url('')) ?>">الرئيسية</a>
       <?php if ($matchesOn): ?><a class="nav-link" href="<?= e(url('#matches-center')) ?>"><?= icon('bolt', 16) ?> المباريات</a><?php endif; ?>
-      <?php foreach (nav_categories() as $c): ?>
-        <a class="nav-link <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e(category_url($c)) ?>"><?= e($c['name']) ?></a>
+      <?php foreach (nav_categories() as $c): $cu = category_url($c); ?>
+        <a class="nav-link <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
       <?php endforeach; ?>
-      <?php if (trim((string)setting('team_name', '')) !== ''): ?><a class="nav-link <?= $nav_active === 'squad' ? 'is-active' : '' ?>" href="<?= e(url('squad.php')) ?>"><?= icon('users', 16) ?> <?= e(setting('squad_title') ?: 'الفريق') ?></a><?php endif; ?>
-      <?php if (trim((string)setting('trophies_text', '')) !== ''): ?><a class="nav-link <?= $nav_active === 'trophies' ? 'is-active' : '' ?>" href="<?= e(url('trophies.php')) ?>"><?= icon('star', 16) ?> البطولات</a><?php endif; ?>
+      <a class="nav-link <?= $nav_active === 'squad' ? 'is-active' : '' ?>" href="<?= e(url('squad.php')) ?>"><?= icon('users', 16) ?> الفريق</a>
+      <a class="nav-link <?= $nav_active === 'trophies' ? 'is-active' : '' ?>" href="<?= e(url('trophies.php')) ?>"><?= icon('star', 16) ?> البطولات</a>
       <a class="nav-link <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>"><?= icon('image', 17) ?> الصور</a>
       <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
     </div>

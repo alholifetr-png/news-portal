@@ -1,6 +1,75 @@
 <?php
 declare(strict_types=1);
 
+function site_logo_html(int $size = 44): string
+{
+    $logo = trim((string)setting('site_logo', ''));
+    if ($logo !== '') {
+        $src = preg_match('~^https?://~i', $logo) ? $logo : url($logo);
+        return '<img class="brand-logo-img" src="' . e($src) . '" alt="' . e((string)setting('site_name')) . '" style="height:' . $size . 'px;width:auto;max-width:180px;object-fit:contain">';
+    }
+    return brand_crest_svg($size);
+}
+
+function hex_mix(string $hex, string $targetHex, float $weight): string
+{
+    $hex = ltrim($hex, '#');
+    $targetHex = ltrim($targetHex, '#');
+    if (strlen($hex) !== 6 || strlen($targetHex) !== 6) {
+        return '#' . $hex;
+    }
+    $r1 = hexdec(substr($hex, 0, 2));
+    $g1 = hexdec(substr($hex, 2, 2));
+    $b1 = hexdec(substr($hex, 4, 2));
+    $r2 = hexdec(substr($targetHex, 0, 2));
+    $g2 = hexdec(substr($targetHex, 2, 2));
+    $b2 = hexdec(substr($targetHex, 4, 2));
+
+    $r = (int)round($r1 * (1 - $weight) + $r2 * $weight);
+    $g = (int)round($g1 * (1 - $weight) + $g2 * $weight);
+    $b = (int)round($b1 * (1 - $weight) + $b2 * $weight);
+    return sprintf('#%02x%02x%02x', max(0, min(255, $r)), max(0, min(255, $g)), max(0, min(255, $b)));
+}
+
+function theme_custom_head(): string
+{
+    $out = '';
+    $prim = (string)setting('primary_color', '#006838');
+    $acc  = (string)setting('accent_color', '#c8a24a');
+    if (!preg_match('/^#[0-9a-fA-F]{6}$/', $prim)) {
+        $prim = '#006838';
+    }
+    if (!preg_match('/^#[0-9a-fA-F]{6}$/', $acc)) {
+        $acc = '#c8a24a';
+    }
+
+    if (strcasecmp($prim, '#006838') !== 0 || strcasecmp($acc, '#c8a24a') !== 0) {
+        $r = hexdec(substr($prim, 1, 2));
+        $g = hexdec(substr($prim, 3, 2));
+        $b = hexdec(substr($prim, 5, 2));
+        $out .= '<style>:root{'
+            . '--g-600:' . $prim . ';--accent:' . $prim . ';'
+            . '--g-500:' . hex_mix($prim, '#ffffff', 0.16) . ';'
+            . '--g-700:' . hex_mix($prim, '#000000', 0.18) . ';'
+            . '--g-800:' . hex_mix($prim, '#000000', 0.35) . ';'
+            . '--g-900:' . hex_mix($prim, '#000000', 0.54) . ';'
+            . '--g-950:' . hex_mix($prim, '#000000', 0.72) . ';'
+            . '--g-100:' . hex_mix($prim, '#ffffff', 0.86) . ';'
+            . '--g-50:' . hex_mix($prim, '#ffffff', 0.94) . ';'
+            . '--gold:' . $acc . ';'
+            . '--gold-light:' . hex_mix($acc, '#ffffff', 0.36) . ';'
+            . '--gold-dark:' . hex_mix($acc, '#000000', 0.25) . ';'
+            . '}'
+            . '[data-theme="dark"]{--g-50:rgba(' . $r . ',' . $g . ',' . $b . ',.14);--g-100:rgba(' . $r . ',' . $g . ',' . $b . ',.24);}'
+            . "</style>\n";
+    }
+
+    if (is_file(APP_ROOT . '/assets/css/custom.css')) {
+        $out .= '<link rel="stylesheet" href="' . e(asset('css/custom.css')) . '">' . "\n";
+    }
+    return $out;
+}
+
 function category_tag(array $n): string
 {
     if (empty($n['category_name'])) {
@@ -82,7 +151,7 @@ function photo_tile(array $m, string $class = ''): string
 
 function ad_slot(string $key, string $class = ''): string
 {
-    if (setting('ads_enabled') !== '1') {
+    if (setting('ads_enabled') !== '1' || setting('ad_' . $key . '_on', '1') !== '1') {
         return '';
     }
     $code = trim((string)setting('ad_' . $key, ''));
@@ -111,7 +180,7 @@ function author_card(array $n): string
 
 function cached_next_match(): ?array
 {
-    if (setting('matches_enabled', '0') !== '1') {
+    if (setting('matches_enabled', '1') !== '1') {
         return null;
     }
     $f = APP_ROOT . '/cache/goal_api_schedule.json';

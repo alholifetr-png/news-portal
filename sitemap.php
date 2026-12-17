@@ -40,10 +40,13 @@ echo cache_remember('sitemap_main_xml', 600, function () use ($x) {
     };
 
     $u(abs_url(url('')), 'hourly', '1.0');
+    $u(abs_url(url('trophies.php')), 'weekly', '0.6');
+    $u(abs_url(url('squad.php')), 'weekly', '0.6');
     $u(abs_url(url('gallery.php')), 'daily', '0.7');
     $u(abs_url(url('videos.php')), 'daily', '0.7');
 
     foreach (nav_categories() as $c) {
+        if (!empty($c['link_url'])) continue;
         $u(abs_url(category_url($c)), 'hourly', '0.8');
     }
     foreach (public_news(['limit' => 1000]) as $n) {

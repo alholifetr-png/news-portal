@@ -12,8 +12,8 @@ echo json_encode([
     'display'          => 'standalone',
     'dir'              => 'rtl',
     'lang'             => 'ar',
-    'theme_color'      => theme_colors()['primary'],
-    'background_color' => '#ffffff',
+    'theme_color'      => '#01321c',
+    'background_color' => '#011d10',
     'icons'            => [
         ['src' => url('favicon.svg'), 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any maskable'],
     ],

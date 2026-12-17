@@ -25,14 +25,16 @@
     });
   }
 
-  function isTeam(name, flag) {
-    return !!flag;
+  function isAhli(name, flag) {
+    if (flag) return true;
+    var n = String(name || '');
+    return false;
   }
 
   function crestHtml(name, logo, flag) {
-    var isT = isTeam(name, flag);
-    var cls = 'mc-crest' + (isT ? ' is-team' : '');
-    var abbr = isT ? esc(String(name || '').trim().slice(0, 3)) : esc(String(name || 'نادي').trim().slice(0, 3));
+    var ahli = isAhli(name, flag);
+    var cls = 'mc-crest' + (ahli ? ' is-ahli' : '');
+    var abbr = esc(String(name || 'نادي').trim().slice(0, 3));
     if (logo) {
       return '<span class="' + cls + '"><img src="' + esc(logo) + '" alt="' + esc(name) + '" loading="lazy" decoding="async" width="28" height="28" onerror="this.remove()"><span class="mc-crest-fb">' + abbr + '</span></span>';
     }
@@ -40,9 +42,9 @@
   }
 
   function resultBadge(m) {
-    if (!m.team_result) return '';
-    var map = { win: ['mc-res-win', 'فوز'], draw: ['mc-res-draw', 'تعادل'], loss: ['mc-res-loss', 'خسارة'] };
-    var item = map[m.team_result];
+    if (!m.ahli_result) return '';
+    var map = { win: ['mc-res-win', 'فوز أهلاوي'], draw: ['mc-res-draw', 'تعادل'], loss: ['mc-res-loss', 'خسارة'] };
+    var item = map[m.ahli_result];
     return item ? '<span class="mc-res-pill ' + item[0] + '">' + item[1] + '</span>' : '';
   }
 
@@ -51,7 +53,7 @@
     var center = hasScore
       ? '<div class="mc-score-pill"><b>' + esc(m.home_goals) + '</b><span class="sep">-</span><b>' + esc(m.away_goals) + '</b></div>'
       : '<div class="mc-vs-pill">' + esc(m.time_tbd ? 'يُحدد' : m.time_ar) + '</div>';
-    return '<div class="mc-matchup"><div class="mc-side">' + crestHtml(m.home_name, m.home_logo, m.is_team_home) + '<span class="mc-tname">' + esc(m.home_name) + '</span></div>' + center + '<div class="mc-side is-away">' + crestHtml(m.away_name, m.away_logo, m.is_team_away) + '<span class="mc-tname">' + esc(m.away_name) + '</span></div></div>';
+    return '<div class="mc-matchup"><div class="mc-side">' + crestHtml(m.home_name, m.home_logo, m.is_ahli_home) + '<span class="mc-tname">' + esc(m.home_name) + '</span></div>' + center + '<div class="mc-side is-away">' + crestHtml(m.away_name, m.away_logo, m.is_ahli_away) + '<span class="mc-tname">' + esc(m.away_name) + '</span></div></div>';
   }
 
   function renderPoll(m) {
@@ -226,7 +228,7 @@
         stWidget.hidden = false;
         stBox.innerHTML = '<table class="st-table"><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>نقاط</th></tr></thead><tbody>' +
           res.rows.slice(0, 10).map(function (r) {
-            return '<tr class="' + (r.is_team ? 'is-team-row' : '') + '"><td>' + esc(r.rank) + '</td><td>' + esc(r.team) + '</td><td>' + esc(r.played) + '</td><td><b>' + esc(r.points) + '</b></td></tr>';
+            return '<tr class="' + (r.is_ahli ? 'is-ahli-row' : '') + '"><td>' + esc(r.rank) + '</td><td>' + esc(r.team) + '</td><td>' + esc(r.played) + '</td><td><b>' + esc(r.points) + '</b></td></tr>';
           }).join('') + '</tbody></table>';
       }).catch(function () {});
   }

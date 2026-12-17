@@ -4,36 +4,37 @@
   <div class="container footer-grid">
     <div class="footer-about">
       <a class="brand brand-light" href="<?= e(url('')) ?>">
-        <span class="brand-crest"><?= brand_crest_svg(40) ?></span>
+        <span class="brand-crest"><?= site_logo_html(40) ?></span>
         <span class="brand-text"><strong><?= e(setting('site_name')) ?></strong></span>
       </a>
-      <p><?= e(setting('footer_about')) ?></p>
+      <?php if (trim((string)setting('footer_about')) !== ''): ?><p><?= e(setting('footer_about')) ?></p><?php endif; ?>
     </div>
     <div>
       <h3>التصنيفات</h3>
       <ul class="footer-links">
-        <?php foreach (nav_categories() as $c): ?>
-          <li><a href="<?= e(category_url($c)) ?>"><?= e($c['name']) ?></a></li>
+        <?php foreach (nav_categories() as $c): $cu = category_url($c); ?>
+          <li><a href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a></li>
         <?php endforeach; ?>
       </ul>
     </div>
     <div>
-      <h3>روابط سريعة</h3>
+      <h3>النادي والوسائط</h3>
       <ul class="footer-links">
-        <?php if (setting('matches_enabled', '0') === '1'): ?><li><a href="<?= e(url('#matches-center')) ?>">مركز المباريات</a></li><?php endif; ?>
-        <?php if (trim((string)setting('team_name', '')) !== ''): ?><li><a href="<?= e(url('squad.php')) ?>"><?= e(setting('squad_title') ?: 'قائمة الفريق') ?></a></li><?php endif; ?>
-        <?php if (trim((string)setting('trophies_text', '')) !== ''): ?><li><a href="<?= e(url('trophies.php')) ?>">خزانة البطولات</a></li><?php endif; ?>
+        <?php if (setting('matches_enabled', '1') === '1'): ?><li><a href="<?= e(url('#matches-center')) ?>">مركز المباريات</a></li><?php endif; ?>
+        <li><a href="<?= e(url('squad.php')) ?>">قائمة الفريق</a></li>
+        <li><a href="<?= e(url('trophies.php')) ?>">خزانة البطولات</a></li>
         <li><a href="<?= e(url('gallery.php')) ?>">مكتبة الصور</a></li>
         <li><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a></li>
         <li><a href="<?= e(url('rss.php')) ?>">خلاصة RSS</a></li>
       </ul>
     </div>
+    <?php $__soc = social_links(); $__mail = trim((string)setting('contact_email')); if ($__soc || $__mail): ?>
     <div>
       <h3>تواصل معنا</h3>
-      <?php if ($s = social_links()): ?>
+      <?php if ($s = $__soc): ?>
         <ul class="social social-lg footer-social" aria-label="حسابات التواصل">
           <?php foreach ($s as $x): ?>
-            <li><a href="<?= e($x['url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e($x['label']) ?>" title="<?= e($x['label']) ?>"><?= icon($x['icon'], 18) ?></a></li>
+            <li><a data-social="<?= e($x['icon']) ?>" href="<?= e($x['url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e($x['label']) ?>" title="<?= e($x['label']) ?>"><?= icon($x['icon'], 19) ?></a></li>
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
@@ -43,11 +44,12 @@
         </ul>
       <?php endif; ?>
     </div>
+    <?php endif; ?>
   </div>
   <div class="footer-bottom">
     <div class="container footer-bottom-in">
       <span><?= e(setting('footer_text') ?: '© ' . date('Y') . ' ' . setting('site_name') . ' — جميع الحقوق محفوظة') ?></span>
-      <?php if (setting('show_credit', '1') !== '0'): ?><span class="footer-credit">مدعوم بنظام <a href="<?= e(APP_HOME_URL) ?>" target="_blank" rel="noopener noreferrer"><?= e(APP_NAME) ?></a></span><?php endif; ?>
+      <span class="footer-credit">التصميم والتطوير الرقمي بواسطة <a href="https://alrase.site" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site</a></span>
     </div>
   </div>
 </footer>

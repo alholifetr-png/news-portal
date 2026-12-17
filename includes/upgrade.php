@@ -23,7 +23,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= SCHEMA_VERSION) {
+    if ($ver >= 7) {
         return;
     }
     try {
@@ -114,7 +114,13 @@ function maybe_upgrade_schema(): void
             $pdo->exec("CREATE TABLE IF NOT EXISTS match_votes (match_id VARCHAR(64) PRIMARY KEY, home_votes INT NOT NULL DEFAULT 0, draw_votes INT NOT NULL DEFAULT 0, away_votes INT NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL){$eng}");
         }
 
-        set_setting('schema_version', (string)SCHEMA_VERSION);
+        if ($ver < 7) {
+            if (!schema_col_exists('categories', 'link_url')) {
+                $pdo->exec("ALTER TABLE categories ADD COLUMN link_url VARCHAR(500) NULL");
+            }
+        }
+
+        set_setting('schema_version', '7');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

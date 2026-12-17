@@ -108,9 +108,23 @@ function news_url(array $n): string
 
 function category_url(array $c): string
 {
+    if (!empty($c['link_url'])) {
+        $u = trim((string)$c['link_url']);
+        return (preg_match('~^https?://~i', $u) || $u[0] === '/') ? $u : url($u);
+    }
     $id = (int)$c['id'];
     $slug = (string)($c['slug'] ?? $c['category_slug'] ?? '');
     return pretty_urls() ? url('category/' . $id . '-' . rawurlencode($slug)) : url('category.php?id=' . $id);
+}
+
+function external_link_attrs(string $href): string
+{
+    if (!preg_match('~^https?://~i', $href)) {
+        return '';
+    }
+    $linkHost = strtolower((string)parse_url($href, PHP_URL_HOST));
+    $siteHost = strtolower((string)parse_url(site_origin(), PHP_URL_HOST));
+    return ($linkHost !== '' && $linkHost !== $siteHost) ? ' target="_blank" rel="noopener noreferrer"' : '';
 }
 
 function album_url(array $a): string

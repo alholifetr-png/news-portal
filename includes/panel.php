@@ -1,42 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/* ============================================================
- *  إطار لوحة التحكم المشترك (المدير + الموظفون)
- * ============================================================ */
-
-/** 1 إن وُجد تحديث في الكاش (دون اتصال بالشبكة). */
-function upd_badge(): int
-{
-    $c = upd_cached();
-    return ($c && !empty($c['available']) && ($c['current'] ?? '') === APP_VERSION) ? 1 : 0;
-}
-
-/** شريط إشعار التحديث (للمدير فقط) + سكربت يحدّث الكاش القديم بالخلفية. */
-function upd_banner_html(): string
-{
-    if (PANEL !== 'admin' || !is_role('admin')) {
-        return '';
-    }
-    $c = upd_cached();
-    $stale = !upd_cache_fresh($c);
-    $html = '';
-    if ($c && !empty($c['available']) && ($c['current'] ?? '') === APP_VERSION) {
-        $html .= '<div class="flash flash-info" id="upd-banner" role="status">' . icon('download', 18)
-            . '<span>يتوفر تحديث جديد <b dir="ltr">' . e($c['latest']) . '</b> (إصدارك الحالي <b dir="ltr">' . e(APP_VERSION) . '</b>). '
-            . '<a href="' . e(panel_url('update.php')) . '" style="font-weight:800;text-decoration:underline">عرض التحديث وتثبيته</a></span></div>';
-    } elseif ($stale && upd_api_url() !== '') {
-        $html .= '<div id="upd-slot"></div><script>(function(){try{if(sessionStorage.getItem("upd_chk"))return;sessionStorage.setItem("upd_chk","1")}catch(e){}'
-            . 'fetch(' . json_encode(url('api/update_check.php')) . ',{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(d){'
-            . 'if(!d||!d.available)return;var s=document.getElementById("upd-slot");if(!s)return;'
-            . 'var b=document.createElement("div");b.className="flash flash-info";b.setAttribute("role","status");'
-            . 'var t=document.createElement("span");t.textContent="يتوفر تحديث جديد "+d.latest+" (إصدارك الحالي "+d.current+"). ";'
-            . 'var a=document.createElement("a");a.href=' . json_encode(panel_url('update.php')) . ';a.textContent="عرض التحديث وتثبيته";a.style.cssText="font-weight:800;text-decoration:underline";'
-            . 't.appendChild(a);b.appendChild(t);s.appendChild(b)}).catch(function(){})})();</script>';
-    }
-    return $html;
-}
-
 function panel_menu(): array
 {
     $u = current_user();
@@ -59,11 +23,12 @@ function panel_menu(): array
         $m[] = ['video_albums.php', 'video_albums', 'ألبومات الفيديو', 'folder', 0, 'library'];
     }
     if ($role === 'admin') {
+        $updBadge = (function_exists('updater_has_available') && updater_has_available()) ? 1 : 0;
         $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'admin'];
         $m[] = ['users.php', 'users', 'المستخدمون', 'users', 0, 'admin'];
         $m[] = ['activity.php', 'activity', 'سجل النشاط', 'activity', 0, 'admin'];
+        $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'admin'];
         $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'admin'];
-        $m[] = ['update.php', 'update', 'التحديثات', 'download', upd_badge(), 'admin'];
     }
     $m[] = ['profile.php', 'profile', 'ملفي الشخصي', 'user', 0, 'account'];
     return $m;
@@ -75,6 +40,7 @@ function panel_begin(string $title, string $active = ''): void
     $panelName = PANEL === 'admin' ? 'لوحة المدير' : 'لوحة الفريق التحريري';
     $groups = ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'account' => 'الحساب'];
     $menu = panel_menu();
+    $updAvail = (PANEL === 'admin' && ($u['role'] ?? '') === 'admin' && function_exists('updater_has_available')) ? updater_has_available() : null;
     ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -83,19 +49,20 @@ function panel_begin(string $title, string $active = ''): void
 <meta name="robots" content="noindex,nofollow">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <meta name="base-url" content="<?= e(url('')) ?>">
+<link rel="icon" type="image/svg+xml" href="<?= e(url('favicon.svg')) ?>">
 <?php require APP_ROOT . '/includes/partials/theme_boot.php'; ?>
 <title><?= e($title) ?> | <?= e($panelName) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('css/panel.css')) ?>">
-<?= theme_style_tag() ?>
+<?= theme_custom_head() ?>
 </head>
 <body class="panel panel-<?= e(PANEL) ?>">
 <div class="shell">
   <aside class="side" id="side">
     <div class="side-brand">
-      <span class="brand-crest"><?= brand_crest_svg(38) ?></span>
-      <div><strong><?= e(setting('site_name')) ?></strong><small><?= e($panelName) ?></small></div>
+      <span class="brand-crest"><?= site_logo_html(38) ?></span>
+      <div><strong><?= e(setting('site_name')) ?></strong><small><?= e($panelName) ?> · v<?= e(APP_VERSION) ?></small></div>
     </div>
     <nav class="side-nav" aria-label="القائمة">
       <?php $lastG = ''; foreach ($menu as [$file, $key, $label, $ic, $badge, $g]): ?>
@@ -132,7 +99,13 @@ function panel_begin(string $title, string $active = ''): void
       </div>
     </header>
     <div class="content">
-      <?= upd_banner_html() ?>
+      <?php if ($updAvail && $active !== 'updates'): ?>
+        <div class="flash flash-warn" role="status">
+          <?= icon('bolt', 18) ?>
+          <span>يتوفر تحديث جديد للنظام: <strong><?= e($updAvail['tag']) ?></strong> (الإصدار الحالي: v<?= e(APP_VERSION) ?>).</span>
+          <a class="btn btn-primary" style="padding:6px 14px;font-size:12.5px" href="<?= e(panel_url('updates.php')) ?>">تحديث الآن</a>
+        </div>
+      <?php endif; ?>
       <?php foreach (pull_flashes() as $f): ?>
         <div class="flash flash-<?= e($f['t']) ?>" role="status"><?= icon($f['t'] === 'success' ? 'check' : ($f['t'] === 'error' ? 'alert' : 'info'), 18) ?><span><?= e($f['m']) ?></span><button type="button" aria-label="إغلاق" data-flash-close>&times;</button></div>
       <?php endforeach; ?>
@@ -144,14 +117,16 @@ function panel_end(): void
     ?>
     </div>
 
-    <footer class="panel-footer" aria-label="حول النظام">
+    <footer class="panel-footer" aria-label="حقوق التطوير والترخيص">
       <div class="pf-info">
-        <span class="pf-badge"><?= icon('shield', 14) ?> <?= e(APP_NAME) ?> · v<?= e(APP_VERSION) ?></span>
-        <p class="pf-meta">تطوير: <strong>خضر الحليفي</strong> &nbsp;·&nbsp; <a href="<?= e(APP_HOME_URL) ?>" target="_blank" rel="noopener noreferrer" dir="ltr"><?= e(preg_replace('~^https?://~', '', APP_HOME_URL)) ?></a></p>
+        <span class="pf-badge"><?= icon('shield', 14) ?> <?= e(defined('APP_NAME') ? APP_NAME : 'برمجة مؤسسية خاصة') ?> · v<?= e(APP_VERSION) ?></span>
+        <p class="pf-title">هذا السكربت برمجة خاصة طُوّرت خصيصاً لصالح <strong dir="ltr">alrase.site</strong> وفق أعلى معايير الأداء والأمان.</p>
+        <p class="pf-meta">هندسة وتطوير البرمجيات: <strong>خضر الحليفي</strong> &nbsp;·&nbsp; بوابة الدعم الفني والتطوير: <a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site/dev</a></p>
       </div>
       <div class="pf-actions">
-        <button class="btn btn-soft pf-btn" type="button" onclick="document.getElementById('credit-modal').showModal()"><?= icon('info', 16) ?> حول النظام</button>
-        <?php if (PANEL === 'admin'): ?><a class="btn btn-gold pf-btn" href="<?= e(panel_url('update.php')) ?>"><?= icon('download', 15) ?> التحديثات</a><?php endif; ?>
+        <button class="btn btn-soft pf-btn" type="button" onclick="document.getElementById('credit-modal').showModal()"><?= icon('info', 16) ?> حقوق التصميم والملكية</button>
+        <a class="btn btn-ghost pf-btn" href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer"><?= icon('send', 15) ?> الدعم الفني</a>
+        <a class="btn btn-gold pf-btn" href="https://alrase.site" target="_blank" rel="noopener noreferrer"><?= icon('external', 15) ?> alrase.site</a>
       </div>
     </footer>
   </div>
@@ -160,17 +135,21 @@ function panel_end(): void
 <dialog class="modal" id="credit-modal" onclick="if(event.target===this)this.close()">
   <div class="modal-body">
     <div class="modal-head">
-      <h3>حول النظام</h3>
+      <h3>وثيقة البرمجة والملكية الفكرية</h3>
       <button type="button" class="ib" onclick="document.getElementById('credit-modal').close()" aria-label="إغلاق"><?= icon('close', 18) ?></button>
     </div>
     <div class="credit-box">
-      <div class="credit-row"><span>النظام</span><strong><?= e(APP_NAME) ?></strong></div>
-      <div class="credit-row"><span>الإصدار</span><strong dir="ltr"><?= e(APP_VERSION) ?></strong></div>
-      <div class="credit-row"><span>المبرمج</span><strong>خضر الحليفي</strong></div>
-      <div class="credit-row"><span>الموقع</span><a href="<?= e(APP_HOME_URL) ?>" target="_blank" rel="noopener noreferrer" dir="ltr"><?= e(preg_replace('~^https?://~', '', APP_HOME_URL)) ?></a></div>
+      <div class="credit-row"><span>الجهة المالكة والمستفيدة</span><strong dir="ltr">alrase.site</strong></div>
+      <div class="credit-row"><span>الإصدار الحالي</span><strong dir="ltr">v<?= e(APP_VERSION) ?></strong></div>
+      <div class="credit-row"><span>المبرمج ومهندس النظام</span><strong>خضر الحليفي</strong></div>
+      <div class="credit-row"><span>بوابة الدعم الفني والتطوير</span><a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site/dev</a></div>
     </div>
+    <p class="credit-note">
+      تم تصميم وبناء هذا النظام كبرمجة خاصة حصرية لصالح <strong dir="ltr">alrase.site</strong> بتطوير المبرمج <strong>خضر الحليفي</strong>. جميع الحقوق البرمجية والتصميمية محفوظة، ولا يُسمح بنسخ الشيفرة المصدرية أو إعادة بيعها أو توزيعها خارج النطاق المرخّص له دون موافقة خطية مسبقة.
+    </p>
     <div class="modal-foot">
-      <a class="btn btn-primary" href="<?= e(APP_HOME_URL) ?>" target="_blank" rel="noopener noreferrer"><?= icon('external', 16) ?> زيارة الموقع</a>
+      <a class="btn btn-primary" href="https://alrase.site" target="_blank" rel="noopener noreferrer"><?= icon('external', 16) ?> زيارة alrase.site</a>
+      <a class="btn btn-soft" href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer"><?= icon('send', 16) ?> الدعم الفني</a>
       <button class="btn btn-ghost" type="button" onclick="document.getElementById('credit-modal').close()">إغلاق</button>
     </div>
   </div>
@@ -181,8 +160,6 @@ function panel_end(): void
 </html>
 <?php
 }
-
-/* ---------- عناصر مساعدة للواجهة ---------- */
 
 function status_badge(string $s): string
 {

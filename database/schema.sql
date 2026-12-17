@@ -1,47 +1,522 @@
--- نيوز بورتال: هيكل قاعدة البيانات (MySQL/MariaDB) — الإصدار 6
--- الطريقة الموصى بها هي معالج التثبيت install/؛ هذا الملف للتركيب اليدوي (ينشئ الجداول فقط بلا حساب مدير أو إعدادات).
-SET NAMES utf8mb4;
+-- Newsroom CMS — database schema (structure only, schema_version 7)
+-- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
-CREATE TABLE IF NOT EXISTS `activity_log` (`id` int(11) NOT NULL AUTO_INCREMENT, `user_id` int(11) DEFAULT NULL, `action` varchar(60) NOT NULL, `entity` varchar(40) DEFAULT NULL, `entity_id` int(11) DEFAULT NULL, `details` varchar(500) DEFAULT NULL, `ip` varchar(45) DEFAULT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_activity_created` ON `activity_log` (`created_at`);
-CREATE INDEX `idx_activity_user` ON `activity_log` (`user_id`);
-CREATE TABLE IF NOT EXISTS `albums` (`id` int(11) NOT NULL AUTO_INCREMENT, `name` varchar(160) NOT NULL, `slug` varchar(190) NOT NULL, `description` varchar(500) DEFAULT NULL, `cover_media_id` int(11) DEFAULT NULL, `sort_order` int(11) NOT NULL DEFAULT 0, `created_by` int(11) DEFAULT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS `categories` (`id` int(11) NOT NULL AUTO_INCREMENT, `name` varchar(120) NOT NULL, `slug` varchar(160) NOT NULL, `description` varchar(255) DEFAULT NULL, `color` varchar(9) NOT NULL DEFAULT '#0c7048', `sort_order` int(11) NOT NULL DEFAULT 0, `is_active` int(11) NOT NULL DEFAULT 1, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_categories_sort` ON `categories` (`sort_order`);
-CREATE INDEX `idx_cat_active_sort` ON `categories` (`is_active`,`sort_order`);
-CREATE TABLE IF NOT EXISTS `daily_stats` (`stat_date` date NOT NULL, `views` int(11) NOT NULL DEFAULT 0, PRIMARY KEY (`stat_date`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS `login_attempts` (`id` int(11) NOT NULL AUTO_INCREMENT, `ip` varchar(45) NOT NULL, `username` varchar(60) NOT NULL DEFAULT '', `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_login_attempts_ip` ON `login_attempts` (`ip`,`created_at`);
-CREATE TABLE IF NOT EXISTS `login_codes` (`id` int(11) NOT NULL AUTO_INCREMENT, `user_id` int(11) NOT NULL, `code_hash` varchar(64) NOT NULL, `attempts` int(11) NOT NULL DEFAULT 0, `expires_at` datetime NOT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_lc_user` ON `login_codes` (`user_id`);
-CREATE TABLE IF NOT EXISTS `match_votes` (`match_id` varchar(64) NOT NULL, `home_votes` int(11) NOT NULL DEFAULT 0, `draw_votes` int(11) NOT NULL DEFAULT 0, `away_votes` int(11) NOT NULL DEFAULT 0, `updated_at` datetime NOT NULL, PRIMARY KEY (`match_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS `media` (`id` int(11) NOT NULL AUTO_INCREMENT, `title` varchar(190) NOT NULL DEFAULT '', `alt` varchar(255) DEFAULT NULL, `caption` varchar(500) DEFAULT NULL, `path` varchar(255) NOT NULL, `thumb_path` varchar(255) NOT NULL, `width` int(11) NOT NULL DEFAULT 0, `height` int(11) NOT NULL DEFAULT 0, `size` int(11) NOT NULL DEFAULT 0, `mime` varchar(60) NOT NULL, `album_id` int(11) DEFAULT NULL, `uploaded_by` int(11) DEFAULT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_media_album` ON `media` (`album_id`);
-CREATE INDEX `idx_media_created` ON `media` (`created_at`);
-CREATE TABLE IF NOT EXISTS `news` (`id` int(11) NOT NULL AUTO_INCREMENT, `title` varchar(255) NOT NULL, `slug` varchar(255) NOT NULL DEFAULT '', `summary` text DEFAULT NULL, `body` mediumtext DEFAULT NULL, `category_id` int(11) DEFAULT NULL, `cover_id` int(11) DEFAULT NULL, `video_id` int(11) DEFAULT NULL, `author_id` int(11) NOT NULL, `source` varchar(190) DEFAULT NULL, `status` varchar(12) NOT NULL DEFAULT 'draft', `is_featured` int(11) NOT NULL DEFAULT 0, `is_breaking` int(11) NOT NULL DEFAULT 0, `views` int(11) NOT NULL DEFAULT 0, `reject_note` text DEFAULT NULL, `published_at` datetime DEFAULT NULL, `created_at` datetime NOT NULL, `updated_at` datetime NOT NULL, `album_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_news_status` ON `news` (`status`,`published_at`);
-CREATE INDEX `idx_news_category` ON `news` (`category_id`);
-CREATE INDEX `idx_news_author` ON `news` (`author_id`);
-CREATE INDEX `idx_news_views` ON `news` (`views`);
-CREATE INDEX `idx_news_album` ON `news` (`album_id`);
-CREATE INDEX `idx_news_feat` ON `news` (`status`,`is_featured`,`published_at`);
-CREATE INDEX `idx_news_break` ON `news` (`status`,`is_breaking`,`published_at`);
-CREATE INDEX `idx_news_cat_pub` ON `news` (`status`,`category_id`,`published_at`);
-CREATE INDEX `idx_news_status_views` ON `news` (`status`,`views`,`published_at`);
-CREATE TABLE IF NOT EXISTS `news_revisions` (`id` int(11) NOT NULL AUTO_INCREMENT, `news_id` int(11) NOT NULL, `user_id` int(11) DEFAULT NULL, `title` varchar(255) NOT NULL, `summary` text DEFAULT NULL, `body` mediumtext NOT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_rev_news` ON `news_revisions` (`news_id`);
-CREATE TABLE IF NOT EXISTS `news_tags` (`news_id` int(11) NOT NULL, `tag_id` int(11) NOT NULL, PRIMARY KEY (`news_id`,`tag_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_nt_tag` ON `news_tags` (`tag_id`);
-CREATE TABLE IF NOT EXISTS `password_resets` (`id` int(11) NOT NULL AUTO_INCREMENT, `user_id` int(11) NOT NULL, `token_hash` varchar(64) NOT NULL, `expires_at` datetime NOT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_pr_tok` ON `password_resets` (`token_hash`);
-CREATE TABLE IF NOT EXISTS `settings` (`skey` varchar(100) NOT NULL, `svalue` text DEFAULT NULL, PRIMARY KEY (`skey`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS `tags` (`id` int(11) NOT NULL AUTO_INCREMENT, `name` varchar(80) NOT NULL, `slug` varchar(90) NOT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE UNIQUE INDEX `slug` ON `tags` (`slug`);
-CREATE TABLE IF NOT EXISTS `users` (`id` int(11) NOT NULL AUTO_INCREMENT, `name` varchar(120) NOT NULL, `username` varchar(60) NOT NULL, `email` varchar(190) NOT NULL, `password_hash` varchar(255) NOT NULL, `role` varchar(20) NOT NULL DEFAULT 'reporter', `is_active` int(11) NOT NULL DEFAULT 1, `last_login_at` datetime DEFAULT NULL, `created_at` datetime NOT NULL, `job_title` varchar(120) DEFAULT NULL, `bio` text DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE UNIQUE INDEX `uq_users_username` ON `users` (`username`);
-CREATE UNIQUE INDEX `uq_users_email` ON `users` (`email`);
-CREATE TABLE IF NOT EXISTS `videos` (`id` int(11) NOT NULL AUTO_INCREMENT, `title` varchar(190) NOT NULL, `description` text DEFAULT NULL, `source` varchar(20) NOT NULL DEFAULT 'youtube', `file_path` varchar(255) DEFAULT NULL, `external_id` varchar(64) DEFAULT NULL, `thumb_path` varchar(255) DEFAULT NULL, `duration` varchar(12) DEFAULT NULL, `status` varchar(12) NOT NULL DEFAULT 'draft', `is_featured` int(11) NOT NULL DEFAULT 0, `views` int(11) NOT NULL DEFAULT 0, `created_by` int(11) DEFAULT NULL, `created_at` datetime NOT NULL, `published_at` datetime DEFAULT NULL, `album_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_videos_status` ON `videos` (`status`,`published_at`);
-CREATE INDEX `idx_vid_album` ON `videos` (`album_id`);
-CREATE TABLE IF NOT EXISTS `video_albums` (`id` int(11) NOT NULL AUTO_INCREMENT, `name` varchar(160) NOT NULL, `slug` varchar(180) NOT NULL, `description` text DEFAULT NULL, `cover_thumb` varchar(255) DEFAULT NULL, `sort_order` int(11) NOT NULL DEFAULT 0, `created_by` int(11) DEFAULT NULL, `created_at` datetime NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE FULLTEXT INDEX `ft_news_search` ON `news` (`title`,`summary`,`body`);
+SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+SET time_zone = "+00:00";
+
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `activity_log`
+--
+
+CREATE TABLE `activity_log` (
+  `id` int(11) NOT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `action` varchar(60) NOT NULL,
+  `entity` varchar(40) DEFAULT NULL,
+  `entity_id` int(11) DEFAULT NULL,
+  `details` varchar(500) DEFAULT NULL,
+  `ip` varchar(45) DEFAULT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `albums`
+--
+
+CREATE TABLE `albums` (
+  `id` int(11) NOT NULL,
+  `name` varchar(160) NOT NULL,
+  `slug` varchar(190) NOT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `cover_media_id` int(11) DEFAULT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `categories`
+--
+
+CREATE TABLE `categories` (
+  `id` int(11) NOT NULL,
+  `name` varchar(120) NOT NULL,
+  `slug` varchar(160) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
+  `color` varchar(9) NOT NULL DEFAULT '#0c7048',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `is_active` int(11) NOT NULL DEFAULT 1,
+  `created_at` datetime NOT NULL,
+  `link_url` varchar(500) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `daily_stats`
+--
+
+CREATE TABLE `daily_stats` (
+  `stat_date` date NOT NULL,
+  `views` int(11) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `login_attempts`
+--
+
+CREATE TABLE `login_attempts` (
+  `id` int(11) NOT NULL,
+  `ip` varchar(45) NOT NULL,
+  `username` varchar(60) NOT NULL DEFAULT '',
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `login_codes`
+--
+
+CREATE TABLE `login_codes` (
+  `id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `code_hash` varchar(64) NOT NULL,
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `match_votes`
+--
+
+CREATE TABLE `match_votes` (
+  `match_id` varchar(64) NOT NULL,
+  `home_votes` int(11) NOT NULL DEFAULT 0,
+  `draw_votes` int(11) NOT NULL DEFAULT 0,
+  `away_votes` int(11) NOT NULL DEFAULT 0,
+  `updated_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `media`
+--
+
+CREATE TABLE `media` (
+  `id` int(11) NOT NULL,
+  `title` varchar(190) NOT NULL DEFAULT '',
+  `alt` varchar(255) DEFAULT NULL,
+  `caption` varchar(500) DEFAULT NULL,
+  `path` varchar(255) NOT NULL,
+  `thumb_path` varchar(255) NOT NULL,
+  `width` int(11) NOT NULL DEFAULT 0,
+  `height` int(11) NOT NULL DEFAULT 0,
+  `size` int(11) NOT NULL DEFAULT 0,
+  `mime` varchar(60) NOT NULL,
+  `album_id` int(11) DEFAULT NULL,
+  `uploaded_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `news`
+--
+
+CREATE TABLE `news` (
+  `id` int(11) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `slug` varchar(255) NOT NULL DEFAULT '',
+  `summary` text DEFAULT NULL,
+  `body` mediumtext DEFAULT NULL,
+  `category_id` int(11) DEFAULT NULL,
+  `cover_id` int(11) DEFAULT NULL,
+  `video_id` int(11) DEFAULT NULL,
+  `author_id` int(11) NOT NULL,
+  `source` varchar(190) DEFAULT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'draft',
+  `is_featured` int(11) NOT NULL DEFAULT 0,
+  `is_breaking` int(11) NOT NULL DEFAULT 0,
+  `views` int(11) NOT NULL DEFAULT 0,
+  `reject_note` text DEFAULT NULL,
+  `published_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `album_id` int(11) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `news_revisions`
+--
+
+CREATE TABLE `news_revisions` (
+  `id` int(11) NOT NULL,
+  `news_id` int(11) NOT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `summary` text DEFAULT NULL,
+  `body` mediumtext NOT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `news_tags`
+--
+
+CREATE TABLE `news_tags` (
+  `news_id` int(11) NOT NULL,
+  `tag_id` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `password_resets`
+--
+
+CREATE TABLE `password_resets` (
+  `id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `token_hash` varchar(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `settings`
+--
+
+CREATE TABLE `settings` (
+  `skey` varchar(100) NOT NULL,
+  `svalue` text DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `tags`
+--
+
+CREATE TABLE `tags` (
+  `id` int(11) NOT NULL,
+  `name` varchar(80) NOT NULL,
+  `slug` varchar(90) NOT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `users`
+--
+
+CREATE TABLE `users` (
+  `id` int(11) NOT NULL,
+  `name` varchar(120) NOT NULL,
+  `username` varchar(60) NOT NULL,
+  `email` varchar(190) NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `role` varchar(20) NOT NULL DEFAULT 'reporter',
+  `is_active` int(11) NOT NULL DEFAULT 1,
+  `last_login_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `job_title` varchar(120) DEFAULT NULL,
+  `bio` text DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `videos`
+--
+
+CREATE TABLE `videos` (
+  `id` int(11) NOT NULL,
+  `title` varchar(190) NOT NULL,
+  `description` text DEFAULT NULL,
+  `source` varchar(20) NOT NULL DEFAULT 'youtube',
+  `file_path` varchar(255) DEFAULT NULL,
+  `external_id` varchar(64) DEFAULT NULL,
+  `thumb_path` varchar(255) DEFAULT NULL,
+  `duration` varchar(12) DEFAULT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'draft',
+  `is_featured` int(11) NOT NULL DEFAULT 0,
+  `views` int(11) NOT NULL DEFAULT 0,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `published_at` datetime DEFAULT NULL,
+  `album_id` int(11) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `video_albums`
+--
+
+CREATE TABLE `video_albums` (
+  `id` int(11) NOT NULL,
+  `name` varchar(160) NOT NULL,
+  `slug` varchar(180) NOT NULL,
+  `description` text DEFAULT NULL,
+  `cover_thumb` varchar(255) DEFAULT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+--
+-- Indexes for dumped tables
+--
+
+--
+-- فهارس للجدول `activity_log`
+--
+ALTER TABLE `activity_log`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_activity_created` (`created_at`),
+  ADD KEY `idx_activity_user` (`user_id`);
+
+--
+-- فهارس للجدول `albums`
+--
+ALTER TABLE `albums`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- فهارس للجدول `categories`
+--
+ALTER TABLE `categories`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_categories_sort` (`sort_order`),
+  ADD KEY `idx_cat_active_sort` (`is_active`,`sort_order`);
+
+--
+-- فهارس للجدول `daily_stats`
+--
+ALTER TABLE `daily_stats`
+  ADD PRIMARY KEY (`stat_date`);
+
+--
+-- فهارس للجدول `login_attempts`
+--
+ALTER TABLE `login_attempts`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_login_attempts_ip` (`ip`,`created_at`);
+
+--
+-- فهارس للجدول `login_codes`
+--
+ALTER TABLE `login_codes`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_lc_user` (`user_id`);
+
+--
+-- فهارس للجدول `match_votes`
+--
+ALTER TABLE `match_votes`
+  ADD PRIMARY KEY (`match_id`);
+
+--
+-- فهارس للجدول `media`
+--
+ALTER TABLE `media`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_media_album` (`album_id`),
+  ADD KEY `idx_media_created` (`created_at`);
+
+--
+-- فهارس للجدول `news`
+--
+ALTER TABLE `news`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_news_status` (`status`,`published_at`),
+  ADD KEY `idx_news_category` (`category_id`),
+  ADD KEY `idx_news_author` (`author_id`),
+  ADD KEY `idx_news_views` (`views`),
+  ADD KEY `idx_news_album` (`album_id`),
+  ADD KEY `idx_news_feat` (`status`,`is_featured`,`published_at`),
+  ADD KEY `idx_news_break` (`status`,`is_breaking`,`published_at`),
+  ADD KEY `idx_news_cat_pub` (`status`,`category_id`,`published_at`),
+  ADD KEY `idx_news_status_views` (`status`,`views`,`published_at`);
+ALTER TABLE `news` ADD FULLTEXT KEY `ft_news_search` (`title`,`summary`,`body`);
+
+--
+-- فهارس للجدول `news_revisions`
+--
+ALTER TABLE `news_revisions`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_rev_news` (`news_id`);
+
+--
+-- فهارس للجدول `news_tags`
+--
+ALTER TABLE `news_tags`
+  ADD PRIMARY KEY (`news_id`,`tag_id`),
+  ADD KEY `idx_nt_tag` (`tag_id`);
+
+--
+-- فهارس للجدول `password_resets`
+--
+ALTER TABLE `password_resets`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_pr_tok` (`token_hash`);
+
+--
+-- فهارس للجدول `settings`
+--
+ALTER TABLE `settings`
+  ADD PRIMARY KEY (`skey`);
+
+--
+-- فهارس للجدول `tags`
+--
+ALTER TABLE `tags`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `slug` (`slug`);
+
+--
+-- فهارس للجدول `users`
+--
+ALTER TABLE `users`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_users_username` (`username`),
+  ADD UNIQUE KEY `uq_users_email` (`email`);
+
+--
+-- فهارس للجدول `videos`
+--
+ALTER TABLE `videos`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_videos_status` (`status`,`published_at`),
+  ADD KEY `idx_vid_album` (`album_id`);
+
+--
+-- فهارس للجدول `video_albums`
+--
+ALTER TABLE `video_albums`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- AUTO_INCREMENT for dumped tables
+--
+
+--
+-- AUTO_INCREMENT for table `activity_log`
+--
+ALTER TABLE `activity_log`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `albums`
+--
+ALTER TABLE `albums`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `categories`
+--
+ALTER TABLE `categories`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `login_attempts`
+--
+ALTER TABLE `login_attempts`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `login_codes`
+--
+ALTER TABLE `login_codes`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `media`
+--
+ALTER TABLE `media`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `news`
+--
+ALTER TABLE `news`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `news_revisions`
+--
+ALTER TABLE `news_revisions`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `password_resets`
+--
+ALTER TABLE `password_resets`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `tags`
+--
+ALTER TABLE `tags`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `users`
+--
+ALTER TABLE `users`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `videos`
+--
+ALTER TABLE `videos`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `video_albums`
+--
+ALTER TABLE `video_albums`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
