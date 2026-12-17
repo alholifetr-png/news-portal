@@ -148,6 +148,8 @@ if (is_post()) {
             $data['is_breaking'] = $f['is_breaking'];
         }
 
+        $data = apply_filters('news.before_save', $data, $news, $act);
+
         if ($news) {
             if ($news['title'] !== $f['title'] || $news['body'] !== $f['body'] || (string)$news['summary'] !== $f['summary']) {
                 save_news_revision($news, $uid);
@@ -160,6 +162,7 @@ if (is_post()) {
             $newsId = db_insert('news', $data);
         }
         sync_news_tags($newsId, $f['tags']);
+        do_action('news.saved', $newsId, $data, $act);
         log_activity($logAct, 'news', $newsId, $f['title']);
 
         $msgs = ['submit' => 'أُرسل الخبر للمراجعة بنجاح.', 'publish' => ($pubAt && strtotime((string)$pubAt) > time()) ? 'تمت جدولة الخبر للنشر في الوقت المحدد.' : 'تم نشر الخبر.'];
@@ -264,6 +267,8 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         <?php foreach ($albums as $al): ?><option value="<?= (int)$al['id'] ?>" <?= $f['album_id'] === (int)$al['id'] ? 'selected' : '' ?>><?= e($al['name']) ?></option><?php endforeach; ?>
       </select>
     </div>
+
+    <?php do_action('panel.news_edit_sidebar', $news, $f); ?>
 
     <?php if ($revisions): ?>
     <div class="panel-card">

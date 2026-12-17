@@ -60,7 +60,6 @@ function updater_verify_signature(string $zipPath, ?string $sigContent): void
 {
     $pub = updater_pubkey_bytes();
     if ($pub === null) {
-        // الفشل المغلق: لا يُسمح بتثبيت حزمة غير موثّقة إلا بإذن صريح في config.php ('allow_unsigned_updates' => true)
         if (cfg('allow_unsigned_updates', false) === true) {
             return;
         }
@@ -92,7 +91,6 @@ function updater_verify_signature(string $zipPath, ?string $sigContent): void
     }
 }
 
-/** يسمح فقط بروابط https لنطاقات GitHub المعروفة (يمنع SSRF وتسريب التوكن لمضيف آخر). */
 function updater_url_allowed(string $url): bool
 {
     $p = parse_url($url);
@@ -313,8 +311,14 @@ function updater_is_protected(string $rel): bool
     if (updater_is_excluded($rel)) {
         return true;
     }
-    if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css') {
+    // حماية ملفات العميل المخصصة والإضافات من الاستبدال عند التحديث
+    if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css' || $rel === 'assets/js/custom.js') {
         return true;
+    }
+    foreach (['plugins/', 'custom/'] as $pre) {
+        if ($rel === rtrim($pre, '/') || strpos($rel, $pre) === 0) {
+            return true;
+        }
     }
     if (preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
         return true;
@@ -328,7 +332,6 @@ function updater_is_protected(string $rel): bool
     return false;
 }
 
-/** يقرأ APP_VERSION من includes/version.php داخل الحزمة المفكوكة (دون تنفيذها). */
 function updater_package_version(string $srcRoot): ?string
 {
     $f = $srcRoot . '/includes/version.php';
@@ -349,7 +352,6 @@ function updater_create_backup(): string
         throw new RuntimeException('مجلد النسخ الاحتياطي غير قابل للكتابة.');
     }
 
-    // لاحقة عشوائية: اسم النسخة غير قابل للتخمين حتى لو لم يمنع السيرفر الوصول لمجلد cache/
     $name = 'backup_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.zip';
     $zipPath = $dir . '/' . $name;
 
@@ -370,7 +372,6 @@ function updater_create_backup(): string
         }
         $full = str_replace('\\', '/', $file->getPathname());
         $rel = ltrim(substr($full, strlen($root)), '/');
-        // بيانات الاتصال بقاعدة البيانات وملف SQLite لا يدخلان في أرشيف الملفات (الأخير يُضاف منفصلاً)
         if (updater_is_excluded($rel) || $rel === 'includes/config.php' || preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
             continue;
         }
@@ -545,7 +546,6 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
         if ($newVer === null) {
             throw new RuntimeException('تعذّر تحديد إصدار الحزمة (includes/version.php مفقود أو غير صالح).');
         }
-        // منع هجوم «التخفيض»: إعادة تثبيت إصدار قديم موقّع وفيه ثغرات معروفة
         if (version_compare($newVer, APP_VERSION, '<') && cfg('allow_downgrade', false) !== true) {
             throw new RuntimeException("الحزمة (v{$newVer}) أقدم من الإصدار الحالي (v" . APP_VERSION . ') — تم رفض التخفيض.');
         }
@@ -595,6 +595,9 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
             maybe_upgrade_schema();
         }
         cache_flush();
+        if (function_exists('do_action')) {
+            do_action('system.updated', $count, $backupName);
+        }
 
         return ['backup' => $backupName, 'files_updated' => $count];
     } catch (Throwable $e) {
@@ -620,13 +623,12 @@ function updater_download_github(string $url, bool $isText = false): string
     }
     $token = trim((string)setting('github_token', ''));
     $headers = ['Accept: ' . ($isText ? 'application/octet-stream, text/plain' : 'application/octet-stream')];
-    // التوكن يُرسل فقط إلى api.github.com (لا يُرسل لأي مضيف آخر حتى عند التحويل)
     if ($token !== '' && strtolower((string)parse_url($url, PHP_URL_HOST)) === 'api.github.com') {
         $headers[] = 'Authorization: Bearer ' . $token;
     }
     $maxBytes = $isText ? 8192 : 100 * 1048576;
     $progress = static function ($r, $dlTotal, $dlNow) use ($maxBytes) {
-        return ($dlNow > $maxBytes) ? 1 : 0; // مقاطعة التنزيل عند تجاوز الحد
+        return ($dlNow > $maxBytes) ? 1 : 0;
     };
 
     if ($isText) {

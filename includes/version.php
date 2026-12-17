@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 const APP_NAME = 'نيوز بورتال';
 const APP_HOME_URL = 'https://alrase.site';
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.2.0';
 
 /** مستودع GitHub الذي تُنشر فيه الإصدارات بصيغة owner/repo (يمكن تجاوزه بمفتاح update_repo في config.php). */
 const APP_UPDATE_REPO = 'alholifetr-png/news-portal';

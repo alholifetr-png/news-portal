@@ -164,6 +164,7 @@ function settings_defaults(): array
         'ad_sidebar'        => '',
         'ad_sidebar_on'     => '1',
         'onesignal_app_id'  => '',
+        'active_plugins'    => '[]',
         'schema_version'    => '1',
         'has_fulltext'      => '0',
     ];

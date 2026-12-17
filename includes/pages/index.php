@@ -61,6 +61,8 @@ $activity = $isAdmin ? db_all('SELECT a.*, u.name AS uname FROM activity_log a L
 
 panel_begin('لوحة المعلومات', 'dashboard');
 ?>
+<?php do_action('panel.dashboard_top', $user); ?>
+
 <section class="welcome">
   <div>
     <h2>أهلاً <?= e(explode(' ', trim((string)$user['name']))[0]) ?> 👋</h2>
@@ -77,6 +79,8 @@ panel_begin('لوحة المعلومات', 'dashboard');
   <?= stat_card('صورة في المكتبة', $photos, 'image', 'blue', panel_url('media.php')) ?>
   <?= stat_card('فيديو', $videos, 'video', 'purple', panel_url('videos.php')) ?>
 </section>
+
+<?php do_action('panel.dashboard_widgets', $user); ?>
 
 <div class="grid-2">
   <section class="panel-card">
@@ -146,4 +150,6 @@ panel_begin('لوحة المعلومات', 'dashboard');
   </ul>
 </section>
 <?php endif; ?>
+
+<?php do_action('panel.dashboard_bottom', $user); ?>
 <?php panel_end(); ?>

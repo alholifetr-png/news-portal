@@ -67,7 +67,7 @@ function theme_custom_head(): string
     if (is_file(APP_ROOT . '/assets/css/custom.css')) {
         $out .= '<link rel="stylesheet" href="' . e(asset('css/custom.css')) . '">' . "\n";
     }
-    return $out;
+    return function_exists('apply_filters') ? apply_filters('theme.head_html', $out) : $out;
 }
 
 function category_tag(array $n): string

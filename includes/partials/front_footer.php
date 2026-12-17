@@ -1,3 +1,4 @@
+<?php do_action('front.footer_before'); ?>
 </main>
 
 <footer class="footer">
@@ -26,6 +27,7 @@
         <li><a href="<?= e(url('gallery.php')) ?>">مكتبة الصور</a></li>
         <li><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a></li>
         <li><a href="<?= e(url('rss.php')) ?>">خلاصة RSS</a></li>
+        <?php do_action('front.footer_links'); ?>
       </ul>
     </div>
     <?php $__soc = social_links(); $__mail = trim((string)setting('contact_email')); if ($__soc || $__mail): ?>
@@ -49,12 +51,17 @@
   <div class="footer-bottom">
     <div class="container footer-bottom-in">
       <span><?= e(setting('footer_text') ?: '© ' . date('Y') . ' ' . setting('site_name') . ' — جميع الحقوق محفوظة') ?></span>
+      <?php do_action('front.footer_bottom'); ?>
       <span class="footer-credit">التصميم والتطوير الرقمي بواسطة <a href="https://alrase.site" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site</a></span>
     </div>
   </div>
 </footer>
 
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+<?php if (is_file(APP_ROOT . '/assets/js/custom.js')): ?>
+<script src="<?= e(asset('js/custom.js')) ?>" defer></script>
+<?php endif; ?>
+<?php do_action('front.body_end'); ?>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register(<?= json_for_script(url('sw.js')) ?>).catch(function(){});});}</script>
 </body>
 </html>

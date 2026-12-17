@@ -34,6 +34,7 @@ if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl
     track_daily_view();
     $_SESSION['viewed_news'][$id] = 1;
     $n['views'] = (int)$n['views'] + 1;
+    do_action('news.viewed', $n);
 }
 
 $video = !empty($n['video_id']) ? db_row("SELECT * FROM videos WHERE id = ? AND status = 'published'", [(int)$n['video_id']]) : null;
@@ -69,6 +70,7 @@ if ($meta_image) {
 }
 
 $bodyHtml = inject_mid_article((string)$n['body'], ad_slot('article_mid', 'ad-in-article'));
+$bodyHtml = apply_filters('front.article_body', $bodyHtml, $n);
 
 require APP_ROOT . '/includes/partials/front_header.php';
 ?>
@@ -96,6 +98,7 @@ require APP_ROOT . '/includes/partials/front_header.php';
         <span class="by-item"><?= icon('calendar', 16) ?><time datetime="<?= e(date('c', strtotime((string)$n['published_at']))) ?>"><?= e(ar_date($n['published_at'], true)) ?></time></span>
         <span class="by-item"><?= icon('clock', 16) ?><?= e(reading_time((string)$n['body'])) ?> د للقراءة</span>
         <span class="by-item"><?= icon('eye', 16) ?><?= e(number_format((int)$n['views'])) ?></span>
+        <?php do_action('front.article_meta', $n); ?>
       </div>
     </header>
 
@@ -121,7 +124,9 @@ require APP_ROOT . '/includes/partials/front_header.php';
 
     <?= ad_slot('article_top') ?>
 
+    <?php do_action('front.article_before_body', $n); ?>
     <div class="article-body" id="article-body"><?= $bodyHtml ?></div>
+    <?php do_action('front.article_after_body', $n); ?>
 
     <?php if ($albumPhotos): ?>
       <section class="article-album">
@@ -157,6 +162,7 @@ require APP_ROOT . '/includes/partials/front_header.php';
       <div class="rank-list"><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
     </div>
     <?php endif; ?>
+    <?php do_action('front.article_sidebar', $n); ?>
   </aside>
 </div>
 

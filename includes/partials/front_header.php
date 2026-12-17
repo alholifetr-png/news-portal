@@ -9,12 +9,36 @@ $nav_active = $nav_active ?? '';
 $ticker = [];
 if (setting('ticker_enabled') === '1') {
     $ticker = cache_remember('ticker_news', 60, fn() => public_news(['breaking' => 1, 'since' => date('Y-m-d H:i:s', strtotime('-3 days')), 'limit' => 8]));
+    $ticker = apply_filters('front.ticker_items', $ticker);
 }
 $socials = social_links();
 $osId = trim((string)setting('onesignal_app_id', ''));
 $curUrl = $meta_canonical ?? (string)($_SERVER['REQUEST_URI'] ?? '');
 $matchesOn = setting('matches_enabled', '1') === '1';
 $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color', '')) ? hex_mix((string)setting('primary_color'), '#000000', 0.54) : '#01321c';
+
+$navItems = [
+    ['key' => 'home', 'label' => 'الرئيسية', 'url' => url(''), 'icon' => '', 'icon_size' => 16, 'attrs' => ''],
+];
+if ($matchesOn) {
+    $navItems[] = ['key' => 'matches', 'label' => 'المباريات', 'url' => url('#matches-center'), 'icon' => 'bolt', 'icon_size' => 16, 'attrs' => ''];
+}
+foreach (nav_categories() as $c) {
+    $cu = category_url($c);
+    $navItems[] = [
+        'key'       => 'cat:' . $c['id'],
+        'label'     => $c['name'],
+        'url'       => $cu,
+        'icon'      => '',
+        'icon_size' => 16,
+        'attrs'     => external_link_attrs($cu),
+    ];
+}
+$navItems[] = ['key' => 'squad', 'label' => 'الفريق', 'url' => url('squad.php'), 'icon' => 'users', 'icon_size' => 16, 'attrs' => ''];
+$navItems[] = ['key' => 'trophies', 'label' => 'البطولات', 'url' => url('trophies.php'), 'icon' => 'star', 'icon_size' => 16, 'attrs' => ''];
+$navItems[] = ['key' => 'gallery', 'label' => 'الصور', 'url' => url('gallery.php'), 'icon' => 'image', 'icon_size' => 17, 'attrs' => ''];
+$navItems[] = ['key' => 'videos', 'label' => 'الفيديو', 'url' => url('videos.php'), 'icon' => 'video', 'icon_size' => 17, 'attrs' => ''];
+$navItems = apply_filters('front.nav_items', $navItems);
 ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -52,6 +76,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:<?= json_for_script($osId) ?>});});</script>
 <?php endif; ?>
+<?php do_action('front.head'); ?>
 </head>
 <body class="site">
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
@@ -93,15 +118,9 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
   </div>
   <nav class="nav" id="site-nav" aria-label="القائمة الرئيسية">
     <div class="container nav-in">
-      <a class="nav-link <?= $nav_active === 'home' ? 'is-active' : '' ?>" href="<?= e(url('')) ?>">الرئيسية</a>
-      <?php if ($matchesOn): ?><a class="nav-link" href="<?= e(url('#matches-center')) ?>"><?= icon('bolt', 16) ?> المباريات</a><?php endif; ?>
-      <?php foreach (nav_categories() as $c): $cu = category_url($c); ?>
-        <a class="nav-link <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
+      <?php foreach ($navItems as $item): ?>
+        <a class="nav-link <?= $nav_active === ($item['key'] ?? '') ? 'is-active' : '' ?>" href="<?= e((string)($item['url'] ?? '')) ?>"<?= (string)($item['attrs'] ?? '') ?>><?= !empty($item['icon']) ? icon((string)$item['icon'], (int)($item['icon_size'] ?? 16)) . ' ' : '' ?><?= e((string)($item['label'] ?? '')) ?></a>
       <?php endforeach; ?>
-      <a class="nav-link <?= $nav_active === 'squad' ? 'is-active' : '' ?>" href="<?= e(url('squad.php')) ?>"><?= icon('users', 16) ?> الفريق</a>
-      <a class="nav-link <?= $nav_active === 'trophies' ? 'is-active' : '' ?>" href="<?= e(url('trophies.php')) ?>"><?= icon('star', 16) ?> البطولات</a>
-      <a class="nav-link <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>"><?= icon('image', 17) ?> الصور</a>
-      <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
     </div>
   </nav>
 </header>
@@ -122,4 +141,5 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <?php endif; ?>
 
 <main id="main">
+<?php do_action('front.body_start'); ?>
 <?php if ($adH = ad_slot('header', 'container ad-header')): echo $adH; endif; ?>

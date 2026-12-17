@@ -34,7 +34,12 @@ require_once __DIR__ . '/view.php';
 require_once __DIR__ . '/panel.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/updater.php';
+require_once __DIR__ . '/hooks.php';
 
 start_secure_session();
 send_security_headers();
 maybe_upgrade_schema();
+plugins_boot();
+if (!defined('APP_INSTALLING')) {
+    do_action('app.boot');
+}

@@ -1,5 +1,5 @@
 includes/config.php
-database/data.sqlite
+database/*.sqlite
 uploads/*
 !uploads/index.html
 !uploads/.htaccess

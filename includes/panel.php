@@ -27,18 +27,19 @@ function panel_menu(): array
         $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'admin'];
         $m[] = ['users.php', 'users', 'المستخدمون', 'users', 0, 'admin'];
         $m[] = ['activity.php', 'activity', 'سجل النشاط', 'activity', 0, 'admin'];
+        $m[] = ['plugins.php', 'plugins', 'الإضافات والخطافات', 'grid', 0, 'admin'];
         $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'admin'];
         $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'admin'];
     }
     $m[] = ['profile.php', 'profile', 'ملفي الشخصي', 'user', 0, 'account'];
-    return $m;
+    return function_exists('apply_filters') ? apply_filters('panel.menu', $m, PANEL, $u) : $m;
 }
 
 function panel_begin(string $title, string $active = ''): void
 {
     $u = current_user();
     $panelName = PANEL === 'admin' ? 'لوحة المدير' : 'لوحة الفريق التحريري';
-    $groups = ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'account' => 'الحساب'];
+    $groups = apply_filters('panel.menu_groups', ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'addons' => 'الإضافات', 'account' => 'الحساب']);
     $menu = panel_menu();
     $updAvail = (PANEL === 'admin' && ($u['role'] ?? '') === 'admin' && function_exists('updater_has_available')) ? updater_has_available() : null;
     ?><!doctype html>
@@ -56,6 +57,7 @@ function panel_begin(string $title, string $active = ''): void
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('css/panel.css')) ?>">
 <?= theme_custom_head() ?>
+<?php do_action('panel.head', $active); ?>
 </head>
 <body class="panel panel-<?= e(PANEL) ?>">
 <div class="shell">
@@ -66,7 +68,7 @@ function panel_begin(string $title, string $active = ''): void
     </div>
     <nav class="side-nav" aria-label="القائمة">
       <?php $lastG = ''; foreach ($menu as [$file, $key, $label, $ic, $badge, $g]): ?>
-        <?php if ($g !== $lastG): $lastG = $g; ?><div class="side-group"><?= e($groups[$g]) ?></div><?php endif; ?>
+        <?php if ($g !== $lastG): $lastG = $g; ?><div class="side-group"><?= e($groups[$g] ?? $g) ?></div><?php endif; ?>
         <a class="side-link <?= $active === $key ? 'is-active' : '' ?>" href="<?= e(panel_url($key === 'news' && $badge ? 'news.php?status=pending' : $file)) ?>">
           <?= icon($ic, 19) ?><span><?= e($label) ?></span>
           <?php if ($badge): ?><em class="badge-count"><?= (int)$badge ?></em><?php endif; ?>
@@ -156,6 +158,7 @@ function panel_end(): void
 </dialog>
 
 <script src="<?= e(asset('js/panel.js')) ?>" defer></script>
+<?php do_action('panel.body_end'); ?>
 </body>
 </html>
 <?php

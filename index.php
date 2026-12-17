@@ -10,6 +10,7 @@ $heroNews = cache_remember('home_hero', 60, function () {
     }
     return $feat;
 });
+$heroNews = apply_filters('home.hero_news', $heroNews);
 
 $heroIds = array_column($heroNews, 'id');
 $latestNews = cache_remember('home_latest', 60, fn() => public_news(['exclude' => $heroIds, 'limit' => 6]));
@@ -42,6 +43,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
 <script type="application/ld+json"><?= json_for_script($se) ?></script>
 <?php endif; ?>
 
+<?php do_action('front.home_before_hero'); ?>
+
 <?php if ($heroNews): ?>
 <section class="hero">
   <div class="container">
@@ -53,6 +56,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
   </div>
 </section>
 <?php endif; ?>
+
+<?php do_action('front.home_after_hero'); ?>
 
 <?php if ($matchesOn): ?>
 <section class="container section" id="matches-center" data-api="<?= e(url('api_matches.php')) ?>">
@@ -84,6 +89,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
 </section>
 <?php endif; ?>
 
+<?php do_action('front.home_after_matches'); ?>
+
 <div class="container layout">
   <div class="layout-main">
     <?= section_head('آخر الأخبار', url('search.php')) ?>
@@ -96,6 +103,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?php endif; ?>
 
     <?= ad_slot('home_mid', 'ad-in-article') ?>
+
+    <?php do_action('front.home_before_categories'); ?>
 
     <?php foreach (array_slice($cats, 0, 4) as $c):
       $catItems = cache_remember('home_cat_' . $c['id'], 120, fn() => public_news(['category_id' => $c['id'], 'exclude' => $shownIds, 'limit' => 5]));
@@ -115,9 +124,12 @@ require APP_ROOT . '/includes/partials/front_header.php';
         <?php endif; ?>
       </section>
     <?php endforeach; ?>
+
+    <?php do_action('front.home_after_content'); ?>
   </div>
 
   <aside class="layout-side">
+    <?php do_action('front.home_sidebar_top'); ?>
     <?= ad_slot('sidebar') ?>
 
     <?php if ($matchesOn): ?>
@@ -150,6 +162,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
       </div>
     </div>
     <?php endif; ?>
+
+    <?php do_action('front.home_sidebar_bottom'); ?>
   </aside>
 </div>
 
