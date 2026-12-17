@@ -14,11 +14,23 @@ $heroNews = apply_filters('home.hero_news', $heroNews);
 
 $heroIds = array_column($heroNews, 'id');
 $latestNews = cache_remember('home_latest', 60, fn() => public_news(['exclude' => $heroIds, 'limit' => 6]));
+$latestNews = apply_filters('home.latest_news', $latestNews);
+
 $mostRead = cache_remember('home_most_read', 300, fn() => public_news(['order' => 'views', 'limit' => 5, 'since' => date('Y-m-d H:i:s', strtotime('-30 days'))]));
+$mostRead = apply_filters('home.most_read', $mostRead);
+
 $photos = cache_remember('home_photos_8', 120, fn() => latest_photos(8));
+$photos = apply_filters('home.photos', $photos);
+
 $videos = cache_remember('home_videos', 120, fn() => latest_videos(3));
+$videos = apply_filters('home.videos', $videos);
+
 $tags = cache_remember('home_tags', 300, fn() => popular_tags(14));
+$tags = apply_filters('home.tags', $tags);
+
 $cats = array_values(array_filter(nav_categories(), fn($c) => empty($c['link_url'])));
+$cats = apply_filters('home.categories', $cats);
+
 $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
 $matchesOn = setting('matches_enabled', '1') === '1';
 $nextMatch = $matchesOn ? cached_next_match() : null;
@@ -93,6 +105,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
 
 <div class="container layout">
   <div class="layout-main">
+    <?php do_action('front.home_main_top'); ?>
+
     <?= section_head('آخر الأخبار', url('search.php')) ?>
     <?php if ($latestNews): ?>
       <div class="news-grid">
@@ -101,6 +115,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?php else: ?>
       <?= empty_state('لا توجد أخبار منشورة بعد.') ?>
     <?php endif; ?>
+
+    <?php do_action('front.home_after_latest'); ?>
 
     <?= ad_slot('home_mid', 'ad-in-article') ?>
 
@@ -125,6 +141,7 @@ require APP_ROOT . '/includes/partials/front_header.php';
       </section>
     <?php endforeach; ?>
 
+    <?php do_action('front.home_after_categories'); ?>
     <?php do_action('front.home_after_content'); ?>
   </div>
 
@@ -139,12 +156,16 @@ require APP_ROOT . '/includes/partials/front_header.php';
     </div>
     <?php endif; ?>
 
+    <?php do_action('front.home_sidebar_after_standings'); ?>
+
     <?php if ($mostRead): ?>
     <div class="widget">
       <?= section_head('الأكثر قراءة') ?>
       <div><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
     </div>
     <?php endif; ?>
+
+    <?php do_action('front.home_sidebar_after_most_read'); ?>
 
     <?php if ($videos): ?>
     <div class="widget widget-dark">
@@ -153,6 +174,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
       <a class="widget-link" href="<?= e(url('videos.php')) ?>">كل الفيديوهات <?= icon('chevron-left', 15) ?></a>
     </div>
     <?php endif; ?>
+
+    <?php do_action('front.home_sidebar_after_videos'); ?>
 
     <?php if ($tags): ?>
     <div class="widget">
@@ -166,6 +189,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?php do_action('front.home_sidebar_bottom'); ?>
   </aside>
 </div>
+
+<?php do_action('front.home_before_photos'); ?>
 
 <?php if ($photos): ?>
 <section class="band band-photos">
@@ -191,6 +216,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
 </section>
 <?php endif; ?>
 
+<?php do_action('front.home_after_photos'); ?>
+
 <?php if ($videos): ?>
 <section class="container section">
   <?= section_head('مكتبة الفيديو', url('videos.php')) ?>
@@ -199,6 +226,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
   </div>
 </section>
 <?php endif; ?>
+
+<?php do_action('front.home_bottom'); ?>
 
 <?php if ($matchesOn): ?>
 <dialog class="modal" id="mc-events-modal">
