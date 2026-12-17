@@ -1,4 +1,4 @@
-# منع الوصول المباشر عبر المتصفح
+# منع الوصول المباشر عبر المتصفح (Apache 2.4 / 2.2 / LiteSpeed)
 <IfModule mod_authz_core.c>
   Require all denied
 </IfModule>

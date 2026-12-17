@@ -55,6 +55,6 @@
 </footer>
 
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register(<?= json_encode(url('sw.js')) ?>).catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register(<?= json_for_script(url('sw.js')) ?>).catch(function(){});});}</script>
 </body>
 </html>

@@ -5,7 +5,7 @@ require __DIR__ . '/includes/bootstrap.php';
 function goal_api_base(): string
 {
     $u = rtrim(trim((string)setting('goal_api_url', '')), '/');
-    return $u !== '' ? $u : 'https://api.goal-api.com/v1';
+    return ($u !== '' && stripos($u, 'https://') === 0) ? $u : 'https://api.goal-api.com/v1';
 }
 
 function goal_api_key(): string
@@ -33,6 +33,9 @@ function goal_curl_handle(string $url, string $apiKey, int $timeout = 10)
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 3,
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
         CURLOPT_ENCODING       => '',
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         CURLOPT_HTTPHEADER     => ['Accept: application/json, text/plain, */*', 'Authorization: Bearer ' . $apiKey],
@@ -401,6 +404,28 @@ if (is_post() && post_str('action') === 'vote') {
     if (!empty($_SESSION['voted_matches'][$mid])) {
         json_out(['ok' => true, 'votes' => get_match_votes($mid)]);
     }
+    // التصويت فقط لمباراة موجودة فعلاً في الجدول (يمنع تضخيم الجدول بمعرّفات عشوائية)
+    $known = false;
+    $schedFile = APP_ROOT . '/cache/goal_api_schedule.json';
+    $sched = is_file($schedFile) ? json_decode((string)file_get_contents($schedFile), true) : null;
+    foreach (($sched['matches'] ?? []) as $sm) {
+        if ((string)($sm['id'] ?? '') === $mid && in_array($sm['bucket'] ?? '', ['upcoming', 'live'], true)) {
+            $known = true;
+            break;
+        }
+    }
+    if (!$known) {
+        json_out(['ok' => false, 'message' => 'التصويت غير متاح لهذه المباراة.'], 400);
+    }
+    // حد لكل IP: 5 أصوات/يوم لكل مباراة (يتجاوز حيلة تجديد الجلسة). ملف عدّاد خارج كاش *.json حتى لا يُمسح عند تفريغ الكاش
+    if (cache_ready()) {
+        $cf = cache_dir() . '/vote_' . substr(hash('sha256', client_ip() . '|' . $mid), 0, 32) . '.cnt';
+        $cnt = (is_file($cf) && time() - (int)filemtime($cf) < 86400) ? (int)@file_get_contents($cf) : 0;
+        if ($cnt >= 5) {
+            json_out(['ok' => false, 'message' => 'تم تجاوز الحد المسموح من التصويتات.'], 429);
+        }
+        @file_put_contents($cf, (string)($cnt + 1), LOCK_EX);
+    }
     $col = ['home' => 'home_votes', 'draw' => 'draw_votes', 'away' => 'away_votes'][$pick];
     if (db_driver() === 'sqlite') {
         dbq("INSERT INTO match_votes (match_id, {$col}, updated_at) VALUES (?, 1, ?) ON CONFLICT(match_id) DO UPDATE SET {$col} = {$col} + 1, updated_at = ?", [$mid, now(), now()]);
@@ -598,5 +623,6 @@ try {
         'month_matches' => $monthMatches, 'upcoming' => $upcoming, 'finished' => $finished,
     ]);
 } catch (Throwable $ex) {
-    json_out(['ok' => false, 'message' => $ex->getMessage()]);
+    error_log('api_matches: ' . $ex->getMessage());
+    json_out(['ok' => false, 'message' => 'تعذّر جلب بيانات المباريات حالياً.']);
 }

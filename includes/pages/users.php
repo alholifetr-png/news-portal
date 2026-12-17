@@ -40,11 +40,11 @@ if ($action !== '') {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errs[] = 'البريد الإلكتروني غير صحيح.';
         }
-        if (!$old && strlen($pass) < 8) {
-            $errs[] = 'كلمة المرور 8 أحرف على الأقل.';
+        if (!$old && (strlen($pass) < 8 || strlen($pass) > 200)) {
+            $errs[] = 'كلمة المرور يجب أن تكون بين 8 و200 حرف.';
         }
-        if ($old && $pass !== '' && strlen($pass) < 8) {
-            $errs[] = 'كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.';
+        if ($old && $pass !== '' && (strlen($pass) < 8 || strlen($pass) > 200)) {
+            $errs[] = 'كلمة المرور الجديدة يجب أن تكون بين 8 و200 حرف.';
         }
         $dupU = (int)db_val('SELECT COUNT(*) FROM users WHERE username = ?' . ($id ? ' AND id <> ?' : ''), $id ? [$username, $id] : [$username]);
         $dupE = (int)db_val('SELECT COUNT(*) FROM users WHERE email = ?' . ($id ? ' AND id <> ?' : ''), $id ? [$email, $id] : [$email]);
@@ -69,10 +69,16 @@ if ($action !== '') {
         }
         $data = ['name' => $name, 'username' => $username, 'email' => $email, 'job_title' => $jobTitle, 'bio' => $bio, 'role' => $role, 'is_active' => $active];
         if ($pass !== '') {
-            $data['password_hash'] = password_hash($pass, PASSWORD_DEFAULT);
+            $data['password_hash'] = hash_password($pass);
         }
         if ($old) {
             db_update('users', $data, 'id = ?', [$id]);
+            if ($pass !== '') {
+                db_delete('login_codes', 'user_id = ?', [$id]);
+                if ($id === $me) {
+                    $_SESSION['pwv'] = password_fingerprint($data['password_hash']);
+                }
+            }
             log_activity('user.update', 'user', $id, $username);
             flash('success', 'تم تحديث المستخدم.');
         } else {

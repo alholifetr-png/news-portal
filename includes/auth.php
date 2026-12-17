@@ -15,6 +15,9 @@ function start_secure_session(): void
     }
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');
+    ini_set('session.sid_length', '48');
+    ini_set('session.sid_bits_per_character', '6');
     session_name('NEWSROOMSESS');
     session_set_cookie_params([
         'lifetime' => 0,
@@ -29,6 +32,11 @@ function start_secure_session(): void
         $_SESSION = [];
         session_regenerate_id(true);
     }
+    // حد أقصى مطلق لعمر جلسة الدخول (7 أيام) بغضّ النظر عن النشاط
+    if (!empty($_SESSION['uid']) && isset($_SESSION['login_at']) && $now - (int)$_SESSION['login_at'] > 7 * 86400) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+    }
     $_SESSION['last_seen'] = $now;
 }
 
@@ -40,7 +48,13 @@ function send_security_headers(): void
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    header('Cross-Origin-Opener-Policy: same-origin-allow-popups');
+    // سياسة محافظة لا تكسر السكربتات/الإعلانات الحالية: تمنع التضمين، حقن base، الإضافات، وإرسال النماذج لمواقع خارجية
+    header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    if (is_https() && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=15552000');
+    }
 }
 
 /* ---------- CSRF ---------- */
@@ -95,11 +109,20 @@ function current_user(bool $refresh = false): ?array
     $user = null;
     $id = (int)($_SESSION['uid'] ?? 0);
     if ($id > 0) {
-        $u = db_row('SELECT id, name, username, email, role, is_active, last_login_at FROM users WHERE id = ?', [$id]);
+        $u = db_row('SELECT id, name, username, email, role, is_active, last_login_at, password_hash FROM users WHERE id = ?', [$id]);
+        if ($u) {
+            $fp = password_fingerprint((string)$u['password_hash']);
+            if (!isset($_SESSION['pwv'])) {
+                $_SESSION['pwv'] = $fp; // جلسات ما قبل الترقية: تُربط عند أول طلب
+            } elseif (!hash_equals((string)$_SESSION['pwv'], $fp)) {
+                $u = null; // تغيّرت كلمة المرور → أبطل الجلسة
+            }
+        }
         if ($u && (int)$u['is_active'] === 1) {
+            unset($u['password_hash']);
             $user = $u;
         } else {
-            unset($_SESSION['uid']);
+            unset($_SESSION['uid'], $_SESSION['pwv'], $_SESSION['login_at']);
         }
     }
     return $user;
@@ -109,6 +132,8 @@ function login_user(array $u): void
 {
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$u['id'];
+    $_SESSION['login_at'] = time();
+    $_SESSION['pwv'] = password_fingerprint((string)($u['password_hash'] ?? (string)db_val('SELECT password_hash FROM users WHERE id = ?', [(int)$u['id']])));
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
     // استخدام dbq لتفادي تفريغ كاش الموقع العام عند كل تسجيل دخول
     dbq('UPDATE users SET last_login_at = ? WHERE id = ?', [now(), (int)$u['id']]);
@@ -206,8 +231,14 @@ function can(string $perm, ?array $row = null): bool
 
 /* ---------- حماية تسجيل الدخول ---------- */
 
+function lock_key(string $k): string
+{
+    return mb_strlen($k) <= 60 ? $k : mb_substr($k, 0, 24) . '#' . substr(hash('sha256', $k), 0, 20);
+}
+
 function login_locked(string $username): bool
 {
+    $username = lock_key($username);
     $since = date('Y-m-d H:i:s', time() - 900);
     $ip = client_ip();
     $byIp = (int)db_val('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND created_at >= ?', [$ip, $since]);
@@ -220,13 +251,13 @@ function login_locked(string $username): bool
 
 function record_failed_login(string $username): void
 {
-    db_insert('login_attempts', ['ip' => client_ip(), 'username' => mb_substr($username, 0, 60), 'created_at' => now()]);
+    db_insert('login_attempts', ['ip' => client_ip(), 'username' => lock_key($username), 'created_at' => now()]);
     db_delete('login_attempts', 'created_at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
 }
 
 function clear_failed_logins(string $username): void
 {
-    db_delete('login_attempts', 'ip = ? AND username = ?', [client_ip(), mb_substr($username, 0, 60)]);
+    db_delete('login_attempts', 'ip = ? AND username = ?', [client_ip(), lock_key($username)]);
 }
 
 /* ---------- سجل النشاط ---------- */

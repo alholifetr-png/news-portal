@@ -13,7 +13,7 @@ function updater_backups_dir(): string
     }
     if (is_dir($dir) && is_writable($dir)) {
         if (!is_file($dir . '/.htaccess')) {
-            @file_put_contents($dir . '/.htaccess', "Deny from all\n");
+            @file_put_contents($dir . '/.htaccess', "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
         }
         if (!is_file($dir . '/index.html')) {
             @file_put_contents($dir . '/index.html', '');
@@ -60,7 +60,11 @@ function updater_verify_signature(string $zipPath, ?string $sigContent): void
 {
     $pub = updater_pubkey_bytes();
     if ($pub === null) {
-        return;
+        // الفشل المغلق: لا يُسمح بتثبيت حزمة غير موثّقة إلا بإذن صريح في config.php ('allow_unsigned_updates' => true)
+        if (cfg('allow_unsigned_updates', false) === true) {
+            return;
+        }
+        throw new RuntimeException('تعذّر التحقق من توقيع الحزمة: إضافة sodium أو المفتاح العام (APP_UPDATE_PUBKEY) غير متوفرين. تم رفض التحديث لحماية النظام.');
     }
     if ($sigContent === null || trim($sigContent) === '') {
         throw new RuntimeException('حزمة التحديث غير موقّعة رقمياً (ملف .sig مفقود).');
@@ -86,6 +90,43 @@ function updater_verify_signature(string $zipPath, ?string $sigContent): void
     if (!sodium_crypto_sign_verify_detached($sig, $data, $pub)) {
         throw new RuntimeException('فشل التحقق من توقيع الحزمة الرقمي! تم رفض التحديث لحماية النظام.');
     }
+}
+
+/** يسمح فقط بروابط https لنطاقات GitHub المعروفة (يمنع SSRF وتسريب التوكن لمضيف آخر). */
+function updater_url_allowed(string $url): bool
+{
+    $p = parse_url($url);
+    if (!is_array($p) || strtolower((string)($p['scheme'] ?? '')) !== 'https' || empty($p['host']) || isset($p['user']) || isset($p['port'])) {
+        return false;
+    }
+    $h = strtolower((string)$p['host']);
+    foreach (['api.github.com', 'github.com', 'codeload.github.com'] as $ok) {
+        if ($h === $ok) {
+            return true;
+        }
+    }
+    return (bool)preg_match('/(^|\.)githubusercontent\.com$/', $h);
+}
+
+function updater_curl_base(): array
+{
+    $o = [
+        CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 5,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+    ];
+    if (defined('CURLPROTO_HTTPS')) {
+        $o[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+        $o[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
+    }
+    return $o;
+}
+
+function updater_valid_tag(string $tag): bool
+{
+    return preg_match('/^[vV]?\d{1,4}(\.\d{1,4}){0,3}(-[0-9A-Za-z.]{1,20})?$/', $tag) === 1;
 }
 
 function updater_check(bool $force = false): ?array
@@ -117,12 +158,10 @@ function updater_check(bool $force = false): ?array
     }
 
     $ch = curl_init('https://api.github.com/repos/' . $repo . '/releases/latest');
-    curl_setopt_array($ch, [
+    curl_setopt_array($ch, updater_curl_base() + [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 10,
         CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
         CURLOPT_HTTPHEADER     => $headers,
     ]);
     $res = curl_exec($ch);
@@ -145,6 +184,9 @@ function updater_check(bool $force = false): ?array
     }
 
     $tag = (string)$data['tag_name'];
+    if (!updater_valid_tag($tag)) {
+        return ['ok' => false, 'error' => 'وسم الإصدار في GitHub بصيغة غير صالحة.', 'checked_at' => now()];
+    }
     $ver = ltrim($tag, 'vV ');
     $downloadUrl = (string)($data['zipball_url'] ?? '');
     $sigUrl = '';
@@ -162,6 +204,17 @@ function updater_check(bool $force = false): ?array
         }
     }
 
+    if ($downloadUrl !== '' && !updater_url_allowed($downloadUrl)) {
+        $downloadUrl = '';
+    }
+    if ($sigUrl !== '' && !updater_url_allowed($sigUrl)) {
+        $sigUrl = '';
+    }
+    $htmlUrl = (string)($data['html_url'] ?? '');
+    if (!preg_match('~^https://github\.com/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+/releases/~', $htmlUrl)) {
+        $htmlUrl = '';
+    }
+
     $info = [
         'ok'           => true,
         'repo'         => $repo,
@@ -171,7 +224,7 @@ function updater_check(bool $force = false): ?array
         'title'        => (string)($data['name'] ?? $tag),
         'notes'        => (string)($data['body'] ?? ''),
         'published_at' => (string)($data['published_at'] ?? ''),
-        'html_url'     => (string)($data['html_url'] ?? ''),
+        'html_url'     => $htmlUrl,
         'download_url' => $downloadUrl,
         'sig_url'      => $sigUrl,
         'checked_at'   => now(),
@@ -263,10 +316,26 @@ function updater_is_protected(string $rel): bool
     if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css') {
         return true;
     }
-    if (preg_match('/^database\/.*\.sqlite$/i', $rel)) {
+    if (preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
         return true;
     }
+    // لا نعيد إنشاء مجلد التنصيب/الأدوات إذا حذفه المدير (إجراء أمني موصى به)
+    foreach (['install/', 'tools/'] as $pre) {
+        if (strpos($rel, $pre) === 0 && !is_dir(APP_ROOT . '/' . rtrim($pre, '/'))) {
+            return true;
+        }
+    }
     return false;
+}
+
+/** يقرأ APP_VERSION من includes/version.php داخل الحزمة المفكوكة (دون تنفيذها). */
+function updater_package_version(string $srcRoot): ?string
+{
+    $f = $srcRoot . '/includes/version.php';
+    if (!is_file($f)) {
+        return null;
+    }
+    return preg_match("/const\s+APP_VERSION\s*=\s*'([0-9A-Za-z.\-]+)'/", (string)file_get_contents($f), $m) ? $m[1] : null;
 }
 
 function updater_create_backup(): string
@@ -280,7 +349,8 @@ function updater_create_backup(): string
         throw new RuntimeException('مجلد النسخ الاحتياطي غير قابل للكتابة.');
     }
 
-    $name = 'backup_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '.zip';
+    // لاحقة عشوائية: اسم النسخة غير قابل للتخمين حتى لو لم يمنع السيرفر الوصول لمجلد cache/
+    $name = 'backup_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.zip';
     $zipPath = $dir . '/' . $name;
 
     $zip = new ZipArchive();
@@ -300,7 +370,8 @@ function updater_create_backup(): string
         }
         $full = str_replace('\\', '/', $file->getPathname());
         $rel = ltrim(substr($full, strlen($root)), '/');
-        if (updater_is_excluded($rel)) {
+        // بيانات الاتصال بقاعدة البيانات وملف SQLite لا يدخلان في أرشيف الملفات (الأخير يُضاف منفصلاً)
+        if (updater_is_excluded($rel) || $rel === 'includes/config.php' || preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
             continue;
         }
         $zip->addFile($full, 'files/' . $rel);
@@ -316,6 +387,7 @@ function updater_create_backup(): string
     }
     $zip->addFromString('meta.json', (string)json_encode(['version' => APP_VERSION, 'created_at' => now()], JSON_UNESCAPED_UNICODE));
     $zip->close();
+    @chmod($zipPath, 0640);
 
     return $name;
 }
@@ -367,12 +439,12 @@ function updater_restore_from_zip(string $backupZipPath, array $addedFiles = [])
 
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $entry = $zip->getNameIndex($i);
-        if (!is_string($entry) || strpos($entry, '..') !== false) {
+        if (!is_string($entry) || $entry === '' || preg_match('~(^|[/\\\\])\.\.([/\\\\]|$)~', $entry) || $entry[0] === '/' || strpos($entry, '\\') !== false || strpos($entry, "\0") !== false) {
             continue;
         }
         if (strpos($entry, 'files/') === 0) {
             $rel = substr($entry, 6);
-            if ($rel === '' || substr($rel, -1) === '/' || updater_is_excluded($rel)) {
+            if ($rel === '' || substr($rel, -1) === '/' || updater_is_excluded($rel) || $rel === 'includes/config.php') {
                 continue;
             }
             $dest = APP_ROOT . '/' . $rel;
@@ -429,11 +501,22 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
             throw new RuntimeException('ملف التحديث المضغوط (ZIP) غير صالح أو تالف.');
         }
 
+        if ($zip->numFiles > 5000) {
+            $zip->close();
+            throw new RuntimeException('ملف التحديث يحتوي على عدد ملفات غير معقول.');
+        }
+        $total = 0;
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = str_replace('\\', '/', (string)$zip->getNameIndex($i));
-            if ($name === '' || $name[0] === '/' || strpos($name, '..') !== false || strpos($name, "\0") !== false) {
+            if ($name === '' || $name[0] === '/' || preg_match('~(^|/)\.\.(/|$)~', $name) || strpos($name, "\0") !== false || preg_match('~^[A-Za-z]:~', $name)) {
                 $zip->close();
                 throw new RuntimeException('ملف التحديث يحتوي على مسار غير آمن.');
+            }
+            $st = $zip->statIndex($i);
+            $total += (int)($st['size'] ?? 0);
+            if ($total > 250 * 1048576) {
+                $zip->close();
+                throw new RuntimeException('حجم محتوى ملف التحديث بعد فك الضغط كبير جداً.');
             }
         }
         if (!$zip->extractTo($stage)) {
@@ -456,6 +539,15 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
 
         if (!is_file($srcRoot . '/includes/bootstrap.php') && !is_file($srcRoot . '/index.php')) {
             throw new RuntimeException('الحزمة المرفوعة لا تحتوي على ملفات النظام الصحيحة.');
+        }
+
+        $newVer = updater_package_version($srcRoot);
+        if ($newVer === null) {
+            throw new RuntimeException('تعذّر تحديد إصدار الحزمة (includes/version.php مفقود أو غير صالح).');
+        }
+        // منع هجوم «التخفيض»: إعادة تثبيت إصدار قديم موقّع وفيه ثغرات معروفة
+        if (version_compare($newVer, APP_VERSION, '<') && cfg('allow_downgrade', false) !== true) {
+            throw new RuntimeException("الحزمة (v{$newVer}) أقدم من الإصدار الحالي (v" . APP_VERSION . ') — تم رفض التخفيض.');
         }
 
         $srcRootNorm = str_replace('\\', '/', (string)realpath($srcRoot));
@@ -523,20 +615,29 @@ function updater_download_github(string $url, bool $isText = false): string
     if (!function_exists('curl_init')) {
         throw new RuntimeException('إضافة cURL غير مفعّلة.');
     }
+    if (!updater_url_allowed($url)) {
+        throw new RuntimeException('رابط التنزيل غير مسموح (يجب أن يكون https من نطاقات GitHub فقط).');
+    }
     $token = trim((string)setting('github_token', ''));
     $headers = ['Accept: ' . ($isText ? 'application/octet-stream, text/plain' : 'application/octet-stream')];
-    if ($token !== '') {
+    // التوكن يُرسل فقط إلى api.github.com (لا يُرسل لأي مضيف آخر حتى عند التحويل)
+    if ($token !== '' && strtolower((string)parse_url($url, PHP_URL_HOST)) === 'api.github.com') {
         $headers[] = 'Authorization: Bearer ' . $token;
     }
+    $maxBytes = $isText ? 8192 : 100 * 1048576;
+    $progress = static function ($r, $dlTotal, $dlNow) use ($maxBytes) {
+        return ($dlNow > $maxBytes) ? 1 : 0; // مقاطعة التنزيل عند تجاوز الحد
+    };
 
     if ($isText) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [
+        curl_setopt_array($ch, updater_curl_base() + [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 20,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
+            CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_NOPROGRESS     => false,
+            CURLOPT_PROGRESSFUNCTION => $progress,
         ]);
         $res = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -549,17 +650,18 @@ function updater_download_github(string $url, bool $isText = false): string
 
     $tmp = APP_ROOT . '/cache/gh_pkg_' . bin2hex(random_bytes(6)) . '.zip';
     $fp = @fopen($tmp, 'wb');
+    @chmod($tmp, 0600);
     if (!$fp) {
         throw new RuntimeException('تعذّر إنشاء ملف التحميل المؤقت.');
     }
     $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    curl_setopt_array($ch, updater_curl_base() + [
         CURLOPT_FILE           => $fp,
         CURLOPT_TIMEOUT        => 120,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_USERAGENT      => 'NewsPortal/' . APP_VERSION,
         CURLOPT_HTTPHEADER     => $headers,
+        CURLOPT_NOPROGRESS     => false,
+        CURLOPT_PROGRESSFUNCTION => $progress,
     ]);
     $ok = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);

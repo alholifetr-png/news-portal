@@ -23,7 +23,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 7) {
+    if ($ver >= 8) {
         return;
     }
     try {
@@ -120,7 +120,27 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '7');
+        if ($ver < 8) {
+            // فهارس لاستعلامات الحماية (قفل الدخول/استعادة كلمة المرور) + تنظيف الرموز المنتهية
+            $idx8 = [
+                'idx_pr_user'    => 'password_resets (user_id)',
+                'idx_la_ip_user' => 'login_attempts (ip, username, created_at)',
+            ];
+            foreach ($idx8 as $name => $def) {
+                try {
+                    $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE INDEX {$name} ON {$def}");
+                } catch (Throwable $e) {
+                }
+            }
+            try {
+                dbq('DELETE FROM password_resets WHERE expires_at < ?', [now()]);
+                dbq('DELETE FROM login_codes WHERE expires_at < ?', [now()]);
+                dbq('DELETE FROM login_attempts WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+            } catch (Throwable $e) {
+            }
+        }
+
+        set_setting('schema_version', '8');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

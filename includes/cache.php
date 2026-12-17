@@ -81,4 +81,10 @@ function cache_flush(): void
     foreach (glob($dir . '/*.json') ?: [] as $f) {
         @unlink($f);
     }
+    // عدّادات التصويت المنتهية (أقدم من يوم)
+    foreach (glob($dir . '/vote_*.cnt') ?: [] as $f) {
+        if (time() - (int)@filemtime($f) > 86400) {
+            @unlink($f);
+        }
+    }
 }

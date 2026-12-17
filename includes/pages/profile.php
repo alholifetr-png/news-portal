@@ -18,10 +18,16 @@ if ($action === 'info') {
     if (mb_strlen($name) < 2) {
         $err[] = 'الاسم مطلوب.';
     }
+    $curRow = db_row('SELECT email, password_hash FROM users WHERE id = ?', [$uid]);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $err[] = 'البريد غير صحيح.';
     } elseif ((int)db_val('SELECT COUNT(*) FROM users WHERE email = ? AND id <> ?', [$email, $uid])) {
         $err[] = 'البريد مستخدم من قبل.';
+    } elseif ($curRow && strcasecmp((string)$curRow['email'], $email) !== 0) {
+        // تغيير البريد يتطلب كلمة المرور الحالية (يمنع الاستيلاء على الحساب بجلسة مسروقة عبر «نسيت كلمة المرور»)
+        if (!password_verify((string)($_POST['confirm_password'] ?? ''), (string)$curRow['password_hash'])) {
+            $err[] = 'لتغيير البريد أدخل كلمة المرور الحالية بشكل صحيح.';
+        }
     }
     if ($err) {
         foreach ($err as $x) {
@@ -41,13 +47,16 @@ if ($action === 'password') {
     $row = db_row('SELECT password_hash FROM users WHERE id = ?', [$uid]);
     if (!$row || !password_verify($cur, $row['password_hash'])) {
         flash('error', 'كلمة المرور الحالية غير صحيحة.');
-    } elseif (strlen($new) < 8) {
-        flash('error', 'كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.');
+    } elseif (strlen($new) < 8 || strlen($new) > 200) {
+        flash('error', 'كلمة المرور الجديدة يجب أن تكون بين 8 و200 حرف.');
     } elseif ($new !== $new2) {
         flash('error', 'كلمتا المرور الجديدتان غير متطابقتين.');
     } else {
-        db_update('users', ['password_hash' => password_hash($new, PASSWORD_DEFAULT)], 'id = ?', [$uid]);
+        $newHash = hash_password($new);
+        db_update('users', ['password_hash' => $newHash], 'id = ?', [$uid]);
+        db_delete('login_codes', 'user_id = ?', [$uid]);
         session_regenerate_id(true);
+        $_SESSION['pwv'] = password_fingerprint($newHash); // تبقى هذه الجلسة، وتسقط بقية الجلسات
         log_activity('profile.update', 'user', $uid, 'تغيير كلمة المرور');
         flash('success', 'تم تغيير كلمة المرور.');
     }
@@ -74,6 +83,7 @@ panel_begin('ملفي الشخصي', 'profile');
       <label class="lbl">الاسم</label><input class="in" name="name" value="<?= e($u['name']) ?>" maxlength="120" required>
       <label class="lbl">اسم المستخدم</label><input class="in" dir="ltr" value="<?= e($u['username']) ?>" disabled>
       <label class="lbl">البريد الإلكتروني</label><input class="in" dir="ltr" type="email" name="email" value="<?= e($u['email']) ?>" required>
+      <label class="lbl">كلمة المرور الحالية <small>(مطلوبة فقط عند تغيير البريد)</small></label><input class="in" dir="ltr" type="password" name="confirm_password" autocomplete="current-password">
       <label class="lbl">المسمى الوظيفي / التحريري</label><input class="in" name="job_title" value="<?= e($u['job_title'] ?? '') ?>" maxlength="120" placeholder="مثال: محرر رياضي">
       <label class="lbl">نبذة تعريفية <small>(تظهر أسفل مقالاتك)</small></label><textarea class="in" name="bio" rows="3" maxlength="600"><?= e($u['bio'] ?? '') ?></textarea>
       <div class="btn-row" style="margin-top:16px"><button class="btn btn-primary" type="submit">حفظ</button></div>

@@ -14,13 +14,14 @@ if (is_post()) {
     } else {
         $p1 = (string)($_POST['password'] ?? '');
         $p2 = (string)($_POST['password2'] ?? '');
-        if (strlen($p1) < 8) {
-            $error = 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
+        if (strlen($p1) < 8 || strlen($p1) > 200) {
+            $error = 'كلمة المرور يجب أن تكون بين 8 و200 حرف.';
         } elseif ($p1 !== $p2) {
             $error = 'كلمتا المرور غير متطابقتين.';
         } else {
-            db_update('users', ['password_hash' => password_hash($p1, PASSWORD_DEFAULT)], 'id = ?', [(int)$row['user_id']]);
+            db_update('users', ['password_hash' => hash_password($p1)], 'id = ?', [(int)$row['user_id']]);
             db_delete('password_resets', 'user_id = ?', [(int)$row['user_id']]);
+            db_delete('login_codes', 'user_id = ?', [(int)$row['user_id']]);
             log_activity('profile.update', 'user', (int)$row['user_id'], 'استعادة كلمة المرور');
             flash('success', 'تم تعيين كلمة المرور الجديدة بنجاح. يمكنك الدخول الآن.');
             redirect('login.php');

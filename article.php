@@ -73,7 +73,7 @@ $bodyHtml = inject_mid_article((string)$n['body'], ad_slot('article_mid', 'ad-in
 require APP_ROOT . '/includes/partials/front_header.php';
 ?>
 <div class="read-progress" aria-hidden="true"><i id="read-progress-bar"></i></div>
-<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
+<script type="application/ld+json"><?= json_for_script($ld) ?></script>
 
 <?php if ($preview): ?>
   <div class="preview-bar"><div class="container"><?= icon('eye', 16) ?> وضع المعاينة — هذا الخبر غير منشور (الحالة: <?= e(status_label(news_display_status($n))) ?>) ولا يراه الزوار.</div></div>

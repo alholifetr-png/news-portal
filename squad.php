@@ -10,12 +10,14 @@ if (is_file($cacheFile) && (time() - (int)filemtime($cacheFile) < 86400)) {
 if (!$rawPlayers) {
     $apiKey = trim((string)setting('goal_api_key', ''));
     $teamId = trim((string)setting('goal_api_team_id', ''));
-    $base = rtrim(trim((string)setting('goal_api_url', '')), '/') ?: 'https://api.goal-api.com/v1';
+    $base = rtrim(trim((string)setting('goal_api_url', '')), '/');
+    $base = (stripos($base, 'https://') === 0) ? $base : 'https://api.goal-api.com/v1';
     if ($apiKey !== '' && $teamId !== '' && function_exists('curl_init')) {
         $ch = curl_init($base . '/teams/' . rawurlencode($teamId) . '/players');
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 8,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
             CURLOPT_HTTPHEADER     => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey],
             CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         ]);

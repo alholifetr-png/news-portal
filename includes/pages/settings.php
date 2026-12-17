@@ -61,7 +61,7 @@ if ($action === 'save') {
     set_setting('goal_api_key', mb_substr((string)preg_replace('/[\x00-\x20\x7F]+/', '', post_str('goal_api_key')), 0, 200));
     set_setting('goal_api_team_id', mb_substr((string)preg_replace('/[^A-Za-z0-9_\-]/', '', post_str('goal_api_team_id')), 0, 60));
     $goalUrl = rtrim(post_str('goal_api_url'), '/');
-    set_setting('goal_api_url', preg_match('~^https?://[^\s/]+(/[^\s]*)?$~i', $goalUrl) ? mb_substr($goalUrl, 0, 250) : '');
+    set_setting('goal_api_url', preg_match('~^https://[^\s/@]+(/[^\s]*)?$~i', $goalUrl) ? mb_substr($goalUrl, 0, 250) : '');
 
     set_setting('trophies_list', mb_substr(trim((string)($_POST['trophies_list'] ?? '')), 0, 3000));
 

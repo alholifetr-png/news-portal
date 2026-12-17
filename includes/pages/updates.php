@@ -43,6 +43,10 @@ if ($action === 'update_github') {
         flash('error', (string)($info['error'] ?? 'تعذّر العثور على رابط حزمة الإصدار في GitHub.'));
         redirect(panel_url('updates.php'));
     }
+    if (empty($info['has_update'])) {
+        flash('warn', 'لا يوجد إصدار أحدث من الحالي.');
+        redirect(panel_url('updates.php'));
+    }
     $tmp = '';
     try {
         $tmp = updater_download_github((string)$info['download_url']);
@@ -101,9 +105,11 @@ if ($action === 'download_backup') {
         flash('error', 'ملف النسخة الاحتياطية غير موجود.');
         redirect(panel_url('updates.php'));
     }
+    log_activity('system.update', 'system', null, 'تنزيل نسخة احتياطية: ' . $name);
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $name . '"');
     header('Content-Length: ' . filesize($path));
+    header('Cache-Control: no-store');
     readfile($path);
     exit;
 }
@@ -147,7 +153,7 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
 <div class="grid-2">
   <section class="panel-card">
     <div class="card-head"><h3><?= e(APP_NAME) ?> — التحديث عبر GitHub</h3><span class="badge b-green">v<?= e(APP_VERSION) ?></span></div>
-    <p class="hint" style="margin-bottom:12px">المستودع: <strong dir="ltr"><?= e($repo ?: 'غير محدد') ?></strong> · التوقيع الرقمي: <?= $hasValidPubKey ? '<span style="color:var(--g-600);font-weight:700">مفعّل (Ed25519)</span>' : '<span style="color:var(--amber)">المفتاح العام غير مهيّأ بعد</span>' ?></p>
+    <p class="hint" style="margin-bottom:12px">المستودع: <strong dir="ltr"><?= e($repo ?: 'غير محدد') ?></strong> · التوقيع الرقمي: <?= $hasValidPubKey ? '<span style="color:var(--g-600);font-weight:700">مفعّل (Ed25519)</span>' : '<span style="color:var(--amber)">المفتاح العام أو إضافة sodium غير متوفرة — سيُرفض أي تحديث حتى يُضبط</span>' ?></p>
 
     <?php if ($info && !empty($info['ok'])): ?>
       <?php if (!empty($info['has_update'])): ?>

@@ -63,12 +63,14 @@ if (is_post()) {
             $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
         } else {
             $user = db_row('SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1', [$username, $username]);
-            $hash = $user['password_hash'] ?? password_hash('x', PASSWORD_DEFAULT);
+            // هاش وهمي ثابت التكلفة لتقليل الفرق الزمني بين مستخدم موجود وغير موجود
+            $hash = $user['password_hash'] ?? hash_password('dummy-password-for-timing');
             $ok = password_verify($password, $hash) && $user;
             if ($ok) {
                 clear_failed_logins($username);
-                if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
-                    db_update('users', ['password_hash' => password_hash($password, PASSWORD_DEFAULT)], 'id = ?', [(int)$user['id']]);
+                if (password_needs_upgrade((string)$user['password_hash'])) {
+                    $user['password_hash'] = hash_password($password);
+                    db_update('users', ['password_hash' => $user['password_hash']], 'id = ?', [(int)$user['id']]);
                 }
                 if (login_mode() === 'otp_2fa') {
                     if (issue_login_code($user)) {

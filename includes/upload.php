@@ -82,7 +82,7 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
     if (!$info || $info[0] < 1 || $info[1] < 1) {
         throw new RuntimeException('الملف ليس صورة صالحة.');
     }
-    if ($info[0] * $info[1] > 50000000) {
+    if ($info[0] * $info[1] > 40000000) {
         throw new RuntimeException('أبعاد الصورة كبيرة جداً.');
     }
     if (!function_exists('imagecreatefromstring')) {
@@ -128,7 +128,7 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
 
     if ($ext === 'gif') {
         $full = $sub . '/' . $base . '.gif';
-        if (stripos($raw, '<?php') !== false) {
+        if (strncmp($raw, 'GIF8', 4) !== 0 || stripos($raw, '<?') !== false || stripos($raw, '<script') !== false) {
             throw new RuntimeException('الملف يحتوي على محتوى غير مسموح.');
         }
         if (!@copy($tmp, uploads_dir() . '/' . $full)) {

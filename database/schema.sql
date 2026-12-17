@@ -1,4 +1,4 @@
--- Newsroom CMS — database schema (structure only, schema_version 7)
+-- Newsroom CMS — database schema (structure only, schema_version 8)
 -- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -340,7 +340,8 @@ ALTER TABLE `daily_stats`
 --
 ALTER TABLE `login_attempts`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_login_attempts_ip` (`ip`,`created_at`);
+  ADD KEY `idx_login_attempts_ip` (`ip`,`created_at`),
+  ADD KEY `idx_la_ip_user` (`ip`,`username`,`created_at`);
 
 --
 -- فهارس للجدول `login_codes`
@@ -398,7 +399,8 @@ ALTER TABLE `news_tags`
 --
 ALTER TABLE `password_resets`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_pr_tok` (`token_hash`);
+  ADD KEY `idx_pr_tok` (`token_hash`),
+  ADD KEY `idx_pr_user` (`user_id`);
 
 --
 -- فهارس للجدول `settings`

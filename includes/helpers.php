@@ -63,8 +63,70 @@ function site_origin(): string
     if ($s !== '' && preg_match('~^https?://~i', $s)) {
         return rtrim($s, '/');
     }
-    $host = preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    return (is_https() ? 'https' : 'http') . '://' . $host;
+    return (is_https() ? 'https' : 'http') . '://' . safe_request_host();
+}
+
+/** اسم المضيف من الطلب بعد تحقق صارم من الصيغة (للعرض والروابط العامة فقط، لا للرسائل الحساسة). */
+function safe_request_host(): string
+{
+    $h = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if (!preg_match('/^(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)*(?::\d{1,5})?$|^\[[0-9a-f:]+\](?::\d{1,5})?$/', $h)) {
+        $h = strtolower((string)($_SERVER['SERVER_NAME'] ?? 'localhost'));
+        $h = preg_match('/^[a-z0-9.\-]{1,253}$/', $h) ? $h : 'localhost';
+    }
+    return $h;
+}
+
+/**
+ * أصل الموقع الموثوق للروابط داخل الرسائل الحساسة (استعادة كلمة المرور).
+ * لا يُؤخذ أبداً من ترويسة Host لأن المهاجم يتحكم بها (Host Header Poisoning).
+ * يعيد null إن لم يكن «رابط الموقع» مضبوطاً في الإعدادات.
+ */
+function trusted_origin(): ?string
+{
+    $s = trim((string)setting('site_url', ''));
+    if ($s !== '' && preg_match('~^https?://[^\s/]+~i', $s)) {
+        return rtrim($s, '/');
+    }
+    $c = trim((string)cfg('site_url', ''));
+    if ($c !== '' && preg_match('~^https?://[^\s/]+~i', $c)) {
+        return rtrim($c, '/');
+    }
+    return null;
+}
+
+/** ترميز JSON آمن للإدراج داخل وسم <script> (يمنع الخروج منه بـ </script>). */
+function json_for_script($data): string
+{
+    return (string)json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+/* ---------- كلمات المرور ---------- */
+
+function password_algo()
+{
+    return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+}
+
+function password_opts(): array
+{
+    return defined('PASSWORD_ARGON2ID') ? ['memory_cost' => 32768, 'time_cost' => 3, 'threads' => 1] : [];
+}
+
+function hash_password(string $plain): string
+{
+    return password_hash($plain, password_algo(), password_opts());
+}
+
+function password_needs_upgrade(string $hash): bool
+{
+    return password_needs_rehash($hash, password_algo(), password_opts());
+}
+
+/** بصمة قصيرة لهاش كلمة المرور؛ تُخزَّن في الجلسة فتبطل كل الجلسات القديمة عند تغيير كلمة المرور. */
+function password_fingerprint(string $hash): string
+{
+    return substr(hash_hmac('sha256', $hash, 'pwv-v1'), 0, 20);
 }
 
 function abs_url(string $path): string
@@ -77,6 +139,7 @@ function abs_url(string $path): string
 
 function redirect(string $to, int $code = 302): never
 {
+    $to = (string)preg_replace('/[\r\n\x00]+/', '', $to);
     if (!preg_match('~^https?://~i', $to)) {
         $to = (string)preg_replace('~^[/\\\\]{2,}~', '/', $to);
         if ($to === '' || $to[0] !== '/') {

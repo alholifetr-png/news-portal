@@ -1,4 +1,4 @@
--- Newsroom CMS — SQLite schema (schema_version 7) — بنية فقط بدون بيانات
+-- Newsroom CMS — SQLite schema (schema_version 8) — بنية فقط بدون بيانات
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NULL, action VARCHAR(60) NOT NULL, entity VARCHAR(40) NULL, entity_id INT NULL, details VARCHAR(500) NULL, ip VARCHAR(45) NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_activity_created ON activity_log (created_at);
 CREATE INDEX idx_activity_user ON activity_log (user_id);
@@ -9,6 +9,7 @@ CREATE INDEX idx_cat_active_sort ON categories (is_active, sort_order);
 CREATE TABLE daily_stats (stat_date DATE PRIMARY KEY, views INT NOT NULL DEFAULT 0);
 CREATE TABLE login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip VARCHAR(45) NOT NULL, username VARCHAR(60) NOT NULL DEFAULT '', created_at DATETIME NOT NULL);
 CREATE INDEX idx_login_attempts_ip ON login_attempts (ip, created_at);
+CREATE INDEX idx_la_ip_user ON login_attempts (ip, username, created_at);
 CREATE TABLE login_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NOT NULL, code_hash VARCHAR(64) NOT NULL, attempts INT NOT NULL DEFAULT 0, expires_at DATETIME NOT NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_lc_user ON login_codes (user_id);
 CREATE TABLE match_votes (match_id VARCHAR(64) PRIMARY KEY, home_votes INT NOT NULL DEFAULT 0, draw_votes INT NOT NULL DEFAULT 0, away_votes INT NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL);
@@ -31,6 +32,7 @@ CREATE TABLE news_tags (news_id INT NOT NULL, tag_id INT NOT NULL, PRIMARY KEY (
 CREATE INDEX idx_nt_tag ON news_tags (tag_id);
 CREATE TABLE password_resets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NOT NULL, token_hash VARCHAR(64) NOT NULL, expires_at DATETIME NOT NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_pr_tok ON password_resets (token_hash);
+CREATE INDEX idx_pr_user ON password_resets (user_id);
 CREATE TABLE settings (skey VARCHAR(100) PRIMARY KEY, svalue TEXT NULL);
 CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(80) NOT NULL, slug VARCHAR(90) NOT NULL UNIQUE, created_at DATETIME NOT NULL);
 CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(120) NOT NULL, username VARCHAR(60) NOT NULL, email VARCHAR(190) NOT NULL, password_hash VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL DEFAULT 'reporter', is_active INT NOT NULL DEFAULT 1, last_login_at DATETIME NULL, created_at DATETIME NOT NULL, job_title VARCHAR(120) NULL, bio TEXT NULL);

@@ -50,7 +50,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <?= theme_custom_head() ?>
 <?php if (preg_match('/^[0-9a-f\-]{36}$/i', $osId)): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:<?= json_encode($osId) ?>});});</script>
+<script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:<?= json_for_script($osId) ?>});});</script>
 <?php endif; ?>
 </head>
 <body class="site">

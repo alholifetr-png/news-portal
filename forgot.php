@@ -15,11 +15,17 @@ if (is_post()) {
     $email = mb_substr(post_str('email'), 0, 120);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'أدخل بريداً إلكترونياً صحيحاً.';
-    } elseif (login_locked('forgot_' . $email)) {
+    } elseif (login_locked('forgot_' . strtolower($email))) {
         $error = 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.';
     } else {
-        record_failed_login('forgot_' . $email);
+        record_failed_login('forgot_' . strtolower($email));
         $user = db_row('SELECT id, name, email FROM users WHERE email = ? AND is_active = 1', [$email]);
+        $origin = trusted_origin();
+        if ($user && $origin === null) {
+            // لا نبني رابط الاستعادة من ترويسة Host أبداً (تسميم الرابط). يجب ضبط «رابط الموقع» في الإعدادات.
+            error_log('forgot.php: site_url غير مضبوط؛ تم تعطيل إرسال روابط الاستعادة حمايةً من Host Header Poisoning.');
+            $user = null;
+        }
         if ($user) {
             db_delete('password_resets', 'user_id = ? OR expires_at < ?', [(int)$user['id'], now()]);
             $token = bin2hex(random_bytes(32));
@@ -29,7 +35,7 @@ if (is_post()) {
                 'expires_at' => date('Y-m-d H:i:s', time() + 3600),
                 'created_at' => now(),
             ]);
-            $link = abs_url(url('reset.php?token=' . $token));
+            $link = $origin . url('reset.php?token=' . $token);
             $site = (string)setting('site_name');
             $body = "مرحباً {$user['name']},\n\n"
                 . "لإعادة تعيين كلمة المرور الخاصة بك في {$site} افتح الرابط التالي (صالح لمدة ساعة واحدة):\n\n"

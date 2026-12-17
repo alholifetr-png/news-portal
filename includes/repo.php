@@ -61,9 +61,12 @@ function public_news_where(array $o): array
     }
     if (isset($o['q']) && $o['q'] !== '') {
         $q = trim((string)$o['q']);
-        $words = array_values(array_filter(preg_split('/\s+/u', $q) ?: [], fn($x) => mb_strlen($x) >= 3));
+        $words = array_values(array_filter(
+            array_map(fn($x) => (string)preg_replace('/[^\p{L}\p{N}]/u', '', $x), preg_split('/\s+/u', $q) ?: []),
+            fn($x) => mb_strlen($x) >= 3
+        ));
         if (db_driver() === 'mysql' && setting('has_fulltext') === '1' && $words) {
-            $bool = implode(' ', array_map(fn($x) => '+' . preg_replace('/[^\p{L}\p{N}]/u', '', $x) . '*', $words));
+            $bool = implode(' ', array_map(fn($x) => '+' . $x . '*', $words));
             $like = '%' . like_escape($q) . '%';
             $w[] = "(MATCH(n.title, n.summary, n.body) AGAINST(? IN BOOLEAN MODE) OR n.title LIKE ? ESCAPE '!')";
             array_push($p, $bool, $like);

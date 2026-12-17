@@ -96,6 +96,8 @@ if (!$installed && !$blocking && is_post()) {
     $pass2 = (string)($_POST['a_pass2'] ?? '');
     $f['db_pass'] = (string)($_POST['db_pass'] ?? '');
     $sqlite = $f['driver'] === 'sqlite';
+    // اسم ملف SQLite عشوائي غير قابل للتخمين (دفاع إضافي إن لم يمنع السيرفر الوصول لمجلد database/)
+    $sqliteRel = 'database/data_' . bin2hex(random_bytes(8)) . '.sqlite';
 
     if (!$sqlite) {
         if (!extension_loaded('pdo_mysql')) {
@@ -119,8 +121,8 @@ if (!$installed && !$blocking && is_post()) {
     if (!filter_var($f['a_email'], FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'البريد الإلكتروني للمدير غير صالح.';
     }
-    if (mb_strlen($pass1) < 8) {
-        $errors[] = 'كلمة مرور المدير يجب ألا تقل عن 8 أحرف.';
+    if (mb_strlen($pass1) < 8 || strlen($pass1) > 200) {
+        $errors[] = 'كلمة مرور المدير يجب أن تكون بين 8 و200 حرف.';
     } elseif ($pass1 !== $pass2) {
         $errors[] = 'تأكيد كلمة المرور غير مطابق.';
     }
@@ -131,12 +133,12 @@ if (!$installed && !$blocking && is_post()) {
 
     if (!$errors) {
         $dbCfg = $sqlite
-            ? ['driver' => 'sqlite']
+            ? ['driver' => 'sqlite', 'sqlite_path' => APP_ROOT . '/' . $sqliteRel]
             : ['driver' => 'mysql', 'host' => $f['db_host'] ?: 'localhost', 'port' => (int)($f['db_port'] ?: 3306),
                'name' => $f['db_name'], 'user' => $f['db_user'], 'pass' => $f['db_pass']];
         try {
             if ($sqlite) {
-                $pdo = new PDO('sqlite:' . APP_ROOT . '/database/data.sqlite', null, null, [
+                $pdo = new PDO('sqlite:' . $dbCfg['sqlite_path'], null, null, [
                     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 ]);
             } else {
@@ -149,7 +151,8 @@ if (!$installed && !$blocking && is_post()) {
             }
         } catch (Throwable $e) {
             $pdo = null;
-            $errors[] = 'تعذّر الاتصال بقاعدة البيانات: ' . $e->getMessage();
+            error_log('installer DB connect failed: ' . $e->getMessage());
+            $errors[] = 'تعذّر الاتصال بقاعدة البيانات. تحقق من المضيف والمنفذ واسم القاعدة والمستخدم وكلمة المرور.';
         }
 
         if ($pdo) {
@@ -208,7 +211,7 @@ if (!$installed && !$blocking && is_post()) {
                 $settings = [
                     'site_name'      => $f['site_name'],
                     'site_url'       => $siteUrl,
-                    'schema_version' => '7',
+                    'schema_version' => '8',
                     'has_fulltext'   => ($sqlite || !$fulltext) ? '0' : '1',
                     'login_mode'     => 'password',
                 ];
@@ -219,7 +222,7 @@ if (!$installed && !$blocking && is_post()) {
                 /* المدير الأول */
                 $ins('users', [
                     'name' => $f['a_name'], 'username' => $f['a_user'], 'email' => $f['a_email'],
-                    'password_hash' => password_hash($pass1, PASSWORD_DEFAULT), 'role' => 'admin',
+                    'password_hash' => hash_password($pass1), 'role' => 'admin',
                     'is_active' => 1, 'created_at' => $now, 'job_title' => 'مدير النظام',
                 ]);
 
@@ -229,12 +232,16 @@ if (!$installed && !$blocking && is_post()) {
                     throw new RuntimeException('تعذّرت كتابة includes/config.php. تأكد من صلاحيات الكتابة على المجلد includes/.');
                 }
                 @chmod($configFile, 0640);
+                if ($sqlite) {
+                    @chmod($dbCfg['sqlite_path'], 0640);
+                }
                 if (function_exists('opcache_invalidate')) {
                     @opcache_invalidate($configFile, true);
                 }
                 $done = true;
             } catch (Throwable $e) {
-                $errors[] = 'فشل التنصيب: ' . $e->getMessage();
+                error_log('installer failed: ' . $e->getMessage());
+                $errors[] = 'فشل التنصيب: ' . ($e instanceof RuntimeException ? $e->getMessage() : 'خطأ في قاعدة البيانات (راجع سجل أخطاء السيرفر).');
             }
         }
     }

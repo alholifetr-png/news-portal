@@ -39,7 +39,7 @@ require APP_ROOT . '/includes/partials/front_header.php';
       'awayTeam' => ['@type' => 'SportsTeam', 'name' => (string)$nextMatch['away_name']],
   ];
 ?>
-<script type="application/ld+json"><?= json_encode($se, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
+<script type="application/ld+json"><?= json_for_script($se) ?></script>
 <?php endif; ?>
 
 <?php if ($heroNews): ?>
