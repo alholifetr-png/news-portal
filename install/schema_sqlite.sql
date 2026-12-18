@@ -1,4 +1,13 @@
--- Newsroom CMS — SQLite schema (schema_version 8) — بنية فقط بدون بيانات
+-- ==============================================================
+-- News Portal | نيوز بورتال
+-- --------------------------------------------------------------
+-- File        : install/schema_sqlite.sql
+-- Description : هيكل قاعدة بيانات SQLite
+-- Version     : 1.4.0 (Hooks API 1)
+-- Author      : خضر الحليفي — https://alrase.site
+-- Copyright   : © alrase.site — جميع الحقوق محفوظة
+-- ==============================================================
+-- News Portal — SQLite schema (schema_version 8) — بنية فقط بدون بيانات
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NULL, action VARCHAR(60) NOT NULL, entity VARCHAR(40) NULL, entity_id INT NULL, details VARCHAR(500) NULL, ip VARCHAR(45) NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_activity_created ON activity_log (created_at);
 CREATE INDEX idx_activity_user ON activity_log (user_id);
@@ -12,7 +21,6 @@ CREATE INDEX idx_login_attempts_ip ON login_attempts (ip, created_at);
 CREATE INDEX idx_la_ip_user ON login_attempts (ip, username, created_at);
 CREATE TABLE login_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NOT NULL, code_hash VARCHAR(64) NOT NULL, attempts INT NOT NULL DEFAULT 0, expires_at DATETIME NOT NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_lc_user ON login_codes (user_id);
-CREATE TABLE match_votes (match_id VARCHAR(64) PRIMARY KEY, home_votes INT NOT NULL DEFAULT 0, draw_votes INT NOT NULL DEFAULT 0, away_votes INT NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL);
 CREATE TABLE media (id INTEGER PRIMARY KEY AUTOINCREMENT, title VARCHAR(190) NOT NULL DEFAULT '', alt VARCHAR(255) NULL, caption VARCHAR(500) NULL, path VARCHAR(255) NOT NULL, thumb_path VARCHAR(255) NOT NULL, width INT NOT NULL DEFAULT 0, height INT NOT NULL DEFAULT 0, size INT NOT NULL DEFAULT 0, mime VARCHAR(60) NOT NULL, album_id INT NULL, uploaded_by INT NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_media_album ON media (album_id);
 CREATE INDEX idx_media_created ON media (created_at);

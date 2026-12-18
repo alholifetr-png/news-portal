@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : videos.php
+ *  Description : مكتبة الفيديو وألبوماتها
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -25,7 +36,7 @@ $albums = $album ? [] : array_values(array_filter(video_albums_with_counts(true)
 $page_title = $album ? $album['name'] : 'مكتبة الفيديو';
 $meta_desc = $album['description'] ?? 'أحدث مقاطع الفيديو وألبومات التغطيات المصوّرة';
 $nav_active = 'videos';
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <div class="page-hero">
   <div class="container">
@@ -63,4 +74,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?= empty_state('لا توجد فيديوهات منشورة بعد.', 'video') ?>
   <?php endif; ?>
 </div>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

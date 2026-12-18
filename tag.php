@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : tag.php
+ *  Description : صفحة الوسم
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -19,7 +30,7 @@ $meta_desc = 'كل الأخبار المتعلقة بوسم ' . $tag['name'];
 $meta_canonical = tag_url($tag);
 $nav_active = '';
 
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <div class="page-hero">
   <div class="container">
@@ -37,4 +48,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?= empty_state('لا توجد أخبار مرتبطة بهذا الوسم حالياً.') ?>
   <?php endif; ?>
 </div>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

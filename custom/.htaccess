@@ -1,0 +1,22 @@
+# ==============================================================
+# News Portal | نيوز بورتال
+# --------------------------------------------------------------
+# File        : custom/.htaccess
+# Description : منع تنفيذ/تحميل PHP داخل custom/ مباشرة
+# Version     : 1.4.0 (Hooks API 1)
+# Author      : خضر الحليفي — https://alrase.site
+# Copyright   : © alrase.site — جميع الحقوق محفوظة
+# ==============================================================
+# مجلد تخصيصات العميل: يُمنع تنفيذ/تحميل أي PHP مباشرة عبر المتصفح (يُحمَّل داخلياً فقط).
+# ملفات الأصول (css/js/صور) داخل assets/ تبقى متاحة.
+Options -Indexes -ExecCGI
+<FilesMatch "\.(php[0-9]?|phtml|phar|inc|sql|log|json|md)$">
+  <IfModule mod_authz_core.c>Require all denied</IfModule>
+  <IfModule !mod_authz_core.c>Order allow,deny
+  Deny from all</IfModule>
+</FilesMatch>
+<FilesMatch "^DISABLE_PLUGINS$">
+  <IfModule mod_authz_core.c>Require all denied</IfModule>
+  <IfModule !mod_authz_core.c>Order allow,deny
+  Deny from all</IfModule>
+</FilesMatch>

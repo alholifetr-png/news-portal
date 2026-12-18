@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : category.php
+ *  Description : صفحة التصنيف
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -18,7 +29,7 @@ $meta_desc = $cat['description'] ?: 'أحدث أخبار ' . $cat['name'];
 $meta_canonical = category_url($cat);
 $nav_active = 'cat:' . $id;
 
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <div class="page-hero" style="--accent:<?= e($cat['color']) ?>">
   <div class="container">
@@ -37,4 +48,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?= empty_state('لا توجد أخبار في هذا التصنيف حالياً.') ?>
   <?php endif; ?>
 </div>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

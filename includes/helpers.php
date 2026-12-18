@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/helpers.php
+ *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function e($v): string
@@ -163,10 +174,10 @@ function pretty_urls(): bool
 function news_url(array $n): string
 {
     $id = (int)$n['id'];
-    if (pretty_urls()) {
-        return url('news/' . $id . '-' . rawurlencode((string)($n['slug'] ?? '')));
-    }
-    return url('article.php?id=' . $id);
+    $u = pretty_urls()
+        ? url('news/' . $id . '-' . rawurlencode((string)($n['slug'] ?? '')))
+        : url('article.php?id=' . $id);
+    return (string)apply_filters('news_url', $u, $n);
 }
 
 function category_url(array $c): string

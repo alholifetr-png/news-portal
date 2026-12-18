@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/view.php
+ *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function site_logo_html(int $size = 44): string
@@ -67,7 +78,8 @@ function theme_custom_head(): string
     if (is_file(APP_ROOT . '/assets/css/custom.css')) {
         $out .= '<link rel="stylesheet" href="' . e(asset('css/custom.css')) . '">' . "\n";
     }
-    return function_exists('apply_filters') ? apply_filters('theme.head_html', $out) : $out;
+    // أصول العميل والإضافات (custom/) تأتي أخيراً فتتغلّب على ما قبلها
+    return $out . ext_head_html();
 }
 
 function category_tag(array $n): string
@@ -90,6 +102,11 @@ function news_meta(array $n, bool $views = true): string
 
 function news_card(array $n, string $class = ''): string
 {
+    return apply_filters('html_news_card', news_card_core($n, $class), $n, $class);
+}
+
+function news_card_core(array $n, string $class = ''): string
+{
     return '<article class="card-news ' . e($class) . '">'
         . '<a class="card-news-media" href="' . e(news_url($n)) . '" tabindex="-1" aria-hidden="true">'
         . cover_img($n, 'thumb', $n['title']) . category_tag($n) . '</a>'
@@ -102,6 +119,11 @@ function news_card(array $n, string $class = ''): string
 
 function news_overlay(array $n, string $class = '', string $size = 'thumb', bool $eager = false): string
 {
+    return apply_filters('html_news_overlay', news_overlay_core($n, $class, $size, $eager), $n, $class);
+}
+
+function news_overlay_core(array $n, string $class = '', string $size = 'thumb', bool $eager = false): string
+{
     return '<article class="card-overlay ' . e($class) . '">'
         . '<a class="card-overlay-link" href="' . e(news_url($n)) . '">'
         . cover_img($n, $size, $n['title'], '', $eager)
@@ -113,6 +135,11 @@ function news_overlay(array $n, string $class = '', string $size = 'thumb', bool
 }
 
 function news_row(array $n, ?int $rank = null): string
+{
+    return apply_filters('html_news_row', news_row_core($n, $rank), $n, $rank);
+}
+
+function news_row_core(array $n, ?int $rank = null): string
 {
     return '<article class="row-news">'
         . ($rank !== null ? '<span class="rank">' . $rank . '</span>' : '')
@@ -130,6 +157,11 @@ function section_head(string $title, ?string $link = null, string $linkText = '�
 }
 
 function video_card(array $v): string
+{
+    return apply_filters('html_video_card', video_card_core($v), $v);
+}
+
+function video_card_core(array $v): string
 {
     $thumb = video_thumb_url($v);
     return '<article class="card-video">'
@@ -158,10 +190,15 @@ function ad_slot(string $key, string $class = ''): string
     if ($code === '') {
         return '';
     }
-    return '<div class="ad-slot ' . e($class) . '" aria-label="إعلان">' . $code . '</div>';
+    return apply_filters('html_ad_slot', '<div class="ad-slot ' . e($class) . '" aria-label="إعلان">' . $code . '</div>', $key, $class);
 }
 
 function author_card(array $n): string
+{
+    return apply_filters('html_author_card', author_card_core($n), $n);
+}
+
+function author_card_core(array $n): string
 {
     if (empty($n['author_id']) || empty($n['author_name'])) {
         return '';
@@ -178,44 +215,6 @@ function author_card(array $n): string
         . '</div></aside>';
 }
 
-function cached_next_match(): ?array
-{
-    if (setting('matches_enabled', '1') !== '1') {
-        return null;
-    }
-    $f = APP_ROOT . '/cache/goal_api_schedule.json';
-    if (!is_file($f)) {
-        return null;
-    }
-    $data = json_decode((string)@file_get_contents($f), true);
-    foreach (($data['matches'] ?? []) as $m) {
-        if (($m['bucket'] ?? '') === 'upcoming') {
-            return $m;
-        }
-    }
-    return null;
-}
-
-function next_match_widget(): string
-{
-    $m = cached_next_match();
-    if (!$m) {
-        return '';
-    }
-    $hLogo = !empty($m['home_logo']) ? '<img src="' . e($m['home_logo']) . '" alt="" loading="lazy" width="28" height="28">' : '<span>' . e(mb_substr((string)$m['home_name'], 0, 2)) . '</span>';
-    $aLogo = !empty($m['away_logo']) ? '<img src="' . e($m['away_logo']) . '" alt="" loading="lazy" width="28" height="28">' : '<span>' . e(mb_substr((string)$m['away_name'], 0, 2)) . '</span>';
-    return '<div class="widget mini-next-widget">'
-        . '<div class="mini-next-head"><span>' . icon('bolt', 15) . ' المباراة القادمة</span><small>' . e($m['league']) . '</small></div>'
-        . '<div class="mini-next-teams">'
-        . '<div class="mini-nt"><span class="mini-nc">' . $hLogo . '</span><b>' . e($m['home_name']) . '</b></div>'
-        . '<span class="mini-vs">VS</span>'
-        . '<div class="mini-nt"><span class="mini-nc">' . $aLogo . '</span><b>' . e($m['away_name']) . '</b></div>'
-        . '</div>'
-        . '<div class="mini-next-foot"><span>' . icon('calendar', 14) . ' ' . e($m['date_ar']) . ' · ' . e($m['time_ar']) . '</span>'
-        . '<a href="' . e(url('#matches-center')) . '">التفاصيل ' . icon('chevron-left', 13) . '</a></div>'
-        . '</div>';
-}
-
 function empty_state(string $msg, string $ic = 'inbox'): string
 {
     return '<div class="empty">' . icon($ic, 40) . '<p>' . e($msg) . '</p></div>';
@@ -226,9 +225,9 @@ function render_404(string $msg = 'الصفحة التي تبحث عنها غي�
     http_response_code(404);
     $page_title = 'الصفحة غير موجودة';
     $nav_active = '';
-    require APP_ROOT . '/includes/partials/front_header.php';
+    require ext_partial('front_header.php');
     echo '<div class="container page-pad"><div class="notfound"><div class="notfound-code">404</div><h1>عذراً، لم نجد ما تبحث عنه</h1><p>'
         . e($msg) . '</p><a class="btn btn-primary" href="' . e(url('')) . '">العودة للرئيسية</a></div></div>';
-    require APP_ROOT . '/includes/partials/front_footer.php';
+    require ext_partial('front_footer.php');
     exit;
 }

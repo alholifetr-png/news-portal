@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/cache.php
+ *  Description : التخزين المؤقت
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function cache_dir(): string
@@ -20,7 +31,7 @@ function cache_ready(): bool
         return $ok = false;
     }
     if (!is_file($dir . '/.htaccess')) {
-        @file_put_contents($dir . '/.htaccess', "Deny from all\n");
+        @file_put_contents($dir . '/.htaccess', "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
     }
     if (!is_file($dir . '/index.html')) {
         @file_put_contents($dir . '/index.html', '');

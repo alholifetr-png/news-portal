@@ -1,0 +1,33 @@
+# ==============================================================
+# News Portal | نيوز بورتال
+# --------------------------------------------------------------
+# File        : .htaccess.dist
+# Description : نسخة قواعد الاستضافة الحديثة (للمقارنة مع .htaccess)
+# Version     : 1.4.0 (Hooks API 1)
+# Author      : خضر الحليفي — https://alrase.site
+# Copyright   : © alrase.site — جميع الحقوق محفوظة
+# ==============================================================
+# ===== نيوز بورتال — قواعد الاستضافة (Apache / LiteSpeed) =====
+# هذا الملف لا يُستبدل عند التحديث إن وُجد؛ النسخة الحديثة تصل باسم .htaccess.dist
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # robots.txt ديناميكي
+  RewriteRule ^robots\.txt$ robots.php [L]
+
+  # الروابط الجميلة (تفعَّل بـ 'pretty_urls' => true في includes/config.php)
+  RewriteRule ^news/([0-9]+)(-.*)?$ article.php?id=$1 [L,QSA]
+  RewriteRule ^category/([0-9]+)(-.*)?$ category.php?id=$1 [L,QSA]
+  RewriteRule ^gallery/([0-9]+)(-.*)?$ gallery.php?album=$1 [L,QSA]
+  RewriteRule ^video/([0-9]+)$ video.php?id=$1 [L,QSA]
+  RewriteRule ^p/([a-z0-9_-]+)$ ext.php?p=$1 [L,QSA]
+</IfModule>
+
+# حماية ملفات حساسة
+<FilesMatch "(^\.git|\.sql$|\.sqlite$|composer\.(json|lock)$)">
+  <IfModule mod_authz_core.c>Require all denied</IfModule>
+  <IfModule !mod_authz_core.c>Order allow,deny
+  Deny from all</IfModule>
+</FilesMatch>

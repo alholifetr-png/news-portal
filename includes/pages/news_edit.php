@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/pages/news_edit.php
+ *  Description : صفحة محرر الخبر
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 if (!defined('PANEL')) {
     http_response_code(404);
@@ -113,6 +124,7 @@ if (is_post()) {
         $errors[] = 'ليست لديك صلاحية النشر.';
     }
 
+    $errors = (array)apply_filters('news_validate', $errors, $f, $news ?? null);
     if (!$errors) {
         $status = $news['status'] ?? 'draft';
         $pubAt = $news['published_at'] ?? null;
@@ -148,8 +160,7 @@ if (is_post()) {
             $data['is_breaking'] = $f['is_breaking'];
         }
 
-        $data = apply_filters('news.before_save', $data, $news, $act);
-
+        $data = (array)apply_filters('news_save_data', $data, $news ?? null);
         if ($news) {
             if ($news['title'] !== $f['title'] || $news['body'] !== $f['body'] || (string)$news['summary'] !== $f['summary']) {
                 save_news_revision($news, $uid);
@@ -162,7 +173,7 @@ if (is_post()) {
             $newsId = db_insert('news', $data);
         }
         sync_news_tags($newsId, $f['tags']);
-        do_action('news.saved', $newsId, $data, $act);
+        do_action('news_saved', $newsId, $data, $news ?? null, $act);
         log_activity($logAct, 'news', $newsId, $f['title']);
 
         $msgs = ['submit' => 'أُرسل الخبر للمراجعة بنجاح.', 'publish' => ($pubAt && strtotime((string)$pubAt) > time()) ? 'تمت جدولة الخبر للنشر في الوقت المحدد.' : 'تم نشر الخبر.'];
@@ -205,6 +216,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       <label class="lbl" for="body">نص الخبر <small id="autosave-status"></small></label>
       <textarea id="body" name="body" data-editor rows="16"><?= e($f['body']) ?></textarea>
     </div>
+    <?php do_action('news_edit_main', $news ?? null); ?>
   </div>
 
   <aside class="editor-side">
@@ -237,7 +249,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= $f['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
       </select>
       <label class="lbl" for="tags">الوسوم <small>(افصل بينها بفاصلة ،)</small></label>
-      <input class="in" id="tags" name="tags" type="text" value="<?= e($f['tags']) ?>" maxlength="400" placeholder="مثال: دوري المحترفين، المنتخب، عاجل">
+      <input class="in" id="tags" name="tags" type="text" value="<?= e($f['tags']) ?>" maxlength="400" placeholder="مثال: اقتصاد، تقنية، عاجل">
       <label class="lbl" for="source">المصدر <small>(اختياري)</small></label>
       <input class="in" id="source" name="source" type="text" value="<?= e($f['source']) ?>" maxlength="190" placeholder="مثال: وكالة، موقع، تصريح رسمي">
     </div>
@@ -268,8 +280,6 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       </select>
     </div>
 
-    <?php do_action('panel.news_edit_sidebar', $news, $f); ?>
-
     <?php if ($revisions): ?>
     <div class="panel-card">
       <div class="side-title">سجل التعديلات (آخر <?= count($revisions) ?>)</div>
@@ -283,6 +293,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       </ul>
     </div>
     <?php endif; ?>
+    <?php do_action('news_edit_sidebar', $news ?? null); ?>
   </aside>
 </form>
 

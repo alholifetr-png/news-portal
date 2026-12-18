@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : install/index.php
+ *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 /**
@@ -36,8 +47,9 @@ $f = [
     'db_name'   => '',
     'db_user'   => '',
     'db_pass'   => '',
-    'site_name' => '',
+    'site_name' => 'نيوز بورتال',
     'site_url'  => $detectedUrl,
+    'timezone'  => 'Asia/Riyadh',
     'a_name'    => '',
     'a_user'    => '',
     'a_email'   => '',
@@ -48,7 +60,7 @@ $done = false;
 /** أسماء جداول النظام (للتنظيف عند إعادة محاولة تنصيب فاشل فقط). */
 function install_tables(): array
 {
-    return ['activity_log', 'albums', 'categories', 'daily_stats', 'login_attempts', 'login_codes', 'match_votes', 'media', 'news',
+    return ['activity_log', 'albums', 'categories', 'daily_stats', 'login_attempts', 'login_codes', 'media', 'news',
         'news_revisions', 'news_tags', 'password_resets', 'settings', 'tags', 'users', 'videos', 'video_albums'];
 }
 
@@ -197,8 +209,8 @@ if (!$installed && !$blocking && is_post()) {
 
                 /* التصنيفات الافتراضية */
                 $cats = [
-                    ['الأخبار', '#0c7048'], ['المباريات', '#b58a25'], ['الانتقالات', '#1d6f9f'],
-                    ['تقارير وتحليلات', '#7a4fa3'], ['الفئات السنية', '#d46a2a'], ['مقابلات', '#b53a4a'],
+                    ['أخبار محلية', '#0c7048'], ['أخبار دولية', '#1d6f9f'], ['اقتصاد', '#b58a25'],
+                    ['رياضة', '#d46a2a'], ['تقنية', '#7a4fa3'], ['ثقافة ومجتمع', '#b53a4a'],
                 ];
                 foreach ($cats as $i => [$name, $color]) {
                     $ins('categories', [
@@ -227,7 +239,7 @@ if (!$installed && !$blocking && is_post()) {
                 ]);
 
                 /* كتابة ملف الإعداد آخراً: وجوده يعني اكتمال التنصيب */
-                $tz = 'Asia/Riyadh';
+                $tz = in_array($f['timezone'], DateTimeZone::listIdentifiers(), true) ? $f['timezone'] : 'UTC';
                 if (@file_put_contents($configFile, install_config_php($dbCfg, $tz), LOCK_EX) === false) {
                     throw new RuntimeException('تعذّرت كتابة includes/config.php. تأكد من صلاحيات الكتابة على المجلد includes/.');
                 }
@@ -336,6 +348,14 @@ $loginUrl = url('login.php');
     <div class="grid2">
       <div><label for="site_name">اسم الموقع</label><div class="field"><input id="site_name" name="site_name" value="<?= e($f['site_name']) ?>" maxlength="120" required></div></div>
       <div><label for="site_url">رابط الموقع</label><div class="field"><input id="site_url" name="site_url" dir="ltr" value="<?= e($f['site_url']) ?>" placeholder="https://example.com"></div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="full"><label for="timezone">المنطقة الزمنية</label><div class="field"><select id="timezone" name="timezone" dir="ltr">
+        <?php foreach (['Asia/Riyadh' => 'الرياض (UTC+3)', 'Asia/Dubai' => 'دبي (UTC+4)', 'Asia/Kuwait' => 'الكويت (UTC+3)', 'Asia/Qatar' => 'الدوحة (UTC+3)', 'Asia/Baghdad' => 'بغداد (UTC+3)', 'Asia/Amman' => 'عمّان (UTC+3)', 'Africa/Cairo' => 'القاهرة', 'Africa/Casablanca' => 'الدار البيضاء', 'Africa/Algiers' => 'الجزائر', 'Africa/Tunis' => 'تونس', 'Europe/Istanbul' => 'إسطنبول (UTC+3)', 'Europe/London' => 'لندن', 'UTC' => 'UTC'] as $tzv => $tzl): ?>
+          <option value="<?= e($tzv) ?>" <?= $f['timezone'] === $tzv ? 'selected' : '' ?>><?= e($tzl) ?> — <?= e($tzv) ?></option>
+        <?php endforeach; ?>
+      </select></div></div>
     </div>
 
     <h2>حساب المدير</h2>

@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : sitemap.php
+ *  Description : خريطة الموقع XML
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -40,8 +51,6 @@ echo cache_remember('sitemap_main_xml', 600, function () use ($x) {
     };
 
     $u(abs_url(url('')), 'hourly', '1.0');
-    $u(abs_url(url('trophies.php')), 'weekly', '0.6');
-    $u(abs_url(url('squad.php')), 'weekly', '0.6');
     $u(abs_url(url('gallery.php')), 'daily', '0.7');
     $u(abs_url(url('videos.php')), 'daily', '0.7');
 

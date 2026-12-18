@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : author.php
+ *  Description : صفحة الكاتب
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -18,7 +29,7 @@ $meta_desc = $author['bio'] ?: 'أرشيف مقالات وأخبار ' . $author
 $meta_canonical = author_url($author);
 $nav_active = '';
 
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <div class="page-hero">
   <div class="container">
@@ -43,4 +54,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?= empty_state('لا توجد مقالات منشورة لهذا الكاتب بعد.') ?>
   <?php endif; ?>
 </div>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

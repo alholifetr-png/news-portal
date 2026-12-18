@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/auth.php
+ *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 /* ============================================================
@@ -137,6 +148,7 @@ function login_user(array $u): void
     $_SESSION['login_at'] = time();
     $_SESSION['pwv'] = password_fingerprint((string)($u['password_hash'] ?? (string)db_val('SELECT password_hash FROM users WHERE id = ?', [(int)$u['id']])));
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    do_action('user_login', (int)$u['id']);
     // استخدام dbq لتفادي تفريغ كاش الموقع العام عند كل تسجيل دخول
     dbq('UPDATE users SET last_login_at = ? WHERE id = ?', [now(), (int)$u['id']]);
     current_user(true);
@@ -195,6 +207,12 @@ function is_role(string ...$roles): bool
 }
 
 function can(string $perm, ?array $row = null): bool
+{
+    // للإضافات: عدّل نتيجة الصلاحية أو أضف صلاحيات جديدة بأسماء مسبوقة باسم الإضافة (مثل 'myplugin.export')
+    return (bool)apply_filters('can', can_core($perm, $row), $perm, $row, current_user());
+}
+
+function can_core(string $perm, ?array $row = null): bool
 {
     $u = current_user();
     if (!$u) {
@@ -280,6 +298,9 @@ function log_activity(string $action, ?string $entity = null, ?int $entityId = n
     } catch (Throwable $e) {
         error_log('activity log failed: ' . $e->getMessage());
     }
+    // خطاف عام لكل أحداث النظام: 'activity' ثم الخاص بالحدث مثل 'activity.news.publish'
+    do_action('activity', $action, $entity, $entityId, $details);
+    do_action('activity.' . $action, $entity, $entityId, $details);
 }
 
 function activity_label(string $action): string
@@ -294,7 +315,9 @@ function activity_label(string $action): string
         'video.create' => 'إضافة فيديو', 'video.update' => 'تعديل فيديو', 'video.delete' => 'حذف فيديو',
         'category.create' => 'إضافة تصنيف', 'category.update' => 'تعديل تصنيف', 'category.delete' => 'حذف تصنيف',
         'user.create' => 'إضافة مستخدم', 'user.update' => 'تعديل مستخدم', 'user.delete' => 'حذف مستخدم',
+        'plugin.enable' => 'تفعيل إضافة', 'plugin.disable' => 'تعطيل إضافة', 'plugin.upload' => 'رفع إضافة', 'plugin.remove' => 'حذف إضافة', 'plugin.placement' => 'تغيير مواضع الإضافات', 'system.update' => 'تحديث النظام',
         'profile.update' => 'تحديث الملف الشخصي', 'settings.update' => 'تحديث الإعدادات', 'demo.delete' => 'حذف المحتوى التجريبي',
     ];
+    $map = apply_filters('activity_labels', $map);
     return $map[$action] ?? $action;
 }

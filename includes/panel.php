@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/panel.php
+ *  Description : هيكل لوحات التحكم والقائمة الجانبية
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function panel_menu(): array
@@ -27,19 +38,29 @@ function panel_menu(): array
         $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'admin'];
         $m[] = ['users.php', 'users', 'المستخدمون', 'users', 0, 'admin'];
         $m[] = ['activity.php', 'activity', 'سجل النشاط', 'activity', 0, 'admin'];
-        $m[] = ['plugins.php', 'plugins', 'الإضافات والخطافات', 'grid', 0, 'admin'];
         $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'admin'];
         $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'admin'];
     }
     $m[] = ['profile.php', 'profile', 'ملفي الشخصي', 'user', 0, 'account'];
-    return function_exists('apply_filters') ? apply_filters('panel.menu', $m, PANEL, $u) : $m;
+    if ($role === 'admin') {
+        $m[] = ['plugins.php', 'plugins', 'الإضافات', 'layers', 0, 'admin'];
+    }
+    // صفحات الإضافات التي طلبت الظهور في القائمة
+    foreach ($GLOBALS['__ext_pages']['panel'] as $slug => $pg) {
+        if (!empty($pg['opts']['menu']) && ext_panel_page_allowed($pg, (string)$role, defined('PANEL') ? PANEL : 'admin')) {
+            $m[] = ['ext.php?p=' . rawurlencode($slug), 'ext:' . $slug, (string)($pg['opts']['label'] ?? $pg['opts']['title'] ?? $slug), (string)($pg['opts']['icon'] ?? 'puzzle'), 0, (string)($pg['opts']['group'] ?? 'plugins')];
+        }
+    }
+    $m = apply_filters('panel_menu', $m, $role);
+    usort($m, fn($a, $b) => array_search($a[5], ['main', 'library', 'admin', 'plugins', 'account']) <=> array_search($b[5], ['main', 'library', 'admin', 'plugins', 'account']));
+    return $m;
 }
 
 function panel_begin(string $title, string $active = ''): void
 {
     $u = current_user();
     $panelName = PANEL === 'admin' ? 'لوحة المدير' : 'لوحة الفريق التحريري';
-    $groups = apply_filters('panel.menu_groups', ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'addons' => 'الإضافات', 'account' => 'الحساب']);
+    $groups = ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'plugins' => 'الإضافات', 'account' => 'الحساب'];
     $menu = panel_menu();
     $updAvail = (PANEL === 'admin' && ($u['role'] ?? '') === 'admin' && function_exists('updater_has_available')) ? updater_has_available() : null;
     ?><!doctype html>
@@ -57,7 +78,6 @@ function panel_begin(string $title, string $active = ''): void
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('css/panel.css')) ?>">
 <?= theme_custom_head() ?>
-<?php do_action('panel.head', $active); ?>
 </head>
 <body class="panel panel-<?= e(PANEL) ?>">
 <div class="shell">
@@ -68,7 +88,7 @@ function panel_begin(string $title, string $active = ''): void
     </div>
     <nav class="side-nav" aria-label="القائمة">
       <?php $lastG = ''; foreach ($menu as [$file, $key, $label, $ic, $badge, $g]): ?>
-        <?php if ($g !== $lastG): $lastG = $g; ?><div class="side-group"><?= e($groups[$g] ?? $g) ?></div><?php endif; ?>
+        <?php if ($g !== $lastG): $lastG = $g; ?><div class="side-group"><?= e($groups[$g]) ?></div><?php endif; ?>
         <a class="side-link <?= $active === $key ? 'is-active' : '' ?>" href="<?= e(panel_url($key === 'news' && $badge ? 'news.php?status=pending' : $file)) ?>">
           <?= icon($ic, 19) ?><span><?= e($label) ?></span>
           <?php if ($badge): ?><em class="badge-count"><?= (int)$badge ?></em><?php endif; ?>
@@ -111,6 +131,7 @@ function panel_begin(string $title, string $active = ''): void
       <?php foreach (pull_flashes() as $f): ?>
         <div class="flash flash-<?= e($f['t']) ?>" role="status"><?= icon($f['t'] === 'success' ? 'check' : ($f['t'] === 'error' ? 'alert' : 'info'), 18) ?><span><?= e($f['m']) ?></span><button type="button" aria-label="إغلاق" data-flash-close>&times;</button></div>
       <?php endforeach; ?>
+      <?php do_action('panel_notices'); ?>
 <?php
 }
 
@@ -158,7 +179,7 @@ function panel_end(): void
 </dialog>
 
 <script src="<?= e(asset('js/panel.js')) ?>" defer></script>
-<?php do_action('panel.body_end'); ?>
+<?= ext_footer_html() ?>
 </body>
 </html>
 <?php

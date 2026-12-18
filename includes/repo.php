@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/repo.php
+ *  Description : استعلامات الأخبار والتصنيفات والوسائط
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function news_base_sql(): string
@@ -76,7 +87,8 @@ function public_news_where(array $o): array
             array_push($p, $like, $like, $like);
         }
     }
-    return [implode(' AND ', $w), $p];
+    // للإضافات: عدّل [شرط SQL, معاملات] (استخدم معاملات مرتبطة ? فقط)
+    return apply_filters('public_news_where', [implode(' AND ', $w), $p], $o);
 }
 
 function public_news(array $o = []): array
@@ -89,7 +101,7 @@ function public_news(array $o = []): array
     if (isset($o['limit'])) {
         $sql .= ' LIMIT ' . max(1, (int)$o['limit']) . ' OFFSET ' . max(0, (int)($o['offset'] ?? 0));
     }
-    return db_all($sql, $params);
+    return apply_filters('public_news_result', db_all($sql, $params), $o);
 }
 
 function public_news_count(array $o = []): int
@@ -103,6 +115,7 @@ function nav_categories(): array
     static $c = null;
     if ($c === null) {
         $c = cache_remember('nav_categories', 600, fn() => db_all('SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'));
+        $c = apply_filters('nav_categories', $c);
     }
     return $c;
 }
@@ -333,5 +346,5 @@ function social_links(): array
             $out[] = ['label' => $label, 'icon' => $ic, 'url' => $v];
         }
     }
-    return $out;
+    return apply_filters('social_links', $out);
 }

@@ -1,20 +1,29 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/icons.php
+ *  Description : مكتبة الأيقونات SVG
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function brand_crest_svg(int $size = 44): string
 {
+    // شعار افتراضي محايد (جريدة داخل مربع مدوّر). يمكن استبداله من الإعدادات برفع شعار الموقع.
     $w = $size;
     return '<svg class="brand-crest-svg" width="' . $w . '" height="' . $w . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-        . '<defs>'
-        . '<linearGradient id="crest-em" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#007e45"/><stop offset="1" stop-color="#012e1a"/></linearGradient>'
-        . '<linearGradient id="crest-gd" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#f2d785"/><stop offset=".5" stop-color="#c8a24a"/><stop offset="1" stop-color="#967222"/></linearGradient>'
-        . '</defs>'
-        . '<path d="M32 4L54 11V30C54 45.2 44.3 55.4 32 60C19.7 55.4 10 45.2 10 30V11L32 4Z" fill="url(#crest-em)" stroke="url(#crest-gd)" stroke-width="2.6"/>'
-        . '<path d="M32 9.5L49 15V29.5C49 41.8 41.4 50.2 32 54.2C22.6 50.2 15 41.8 15 29.5V15L32 9.5Z" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>'
-        . '<path d="M32 16L34.2 20.6L39.2 21.3L35.6 24.8L36.5 29.8L32 27.4L27.5 29.8L28.4 24.8L24.8 21.3L29.8 20.6L32 16Z" fill="url(#crest-gd)"/>'
-        . '<path d="M21 36.5C25.5 39.5 38.5 39.5 43 36.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>'
-        . '<path d="M24.5 42.5C28 44.8 36 44.8 39.5 42.5" stroke="url(#crest-gd)" stroke-width="2" stroke-linecap="round"/>'
-        . '<circle cx="32" cy="32.5" r="2.2" fill="#ffffff"/>'
+        . '<defs><linearGradient id="np-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#008a4c"/><stop offset="1" stop-color="#004d2a"/></linearGradient></defs>'
+        . '<rect x="3" y="3" width="58" height="58" rx="15" fill="url(#np-bg)"/>'
+        . '<rect x="3" y="3" width="58" height="58" rx="15" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>'
+        . '<path d="M17 19h24v26a3 3 0 003 3H20a3 3 0 01-3-3V19z" fill="#fff"/>'
+        . '<path d="M41 27h6v18a3 3 0 01-3 3" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
+        . '<rect x="21" y="23" width="16" height="5" rx="1.2" fill="#00693a"/>'
+        . '<path d="M21 33h16M21 38h16M21 43h10" stroke="#00693a" stroke-width="2.2" stroke-linecap="round"/>'
         . '</svg>';
 }
 
@@ -100,6 +109,8 @@ function icon(string $name, int $size = 20, string $class = ''): string
             'sun'      => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
             'moon'     => '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
             'download' => '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+            'layers'   => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+            'puzzle'   => '<path d="M10 4a2 2 0 114 0v2h4v4h-2a2 2 0 100 4h2v4h-4v-2a2 2 0 10-4 0v2H6v-4h2a2 2 0 100-4H6V6h4z"/>',
             'history'  => '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         ];
     }

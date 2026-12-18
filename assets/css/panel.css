@@ -1,3 +1,14 @@
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : assets/css/panel.css
+ *  Description : أنماط لوحات التحكم
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 /* ============================================================
    لوحات التحكم — الهوية البصرية + وضع ليلي اختياري
    ============================================================ */
@@ -284,9 +295,6 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
 .pf-badge{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:var(--g-50);border:1px solid var(--g-100);color:var(--g-700);font-family:var(--font-head);font-size:11.5px;font-weight:800;padding:2px 10px;border-radius:999px}[data-theme="dark"] .pf-badge{color:#8be3b8}
 .pf-title{font-size:13.5px;color:var(--ink);font-weight:600;margin-top:3px}.pf-meta{font-size:12.5px;color:var(--muted)}.pf-meta strong{color:var(--ink-2)}.pf-meta a{color:var(--g-600);font-weight:600}[data-theme="dark"] .pf-meta a{color:var(--gold-light)}.pf-meta a:hover{text-decoration:underline}
 .pf-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pf-btn{padding:8px 14px;font-size:13px;border-radius:10px}
-.credit-box{background:var(--g-50);border:1px solid var(--g-100);border-radius:13px;padding:6px 16px;margin-bottom:14px}
-.credit-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.credit-row:last-child{border-bottom:0}.credit-row span{color:var(--muted)}.credit-row strong{color:var(--ink);font-family:var(--font-head)}.credit-row a{color:var(--g-600);font-weight:700}[data-theme="dark"] .credit-row a{color:var(--gold-light)}
-.credit-note{font-size:13.5px;line-height:1.85;color:var(--ink-2);background:rgba(200,162,74,.08);border:1px solid rgba(200,162,74,.25);border-radius:12px;padding:12px 15px}
 
 @media (max-width:1280px){.stats{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:1024px){.editor-grid,.grid-side,.grid-2{grid-template-columns:1fr}.editor-side{position:static}}
@@ -301,3 +309,14 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
 @media (max-width:640px){.stats,.stats-3{grid-template-columns:repeat(2,1fr)}.form-grid{grid-template-columns:1fr}.welcome{flex-direction:column;align-items:flex-start}.return-row{flex-direction:column}.topbar-p h1{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{.side,.topbar-p,.panel-footer{display:none}}
+/* ============================================================
+   مواضع الإضافات (خريطة الصفحة الرئيسية) + أزرار الإضافات
+   ============================================================ */
+.card-head .btn{margin-inline-start:auto}
+.zone-map{display:grid;gap:8px;border:1px dashed var(--line-strong);border-radius:14px;padding:12px;background:var(--bg,transparent)}
+.zm-box{border:1px dashed var(--g-500);border-radius:10px;padding:8px 12px;background:var(--g-50);display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:40px}
+[data-theme="dark"] .zm-box{background:rgba(9,138,76,.12)}
+.zm-box b{font-size:13px}.zm-box small{color:var(--muted);font-size:11px}
+.zm-chip{background:var(--gold);color:var(--g-950);border-radius:999px;padding:1px 10px;font-size:11.5px;font-weight:700}
+.zm-cols{display:grid;grid-template-columns:2fr 1fr;gap:8px}.zm-main,.zm-side{display:grid;gap:8px;align-content:start}
+@media (max-width:700px){.zm-cols{grid-template-columns:1fr}}

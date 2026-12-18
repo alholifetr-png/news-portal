@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : video.php
+ *  Description : صفحة الفيديو
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -29,7 +40,7 @@ $meta_desc = $v['description'] ?: 'شاهد: ' . $v['title'];
 $meta_type = 'video.other';
 $meta_image = video_thumb_url($v);
 $nav_active = 'videos';
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <?php if ($preview): ?><div class="preview-bar"><div class="container"><?= icon('eye', 16) ?> وضع المعاينة — هذا الفيديو غير منشور بعد.</div></div><?php endif; ?>
 <div class="container layout page-pad">
@@ -54,4 +65,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?php endif; ?>
   </aside>
 </div>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : article.php
+ *  Description : صفحة الخبر
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -33,10 +44,11 @@ if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl
     dbq('UPDATE news SET views = views + 1 WHERE id = ?', [$id]);
     track_daily_view();
     $_SESSION['viewed_news'][$id] = 1;
+    do_action('article_viewed', $id);
     $n['views'] = (int)$n['views'] + 1;
-    do_action('news.viewed', $n);
 }
 
+$n = apply_filters('article_data', $n, $preview);
 $video = !empty($n['video_id']) ? db_row("SELECT * FROM videos WHERE id = ? AND status = 'published'", [(int)$n['video_id']]) : null;
 $albumPhotos = !empty($n['album_id']) ? db_all('SELECT * FROM media WHERE album_id = ? ORDER BY id ASC LIMIT 30', [(int)$n['album_id']]) : [];
 $tags = news_tags($id);
@@ -70,9 +82,10 @@ if ($meta_image) {
 }
 
 $bodyHtml = inject_mid_article((string)$n['body'], ad_slot('article_mid', 'ad-in-article'));
-$bodyHtml = apply_filters('front.article_body', $bodyHtml, $n);
+$bodyHtml = (string)apply_filters('article_body', $bodyHtml, $n);
+$ld = apply_filters('article_jsonld', $ld, $n);
 
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <div class="read-progress" aria-hidden="true"><i id="read-progress-bar"></i></div>
 <script type="application/ld+json"><?= json_for_script($ld) ?></script>
@@ -98,7 +111,6 @@ require APP_ROOT . '/includes/partials/front_header.php';
         <span class="by-item"><?= icon('calendar', 16) ?><time datetime="<?= e(date('c', strtotime((string)$n['published_at']))) ?>"><?= e(ar_date($n['published_at'], true)) ?></time></span>
         <span class="by-item"><?= icon('clock', 16) ?><?= e(reading_time((string)$n['body'])) ?> د للقراءة</span>
         <span class="by-item"><?= icon('eye', 16) ?><?= e(number_format((int)$n['views'])) ?></span>
-        <?php do_action('front.article_meta', $n); ?>
       </div>
     </header>
 
@@ -124,9 +136,9 @@ require APP_ROOT . '/includes/partials/front_header.php';
 
     <?= ad_slot('article_top') ?>
 
-    <?php do_action('front.article_before_body', $n); ?>
+    <?php do_action('article_before_body', $n); ?>
     <div class="article-body" id="article-body"><?= $bodyHtml ?></div>
-    <?php do_action('front.article_after_body', $n); ?>
+    <?php do_action('article_after_body', $n); ?>
 
     <?php if ($albumPhotos): ?>
       <section class="article-album">
@@ -152,9 +164,11 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?php if ($n['source']): ?><p class="source">المصدر: <strong><?= e($n['source']) ?></strong></p><?php endif; ?>
 
     <?= author_card($n) ?>
+    <?php do_action('article_after', $n); ?>
   </article>
 
   <aside class="layout-side">
+    <?php do_action('article_sidebar_top', $n); ?>
     <?= ad_slot('sidebar') ?>
     <?php if ($mostRead): ?>
     <div class="widget">
@@ -162,7 +176,6 @@ require APP_ROOT . '/includes/partials/front_header.php';
       <div class="rank-list"><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
     </div>
     <?php endif; ?>
-    <?php do_action('front.article_sidebar', $n); ?>
   </aside>
 </div>
 
@@ -201,4 +214,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
   }
 })();
 </script>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

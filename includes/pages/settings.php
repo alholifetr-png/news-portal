@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/pages/settings.php
+ *  Description : صفحة إعدادات الموقع
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 if (!defined('PANEL')) {
     http_response_code(404);
@@ -57,14 +68,6 @@ if ($action === 'save') {
     set_setting('max_video_mb', (string)min(2000, max(5, post_int('max_video_mb', 200))));
     set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
 
-    set_setting('matches_enabled', isset($_POST['matches_enabled']) ? '1' : '0');
-    set_setting('goal_api_key', mb_substr((string)preg_replace('/[\x00-\x20\x7F]+/', '', post_str('goal_api_key')), 0, 200));
-    set_setting('goal_api_team_id', mb_substr((string)preg_replace('/[^A-Za-z0-9_\-]/', '', post_str('goal_api_team_id')), 0, 60));
-    $goalUrl = rtrim(post_str('goal_api_url'), '/');
-    set_setting('goal_api_url', preg_match('~^https://[^\s/@]+(/[^\s]*)?$~i', $goalUrl) ? mb_substr($goalUrl, 0, 250) : '');
-
-    set_setting('trophies_list', mb_substr(trim((string)($_POST['trophies_list'] ?? '')), 0, 3000));
-
     $lm = post_str('login_mode', 'password');
     set_setting('login_mode', $lm === 'otp_2fa' ? 'otp_2fa' : 'password');
     $mf = post_str('mail_from');
@@ -98,7 +101,7 @@ if ($action === 'test_email') {
 }
 if ($action === 'flush_cache') {
     cache_flush();
-    flash('success', 'تم تفريغ ذاكرة التخزين المؤقت (الكاش) وكاش المباريات بنجاح.');
+    flash('success', 'تم تفريغ ذاكرة التخزين المؤقت (الكاش) بنجاح.');
     redirect(panel_url('settings.php'));
 }
 if ($action === 'prune_logs') {
@@ -179,48 +182,12 @@ panel_begin('إعدادات الموقع', 'settings');
   </section>
 
   <section class="panel-card">
-    <div class="card-head"><h3>مركز المباريات (GOAL API)</h3></div>
-    <label class="chk" style="margin-bottom:14px">
-      <input type="checkbox" name="matches_enabled" value="1" <?= $S('matches_enabled') === '1' ? 'checked' : '' ?>>
-      <span>تفعيل قسم مركز المباريات في الصفحة الرئيسية</span>
-    </label>
-    <div class="form-grid">
-      <div>
-        <label class="lbl">مفتاح GOAL API</label>
-        <input class="in" dir="ltr" name="goal_api_key" value="<?= e($S('goal_api_key')) ?>" placeholder="gapi_..." autocomplete="off">
-      </div>
-      <div>
-        <label class="lbl">معرّف الفريق في GOAL API <small>(اختياري)</small></label>
-        <input class="in" dir="ltr" name="goal_api_team_id" value="<?= e($S('goal_api_team_id')) ?>" placeholder="مثال: cmr7be2n..." autocomplete="off">
-      </div>
-      <div class="span-2">
-        <label class="lbl">رابط الـ API في GOAL API <small>(اختياري — اتركه فارغاً للاعتماد على الرابط الافتراضي في الكود)</small></label>
-        <input class="in" dir="ltr" name="goal_api_url" value="<?= e($S('goal_api_url')) ?>" placeholder="https://..." autocomplete="off">
-      </div>
-    </div>
-    <p class="hint">
-      عند إزالة علامة التفعيل سيختفي قسم مركز المباريات تماماً من الصفحة الرئيسية والقائمة.
-      &nbsp;|&nbsp;
-      <a href="<?= e(url('api_matches.php?refresh=1')) ?>" target="_blank" rel="noopener" style="color:var(--g-500);font-weight:700">تحديث المباريات الآن ↗</a>
-      ·
-      <a href="<?= e(url('api_matches.php?diag=1')) ?>" target="_blank" rel="noopener" style="color:var(--g-500);font-weight:700">فحص الاتصال ↗</a>
-    </p>
-  </section>
-
-  <section class="panel-card">
-    <div class="card-head"><h3>خزانة البطولات (صفحة البطولات)</h3></div>
-    <label class="lbl">قائمة البطولات <small>(سطر لكل بطولة بصيغة: اسم البطولة | العدد | الوصف)</small></label>
-    <textarea class="in" name="trophies_list" rows="8" maxlength="3000"><?= e($S('trophies_list')) ?></textarea>
-    <p class="hint">يمكنك تعديل أي رقم أو إضافة بطولات جديدة في أي وقت ثم الضغط على حفظ.</p>
-  </section>
-
-  <section class="panel-card">
     <div class="card-head"><h3>حسابات التواصل الاجتماعي (تظهر في التذييل والشريط العلوي)</h3></div>
     <div class="form-grid">
       <?php foreach ($socialFields as $k => $l): ?>
         <div><label class="lbl"><?= e($l) ?></label><input class="in" dir="ltr" name="social_<?= e($k) ?>" value="<?= e($S('social_' . $k)) ?>" placeholder="https://"></div>
       <?php endforeach; ?>
-      <div><label class="lbl">البريد العام للتواصل</label><input class="in" dir="ltr" type="email" name="contact_email" value="<?= e($S('contact_email')) ?>" placeholder="info@alrage.net"></div>
+      <div><label class="lbl">البريد العام للتواصل</label><input class="in" dir="ltr" type="email" name="contact_email" value="<?= e($S('contact_email')) ?>" placeholder="info@example.com"></div>
     </div>
     <p class="hint">اترك أي حقل فارغاً لإخفاء أيقونته من الموقع.</p>
   </section>
@@ -244,7 +211,7 @@ panel_begin('إعدادات الموقع', 'settings');
           <option value="otp_2fa" <?= login_mode() === 'otp_2fa' ? 'selected' : '' ?>>كلمة المرور + رمز تحقق على البريد (اختبر البريد أولاً!)</option>
         </select>
       </div>
-      <div><label class="lbl">بريد المرسل (From) <small>(اتركه فارغاً للتلقائي)</small></label><input class="in" dir="ltr" type="email" name="mail_from" value="<?= e($S('mail_from')) ?>" placeholder="no-reply@alrage.net"></div>
+      <div><label class="lbl">بريد المرسل (From) <small>(اتركه فارغاً للتلقائي)</small></label><input class="in" dir="ltr" type="email" name="mail_from" value="<?= e($S('mail_from')) ?>" placeholder="no-reply@example.com"></div>
       <div><label class="lbl">خادم SMTP <small>(اتركه فارغاً لاستخدام بريد السيرفر الافتراضي)</small></label><input class="in" dir="ltr" name="smtp_host" value="<?= e($S('smtp_host')) ?>" placeholder="smtp.gmail.com"></div>
       <div><label class="lbl">منفذ SMTP <small>(587 لـ TLS أو 465 لـ SSL)</small></label><input class="in" dir="ltr" type="number" name="smtp_port" value="<?= e($S('smtp_port') ?: '587') ?>"></div>
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>

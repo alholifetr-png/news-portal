@@ -1,3 +1,14 @@
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : assets/js/site.js
+ *  Description : سكربت الموقع العام
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 (function () {
   /* قائمة الجوال */
   var navBtn = document.querySelector('[data-nav-toggle]');

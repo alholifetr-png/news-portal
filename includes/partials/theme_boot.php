@@ -1,3 +1,16 @@
+<?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/partials/theme_boot.php
+ *  Description : تهيئة الوضع الليلي قبل الرسم
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
+?>
 <script>
 (function(){
   try{if(localStorage.getItem('newsroom_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}

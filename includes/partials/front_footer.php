@@ -1,4 +1,17 @@
-<?php do_action('front.footer_before'); ?>
+<?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/partials/front_footer.php
+ *  Description : قالب ذيل الموقع
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
+?>
+<?php do_action('front_main_bottom'); ?>
 </main>
 
 <footer class="footer">
@@ -19,15 +32,12 @@
       </ul>
     </div>
     <div>
-      <h3>النادي والوسائط</h3>
+      <h3>الوسائط</h3>
       <ul class="footer-links">
-        <?php if (setting('matches_enabled', '1') === '1'): ?><li><a href="<?= e(url('#matches-center')) ?>">مركز المباريات</a></li><?php endif; ?>
-        <li><a href="<?= e(url('squad.php')) ?>">قائمة الفريق</a></li>
-        <li><a href="<?= e(url('trophies.php')) ?>">خزانة البطولات</a></li>
         <li><a href="<?= e(url('gallery.php')) ?>">مكتبة الصور</a></li>
         <li><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a></li>
         <li><a href="<?= e(url('rss.php')) ?>">خلاصة RSS</a></li>
-        <?php do_action('front.footer_links'); ?>
+        <?php do_action('front_footer_links'); ?>
       </ul>
     </div>
     <?php $__soc = social_links(); $__mail = trim((string)setting('contact_email')); if ($__soc || $__mail): ?>
@@ -47,21 +57,19 @@
       <?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php do_action('front_footer_columns'); ?>
   </div>
   <div class="footer-bottom">
     <div class="container footer-bottom-in">
       <span><?= e(setting('footer_text') ?: '© ' . date('Y') . ' ' . setting('site_name') . ' — جميع الحقوق محفوظة') ?></span>
-      <?php do_action('front.footer_bottom'); ?>
       <span class="footer-credit">التصميم والتطوير الرقمي بواسطة <a href="https://alrase.site" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site</a></span>
     </div>
   </div>
+  <?php do_action('front_footer_bottom'); ?>
 </footer>
 
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
-<?php if (is_file(APP_ROOT . '/assets/js/custom.js')): ?>
-<script src="<?= e(asset('js/custom.js')) ?>" defer></script>
-<?php endif; ?>
-<?php do_action('front.body_end'); ?>
+<?= ext_footer_html() ?>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register(<?= json_for_script(url('sw.js')) ?>).catch(function(){});});}</script>
 </body>
 </html>

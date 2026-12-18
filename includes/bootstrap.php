@@ -1,9 +1,21 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/bootstrap.php
+ *  Description : الإقلاع: تحميل النواة والإعدادات والجلسة والإضافات
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/hooks.php';
 
 $__configFile = __DIR__ . '/config.php';
 if (is_file($__configFile)) {
@@ -25,6 +37,8 @@ ini_set('log_errors', '1');
 require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/cache.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/extend.php';
+require_once __DIR__ . '/widgets.php';
 require_once __DIR__ . '/upgrade.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/sanitize.php';
@@ -34,12 +48,9 @@ require_once __DIR__ . '/view.php';
 require_once __DIR__ . '/panel.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/updater.php';
-require_once __DIR__ . '/hooks.php';
+require_once __DIR__ . '/plugin_manager.php';
 
 start_secure_session();
 send_security_headers();
 maybe_upgrade_schema();
-plugins_boot();
-if (!defined('APP_INSTALLING')) {
-    do_action('app.boot');
-}
+ext_boot();

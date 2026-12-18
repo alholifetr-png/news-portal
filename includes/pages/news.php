@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/pages/news.php
+ *  Description : صفحة قائمة الأخبار
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 if (!defined('PANEL')) {
     http_response_code(404);
@@ -29,10 +40,7 @@ if ($action !== '') {
             if (!can('news.delete', $n)) {
                 deny();
             }
-            db_delete('news_tags', 'news_id = ?', [$id]);
-            db_delete('news_revisions', 'news_id = ?', [$id]);
             db_delete('news', 'id = ?', [$id]);
-            do_action('news.deleted', $id, $n);
             log_activity('news.delete', 'news', $id, $t);
             flash('success', 'تم حذف الخبر.');
             break;
@@ -41,7 +49,6 @@ if ($action !== '') {
                 deny();
             }
             db_update('news', ['status' => 'pending', 'reject_note' => null, 'updated_at' => now()], 'id = ?', [$id]);
-            do_action('news.status_changed', $id, 'submit', $n);
             log_activity('news.submit', 'news', $id, $t);
             flash('success', 'أُرسل الخبر للمراجعة.');
             break;
@@ -51,7 +58,6 @@ if ($action !== '') {
             }
             $pub = $n['published_at'] && strtotime((string)$n['published_at']) ? $n['published_at'] : now();
             db_update('news', ['status' => 'published', 'published_at' => $pub, 'reject_note' => null, 'updated_at' => now()], 'id = ?', [$id]);
-            do_action('news.status_changed', $id, 'publish', $n);
             log_activity('news.publish', 'news', $id, $t);
             flash('success', 'تم نشر الخبر.');
             break;
@@ -60,7 +66,6 @@ if ($action !== '') {
                 deny();
             }
             db_update('news', ['status' => 'draft', 'updated_at' => now()], 'id = ?', [$id]);
-            do_action('news.status_changed', $id, 'unpublish', $n);
             log_activity('news.unpublish', 'news', $id, $t);
             flash('success', 'تم إلغاء نشر الخبر وإعادته كمسودة.');
             break;
@@ -70,7 +75,6 @@ if ($action !== '') {
             }
             $note = mb_substr(post_str('note'), 0, 500);
             db_update('news', ['status' => 'draft', 'reject_note' => $note !== '' ? $note : 'يرجى مراجعة الخبر وتعديله.', 'updated_at' => now()], 'id = ?', [$id]);
-            do_action('news.status_changed', $id, 'return', $n);
             log_activity('news.return', 'news', $id, $t);
             flash('success', 'أُعيد الخبر للكاتب مع الملاحظة.');
             break;
@@ -79,7 +83,6 @@ if ($action !== '') {
                 deny();
             }
             db_update('news', ['status' => 'archived', 'updated_at' => now()], 'id = ?', [$id]);
-            do_action('news.status_changed', $id, 'archive', $n);
             log_activity('news.archive', 'news', $id, $t);
             flash('success', 'تمت أرشفة الخبر.');
             break;

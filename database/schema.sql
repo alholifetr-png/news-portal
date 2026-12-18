@@ -1,4 +1,13 @@
--- Newsroom CMS — database schema (structure only, schema_version 8)
+-- ==============================================================
+-- News Portal | نيوز بورتال
+-- --------------------------------------------------------------
+-- File        : database/schema.sql
+-- Description : هيكل قاعدة بيانات MySQL/MariaDB
+-- Version     : 1.4.0 (Hooks API 1)
+-- Author      : خضر الحليفي — https://alrase.site
+-- Copyright   : © alrase.site — جميع الحقوق محفوظة
+-- ==============================================================
+-- News Portal — database schema (structure only, schema_version 8)
 -- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -107,19 +116,6 @@ CREATE TABLE `login_codes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
-
---
--- بنية الجدول `match_votes`
---
-
-CREATE TABLE `match_votes` (
-  `match_id` varchar(64) NOT NULL,
-  `home_votes` int(11) NOT NULL DEFAULT 0,
-  `draw_votes` int(11) NOT NULL DEFAULT 0,
-  `away_votes` int(11) NOT NULL DEFAULT 0,
-  `updated_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 
 -- --------------------------------------------------------
 
@@ -349,12 +345,6 @@ ALTER TABLE `login_attempts`
 ALTER TABLE `login_codes`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_lc_user` (`user_id`);
-
---
--- فهارس للجدول `match_votes`
---
-ALTER TABLE `match_votes`
-  ADD PRIMARY KEY (`match_id`);
 
 --
 -- فهارس للجدول `media`

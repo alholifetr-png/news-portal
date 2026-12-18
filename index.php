@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : index.php
+ *  Description : الصفحة الرئيسية للموقع
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -10,52 +21,22 @@ $heroNews = cache_remember('home_hero', 60, function () {
     }
     return $feat;
 });
-$heroNews = apply_filters('home.hero_news', $heroNews);
 
 $heroIds = array_column($heroNews, 'id');
 $latestNews = cache_remember('home_latest', 60, fn() => public_news(['exclude' => $heroIds, 'limit' => 6]));
-$latestNews = apply_filters('home.latest_news', $latestNews);
-
 $mostRead = cache_remember('home_most_read', 300, fn() => public_news(['order' => 'views', 'limit' => 5, 'since' => date('Y-m-d H:i:s', strtotime('-30 days'))]));
-$mostRead = apply_filters('home.most_read', $mostRead);
-
 $photos = cache_remember('home_photos_8', 120, fn() => latest_photos(8));
-$photos = apply_filters('home.photos', $photos);
-
 $videos = cache_remember('home_videos', 120, fn() => latest_videos(3));
-$videos = apply_filters('home.videos', $videos);
-
 $tags = cache_remember('home_tags', 300, fn() => popular_tags(14));
-$tags = apply_filters('home.tags', $tags);
-
 $cats = array_values(array_filter(nav_categories(), fn($c) => empty($c['link_url'])));
-$cats = apply_filters('home.categories', $cats);
-
 $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
-$matchesOn = setting('matches_enabled', '1') === '1';
-$nextMatch = $matchesOn ? cached_next_match() : null;
 
 $preload_image = !empty($heroNews[0]['cover_path']) ? upload_url($heroNews[0]['cover_path']) : '';
 $page_title = '';
 $nav_active = 'home';
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
+ext_zone('home_top');
 ?>
-
-<?php if ($nextMatch):
-  $se = [
-      '@context' => 'https://schema.org',
-      '@type' => 'SportsEvent',
-      'name' => $nextMatch['home_name'] . ' × ' . $nextMatch['away_name'],
-      'startDate' => date('c', (int)$nextMatch['timestamp']),
-      'location' => ['@type' => 'Place', 'name' => (string)$nextMatch['venue']],
-      'homeTeam' => ['@type' => 'SportsTeam', 'name' => (string)$nextMatch['home_name']],
-      'awayTeam' => ['@type' => 'SportsTeam', 'name' => (string)$nextMatch['away_name']],
-  ];
-?>
-<script type="application/ld+json"><?= json_for_script($se) ?></script>
-<?php endif; ?>
-
-<?php do_action('front.home_before_hero'); ?>
 
 <?php if ($heroNews): ?>
 <section class="hero">
@@ -68,45 +49,11 @@ require APP_ROOT . '/includes/partials/front_header.php';
   </div>
 </section>
 <?php endif; ?>
-
-<?php do_action('front.home_after_hero'); ?>
-
-<?php if ($matchesOn): ?>
-<section class="container section" id="matches-center" data-api="<?= e(url('api_matches.php')) ?>">
-  <div class="mc-shell">
-    <div class="mc-banner">
-      <div class="mc-banner-title">
-        <span class="mc-shield-icon"><?= brand_crest_svg(34) ?></span>
-        <div>
-          <h2>
-            مركز المباريات
-            <span id="mc-live-badge" class="mc-live-pill" hidden>مباشر الآن</span>
-          </h2>
-          <div class="mc-sync-txt" id="mc-sync-label">جاري مزامنة المباريات والنتائج...</div>
-        </div>
-      </div>
-      <div class="mc-tabs" id="mc-tabs">
-        <button type="button" class="mc-tab is-active" data-tab="month">مباريات الشهر</button>
-        <button type="button" class="mc-tab" data-tab="upcoming">القادمة</button>
-        <button type="button" class="mc-tab" data-tab="finished">النتائج السابقة</button>
-      </div>
-    </div>
-    <div class="mc-body">
-      <div id="mc-hero-box"></div>
-      <div id="mc-grid" class="mc-grid">
-        <div class="mc-empty-note">جاري تحميل جدول المباريات...</div>
-      </div>
-    </div>
-  </div>
-</section>
-<?php endif; ?>
-
-<?php do_action('front.home_after_matches'); ?>
+<?php ext_zone('home_after_hero', $heroNews); ?>
 
 <div class="container layout">
   <div class="layout-main">
-    <?php do_action('front.home_main_top'); ?>
-
+    <?php ext_zone('home_main_top'); ?>
     <?= section_head('آخر الأخبار', url('search.php')) ?>
     <?php if ($latestNews): ?>
       <div class="news-grid">
@@ -116,11 +63,8 @@ require APP_ROOT . '/includes/partials/front_header.php';
       <?= empty_state('لا توجد أخبار منشورة بعد.') ?>
     <?php endif; ?>
 
-    <?php do_action('front.home_after_latest'); ?>
-
     <?= ad_slot('home_mid', 'ad-in-article') ?>
-
-    <?php do_action('front.home_before_categories'); ?>
+    <?php ext_zone('home_after_latest'); ?>
 
     <?php foreach (array_slice($cats, 0, 4) as $c):
       $catItems = cache_remember('home_cat_' . $c['id'], 120, fn() => public_news(['category_id' => $c['id'], 'exclude' => $shownIds, 'limit' => 5]));
@@ -140,23 +84,12 @@ require APP_ROOT . '/includes/partials/front_header.php';
         <?php endif; ?>
       </section>
     <?php endforeach; ?>
-
-    <?php do_action('front.home_after_categories'); ?>
-    <?php do_action('front.home_after_content'); ?>
+    <?php ext_zone('home_main_bottom'); ?>
   </div>
 
   <aside class="layout-side">
-    <?php do_action('front.home_sidebar_top'); ?>
     <?= ad_slot('sidebar') ?>
-
-    <?php if ($matchesOn): ?>
-    <div class="widget" id="mc-standings-widget" hidden>
-      <?= section_head('ترتيب دوري روشن') ?>
-      <div id="mc-standings-box"></div>
-    </div>
-    <?php endif; ?>
-
-    <?php do_action('front.home_sidebar_after_standings'); ?>
+    <?php ext_zone('home_sidebar_top'); ?>
 
     <?php if ($mostRead): ?>
     <div class="widget">
@@ -164,8 +97,6 @@ require APP_ROOT . '/includes/partials/front_header.php';
       <div><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
     </div>
     <?php endif; ?>
-
-    <?php do_action('front.home_sidebar_after_most_read'); ?>
 
     <?php if ($videos): ?>
     <div class="widget widget-dark">
@@ -175,8 +106,6 @@ require APP_ROOT . '/includes/partials/front_header.php';
     </div>
     <?php endif; ?>
 
-    <?php do_action('front.home_sidebar_after_videos'); ?>
-
     <?php if ($tags): ?>
     <div class="widget">
       <?= section_head('الوسوم الشائعة') ?>
@@ -185,12 +114,10 @@ require APP_ROOT . '/includes/partials/front_header.php';
       </div>
     </div>
     <?php endif; ?>
-
-    <?php do_action('front.home_sidebar_bottom'); ?>
+    <?php ext_zone('home_sidebar_bottom'); ?>
   </aside>
 </div>
-
-<?php do_action('front.home_before_photos'); ?>
+<?php ext_zone('home_after_layout'); ?>
 
 <?php if ($photos): ?>
 <section class="band band-photos">
@@ -215,8 +142,7 @@ require APP_ROOT . '/includes/partials/front_header.php';
   </div>
 </section>
 <?php endif; ?>
-
-<?php do_action('front.home_after_photos'); ?>
+<?php ext_zone('home_after_photos'); ?>
 
 <?php if ($videos): ?>
 <section class="container section">
@@ -227,25 +153,5 @@ require APP_ROOT . '/includes/partials/front_header.php';
 </section>
 <?php endif; ?>
 
-<?php do_action('front.home_bottom'); ?>
-
-<?php if ($matchesOn): ?>
-<dialog class="modal" id="mc-events-modal">
-  <div class="modal-body">
-    <div class="modal-head">
-      <h3 id="mc-modal-title">تفاصيل المباراة</h3>
-      <button type="button" class="ib" id="mc-modal-close" aria-label="إغلاق"><?= icon('close', 18) ?></button>
-    </div>
-    <div class="mc-modal-tabs" id="mc-modal-tabs">
-      <button type="button" class="mc-mtab is-active" data-mtab="events">الأحداث</button>
-      <button type="button" class="mc-mtab" data-mtab="lineups">التشكيلة</button>
-      <button type="button" class="mc-mtab" data-mtab="stats">الإحصائيات</button>
-    </div>
-    <div id="mc-modal-body" style="display:grid;gap:8px;max-height:55vh;overflow:auto"></div>
-  </div>
-</dialog>
-
-<script src="<?= e(asset('js/matches.js')) ?>" defer></script>
-<?php endif; ?>
-
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php ext_zone('home_bottom'); ?>
+<?php require ext_partial('front_footer.php'); ?>

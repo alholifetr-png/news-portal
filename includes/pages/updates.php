@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/pages/updates.php
+ *  Description : صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 if (!defined('PANEL')) {
     http_response_code(404);
@@ -12,6 +23,14 @@ if ($user['role'] !== 'admin') {
 
 $action = panel_post_action();
 $checkInfo = null;
+
+/** يضيف تنبيهاً واضحاً إن حُفظت نسخ من ملفات نظام عدّلها العميل يدوياً قبل استبدالها. */
+function updates_flash_preserved(array $res): void
+{
+    if (!empty($res['preserved_files'])) {
+        flash('warn', 'تنبيه: ' . count($res['preserved_files']) . ' من ملفات النظام كنت قد عدّلتها يدوياً، وقد حُفظت نسخها في custom/_modified_core/' . $res['preserved_dir'] . ' قبل الاستبدال (وفي النسخة الاحتياطية أيضاً). انقل تعديلاتك إلى custom/ عبر الخطافات.');
+    }
+}
 
 if ($action === 'save_token') {
     $tok = trim(post_str('github_token'));
@@ -54,6 +73,7 @@ if ($action === 'update_github') {
         $res = updater_apply_zip($tmp, $sig);
         log_activity('system.update', 'system', null, 'تحديث من GitHub إلى ' . $info['tag'] . ' (نسخة احتياطية: ' . $res['backup'] . ')');
         flash('success', "تم التحديث بنجاح إلى {$info['tag']} ({$res['files_updated']} ملف). تم أخذ نسخة احتياطية باسم: {$res['backup']}");
+        updates_flash_preserved($res);
     } catch (Throwable $e) {
         flash('error', $e->getMessage());
     } finally {
@@ -82,6 +102,7 @@ if ($action === 'update_manual') {
         $res = updater_apply_zip((string)$f['tmp_name'], $sigContent);
         log_activity('system.update', 'system', null, 'تحديث يدوي عبر ZIP (' . $f['name'] . ') — نسخة احتياطية: ' . $res['backup']);
         flash('success', "تم تطبيق التحديث اليدوي بنجاح ({$res['files_updated']} ملف). تم أخذ نسخة احتياطية باسم: {$res['backup']}");
+        updates_flash_preserved($res);
     } catch (Throwable $e) {
         flash('error', $e->getMessage());
     }
@@ -147,6 +168,17 @@ $backups = updater_list_backups();
 $repo = updater_repo();
 $hasTok = trim((string)setting('github_token', '')) !== '';
 $hasValidPubKey = updater_pubkey_bytes() !== null;
+$modCore = updater_modified_core_files();
+$hasIntegrity = updater_local_integrity() !== null;
+$lastPreserved = json_decode((string)setting('update_preserved', ''), true);
+$custFiles = 0;
+if (is_dir(custom_dir())) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(custom_dir(), FilesystemIterator::SKIP_DOTS)) as $cf) {
+        if ($cf->isFile() && !in_array($cf->getFilename(), ['index.html', '.htaccess', 'README.md'], true)) {
+            $custFiles++;
+        }
+    }
+}
 
 panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
 ?>
@@ -212,6 +244,28 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
     </form>
   </section>
 </div>
+
+<section class="panel-card">
+  <div class="card-head"><h3>حماية تخصيصاتك أثناء التحديث</h3><span class="badge b-green">محميّة</span></div>
+  <p class="hint" style="margin-bottom:12px">التحديث لا يستبدل ولا يحذف أي مما يلي، وكلها تدخل في النسخة الاحتياطية قبل كل تحديث:</p>
+  <ul class="timeline">
+    <li><span class="dot"></span><div><b>مجلد custom/</b> (الإضافات، functions.php، الأنماط والسكربتات المخصّصة، تجاوز القوالب) — <?= (int)$custFiles ?> ملف مخصّص حالياً</div></li>
+    <li><span class="dot"></span><div><b>الإعدادات وقاعدة البيانات</b> (إعدادات الموقع، مواضع الإضافات في الرئيسية، جداول الإضافات plg_* وإعداداتها) — لا يُعاد كتابتها؛ الترقية تضيف فقط</div></li>
+    <li><span class="dot"></span><div><b>includes/config.php</b> و<b>uploads/</b> و<b>cache/</b> و<b>assets/css/custom.css</b> وملف <b>.htaccess</b> الجذر وملف SQLite</div></li>
+    <?php $extraProt = array_filter((array)cfg('update_protect', []), 'is_string'); ?>
+    <li><span class="dot"></span><div><b>مسارات إضافية تحميها أنت</b> (<code dir="ltr">'update_protect'</code> في config.php) — <?= $extraProt ? '<span dir="ltr">' . e(implode(' ، ', $extraProt)) . '</span>' : 'لا يوجد' ?></div></li>
+  </ul>
+  <?php if ($modCore): ?>
+    <div class="flash flash-warn" style="margin-top:12px"><?= icon('alert', 18) ?><span><b>ملفات نظام معدَّلة يدوياً (<?= count($modCore) ?>):</b> <span dir="ltr"><?= e(implode(' ، ', array_slice($modCore, 0, 12))) ?><?= count($modCore) > 12 ? ' …' : '' ?></span><br>سيستبدلها التحديث بنسخة الإصدار الجديد، لكن يُحفظ نسخ منها تلقائياً في <code dir="ltr">custom/_modified_core/</code> قبل ذلك. الأفضل نقل تعديلاتك إلى <code dir="ltr">custom/</code> (انظر docs/EXTENDING.md).</span></div>
+  <?php elseif ($hasIntegrity): ?>
+    <div class="flash flash-success" style="margin-top:12px"><?= icon('check', 18) ?><span>لم يُكتشف أي تعديل يدوي على ملفات النظام — تحديثك آمن.</span></div>
+  <?php else: ?>
+    <p class="hint" style="margin-top:12px">لا تتوفر بصمات سلامة لهذا الإصدار (تتوفر ابتداءً من 1.4.0)؛ تُنشأ بعد هذا التحديث. النسخة الاحتياطية الكاملة تُؤخذ قبل كل تحديث في كل الأحوال.</p>
+  <?php endif; ?>
+  <?php if (is_array($lastPreserved) && !empty($lastPreserved['dir'])): ?>
+    <p class="hint" style="margin-top:10px">آخر تحديث حفظ نسخاً من <?= count((array)($lastPreserved['files'] ?? [])) ?> ملف معدَّل في <code dir="ltr">custom/_modified_core/<?= e((string)$lastPreserved['dir']) ?></code> (<?= e(time_ago((string)($lastPreserved['at'] ?? ''))) ?>).</p>
+  <?php endif; ?>
+</section>
 
 <section class="panel-card flush">
   <div style="padding:20px 24px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">

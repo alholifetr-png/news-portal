@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/partials/front_header.php
+ *  Description : قالب رأس الموقع
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 /** @var string $page_title */
 $siteName = (string)setting('site_name');
 $title = isset($page_title) && $page_title !== '' ? $page_title . ' | ' . $siteName : $siteName . ' - ' . setting('site_tagline');
@@ -9,36 +20,13 @@ $nav_active = $nav_active ?? '';
 $ticker = [];
 if (setting('ticker_enabled') === '1') {
     $ticker = cache_remember('ticker_news', 60, fn() => public_news(['breaking' => 1, 'since' => date('Y-m-d H:i:s', strtotime('-3 days')), 'limit' => 8]));
-    $ticker = apply_filters('front.ticker_items', $ticker);
 }
 $socials = social_links();
 $osId = trim((string)setting('onesignal_app_id', ''));
+$title = (string)apply_filters('page_title', $title, (string)($page_title ?? ''));
+$desc = (string)apply_filters('meta_description', $desc);
 $curUrl = $meta_canonical ?? (string)($_SERVER['REQUEST_URI'] ?? '');
-$matchesOn = setting('matches_enabled', '1') === '1';
 $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color', '')) ? hex_mix((string)setting('primary_color'), '#000000', 0.54) : '#01321c';
-
-$navItems = [
-    ['key' => 'home', 'label' => 'الرئيسية', 'url' => url(''), 'icon' => '', 'icon_size' => 16, 'attrs' => ''],
-];
-if ($matchesOn) {
-    $navItems[] = ['key' => 'matches', 'label' => 'المباريات', 'url' => url('#matches-center'), 'icon' => 'bolt', 'icon_size' => 16, 'attrs' => ''];
-}
-foreach (nav_categories() as $c) {
-    $cu = category_url($c);
-    $navItems[] = [
-        'key'       => 'cat:' . $c['id'],
-        'label'     => $c['name'],
-        'url'       => $cu,
-        'icon'      => '',
-        'icon_size' => 16,
-        'attrs'     => external_link_attrs($cu),
-    ];
-}
-$navItems[] = ['key' => 'squad', 'label' => 'الفريق', 'url' => url('squad.php'), 'icon' => 'users', 'icon_size' => 16, 'attrs' => ''];
-$navItems[] = ['key' => 'trophies', 'label' => 'البطولات', 'url' => url('trophies.php'), 'icon' => 'star', 'icon_size' => 16, 'attrs' => ''];
-$navItems[] = ['key' => 'gallery', 'label' => 'الصور', 'url' => url('gallery.php'), 'icon' => 'image', 'icon_size' => 17, 'attrs' => ''];
-$navItems[] = ['key' => 'videos', 'label' => 'الفيديو', 'url' => url('videos.php'), 'icon' => 'video', 'icon_size' => 17, 'attrs' => ''];
-$navItems = apply_filters('front.nav_items', $navItems);
 ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -76,15 +64,16 @@ $navItems = apply_filters('front.nav_items', $navItems);
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:<?= json_for_script($osId) ?>});});</script>
 <?php endif; ?>
-<?php do_action('front.head'); ?>
 </head>
 <body class="site">
+<?php do_action('front_body_open'); ?>
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 
 <div class="topbar">
   <div class="container topbar-in">
     <div class="topbar-date"><?= icon('calendar', 15) ?><span><?= e(ar_full_date()) ?></span></div>
     <div class="topbar-end">
+      <?php do_action('front_topbar'); ?>
       <?php if ($socials): ?>
         <ul class="social" aria-label="حسابات التواصل">
           <?php foreach ($socials as $s): ?>
@@ -118,8 +107,14 @@ $navItems = apply_filters('front.nav_items', $navItems);
   </div>
   <nav class="nav" id="site-nav" aria-label="القائمة الرئيسية">
     <div class="container nav-in">
-      <?php foreach ($navItems as $item): ?>
-        <a class="nav-link <?= $nav_active === ($item['key'] ?? '') ? 'is-active' : '' ?>" href="<?= e((string)($item['url'] ?? '')) ?>"<?= (string)($item['attrs'] ?? '') ?>><?= !empty($item['icon']) ? icon((string)$item['icon'], (int)($item['icon_size'] ?? 16)) . ' ' : '' ?><?= e((string)($item['label'] ?? '')) ?></a>
+      <a class="nav-link <?= $nav_active === 'home' ? 'is-active' : '' ?>" href="<?= e(url('')) ?>">الرئيسية</a>
+      <?php foreach (nav_categories() as $c): $cu = category_url($c); ?>
+        <a class="nav-link <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
+      <?php endforeach; ?>
+      <a class="nav-link <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>"><?= icon('image', 17) ?> الصور</a>
+      <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
+      <?php foreach (ext_front_nav_items() as $__ni): ?>
+        <a class="nav-link <?= $nav_active === ('ext:' . ($__ni['key'] ?? '')) ? 'is-active' : '' ?>" href="<?= e($__ni['url']) ?>"<?= external_link_attrs($__ni['url']) ?>><?= !empty($__ni['icon']) ? icon($__ni['icon'], 16) . ' ' : '' ?><?= e($__ni['label']) ?></a>
       <?php endforeach; ?>
     </div>
   </nav>
@@ -140,6 +135,7 @@ $navItems = apply_filters('front.nav_items', $navItems);
 </div>
 <?php endif; ?>
 
+<?php do_action('front_after_header'); ?>
 <main id="main">
-<?php do_action('front.body_start'); ?>
+<?php do_action('front_main_top'); ?>
 <?php if ($adH = ad_slot('header', 'container ad-header')): echo $adH; endif; ?>

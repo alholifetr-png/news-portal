@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/pages/plugins.php
+ *  Description : صفحة الإضافات: رفع/تفعيل/حذف وتحديد المواضع
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 if (!defined('PANEL')) {
     http_response_code(404);
@@ -10,240 +21,296 @@ if ($user['role'] !== 'admin') {
     deny();
 }
 
-$plugins = plugins_discover();
-$active = active_plugins();
-
 $action = panel_post_action();
-if ($action !== '') {
-    if ($action === 'upload') {
-        $f = $_FILES['plugin_file'] ?? [];
-        if (empty($f['tmp_name']) || (int)($f['error'] ?? 4) !== UPLOAD_ERR_OK) {
-            flash('error', 'اختر ملف إضافة صالح (.php أو .zip).');
-            redirect(panel_url('plugins.php'));
-        }
-        $origName = (string)($f['name'] ?? '');
-        $size = (int)($f['size'] ?? 0);
-        if ($size < 10 || $size > 5 * 1048576) {
-            flash('error', 'حجم ملف الإضافة يجب ألا يتجاوز 5 م.ب.');
-            redirect(panel_url('plugins.php'));
-        }
 
-        plugins_ensure_dirs();
-        $pDir = plugins_dir();
-
+if ($action === 'upload_plugin') {
+    if (!plugin_upload_enabled()) {
+        flash('error', 'رفع الإضافات معطَّل على هذا الموقع (plugin_upload في config.php، أو إضافة ZipArchive غير متوفرة).');
+        redirect(panel_url('plugins.php'));
+    }
+    // الإضافة شيفرة PHP بكامل الصلاحيات: نطلب كلمة مرور المدير مجدداً (يمنع الاستغلال بجلسة مفتوحة/مسروقة)
+    $pwRow = db_row('SELECT password_hash FROM users WHERE id = ?', [(int)$user['id']]);
+    if (!$pwRow || !password_verify((string)($_POST['confirm_password'] ?? ''), (string)$pwRow['password_hash'])) {
+        flash('error', 'كلمة المرور غير صحيحة — لم يتم رفع الإضافة.');
+        redirect(panel_url('plugins.php'));
+    }
+    $f = $_FILES['plugin_zip'] ?? [];
+    $code = (int)($f['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($code !== UPLOAD_ERR_OK) {
+        flash('error', plugin_upload_error_message($code));
+    } elseif (!preg_match('/\.zip$/i', (string)($f['name'] ?? '')) || !is_uploaded_file((string)$f['tmp_name'])) {
+        flash('error', 'الملف المرفوع يجب أن يكون بصيغة ZIP.');
+    } else {
         try {
-            if (preg_match('/\.php$/i', $origName)) {
-                $base = trim((string)preg_replace('/[^A-Za-z0-9_\-]+/', '-', pathinfo($origName, PATHINFO_FILENAME)), '-');
-                if ($base === '') {
-                    throw new RuntimeException('اسم ملف الإضافة غير صالح (استخدم أحرفاً إنجليزية وأرقاماً).');
-                }
-                $head = (string)file_get_contents((string)$f['tmp_name'], false, null, 0, 4096);
-                if (stripos($head, 'Plugin Name:') === false) {
-                    throw new RuntimeException('ملف PHP لا يحتوي على ترويسة التعريف (Plugin Name:).');
-                }
-                $dest = $pDir . '/' . $base . '.php';
-                if (!@move_uploaded_file((string)$f['tmp_name'], $dest)) {
-                    throw new RuntimeException('تعذّر حفظ ملف الإضافة في مجلد plugins/.');
-                }
-                @chmod($dest, 0644);
-                log_activity('settings.update', 'plugin', null, 'رفع إضافة: ' . $base . '.php');
-                flash('success', 'تم رفع الإضافة (' . $base . '.php) بنجاح. يمكنك تفعيلها الآن.');
-            } elseif (preg_match('/\.zip$/i', $origName)) {
-                if (!class_exists('ZipArchive')) {
-                    throw new RuntimeException('إضافة ZipArchive غير مفعّلة على السيرفر.');
-                }
-                $zip = new ZipArchive();
-                if ($zip->open((string)$f['tmp_name']) !== true) {
-                    throw new RuntimeException('ملف ZIP غير صالح أو تالف.');
-                }
-                if ($zip->numFiles > 300) {
-                    $zip->close();
-                    throw new RuntimeException('عدد الملفات داخل الحزمة كبير جداً.');
-                }
-                $total = 0;
-                for ($i = 0; $i < $zip->numFiles; $i++) {
-                    $nm = str_replace('\\', '/', (string)$zip->getNameIndex($i));
-                    if ($nm === '' || $nm[0] === '/' || preg_match('~(^|/)\.\.(/|$)~', $nm) || strpos($nm, "\0") !== false || preg_match('~^[A-Za-z]:~', $nm)) {
-                        $zip->close();
-                        throw new RuntimeException('الحزمة تحتوي على مسار غير آمن.');
-                    }
-                    $st = $zip->statIndex($i);
-                    $total += (int)($st['size'] ?? 0);
-                    if ($total > 10 * 1048576) {
-                        $zip->close();
-                        throw new RuntimeException('حجم الإضافة بعد فك الضغط كبير جداً.');
-                    }
-                }
-                $stage = APP_ROOT . '/cache/stage_pl_' . bin2hex(random_bytes(5));
-                if (!@mkdir($stage, 0755, true) || !$zip->extractTo($stage)) {
-                    $zip->close();
-                    updater_rrmdir($stage);
-                    throw new RuntimeException('فشل فك ضغط حزمة الإضافة.');
-                }
-                $zip->close();
-
-                try {
-                    $entries = array_values(array_diff(scandir($stage) ?: [], ['.', '..']));
-                    $installedName = '';
-                    if (count($entries) === 1 && is_dir($stage . '/' . $entries[0]) && is_file($stage . '/' . $entries[0] . '/plugin.php')) {
-                        $folder = preg_replace('/[^A-Za-z0-9_\-]/', '-', $entries[0]);
-                        $head = (string)file_get_contents($stage . '/' . $entries[0] . '/plugin.php', false, null, 0, 4096);
-                        if ($folder === '' || stripos($head, 'Plugin Name:') === false) {
-                            throw new RuntimeException('ملف plugin.php داخل المجلد لا يحتوي على Plugin Name:.');
-                        }
-                        $destDir = $pDir . '/' . $folder;
-                        if (is_dir($destDir)) {
-                            updater_rrmdir($destDir);
-                        }
-                        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($stage . '/' . $entries[0], FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::LEAVES_ONLY);
-                        $baseNorm = str_replace('\\', '/', (string)realpath($stage . '/' . $entries[0]));
-                        foreach ($it as $item) {
-                            if (!$item->isFile()) continue;
-                            $rel = ltrim(substr(str_replace('\\', '/', $item->getPathname()), strlen($baseNorm)), '/');
-                            $d = dirname($destDir . '/' . $rel);
-                            if (!is_dir($d)) @mkdir($d, 0755, true);
-                            @copy($item->getPathname(), $destDir . '/' . $rel);
-                        }
-                        $installedName = $folder . '/plugin.php';
-                    } elseif (count($entries) === 1 && is_file($stage . '/' . $entries[0]) && preg_match('/\.php$/i', $entries[0])) {
-                        $base = trim((string)preg_replace('/[^A-Za-z0-9_\-]+/', '-', pathinfo($entries[0], PATHINFO_FILENAME)), '-');
-                        $head = (string)file_get_contents($stage . '/' . $entries[0], false, null, 0, 4096);
-                        if ($base === '' || stripos($head, 'Plugin Name:') === false) {
-                            throw new RuntimeException('ملف PHP داخل الحزمة لا يحتوي على Plugin Name:.');
-                        }
-                        @copy($stage . '/' . $entries[0], $pDir . '/' . $base . '.php');
-                        $installedName = $base . '.php';
-                    } else {
-                        throw new RuntimeException('صيغة الحزمة غير مدعومة: يجب أن تحتوي على ملف .php واحد أو مجلد واحد بداخله plugin.php.');
-                    }
-                    log_activity('settings.update', 'plugin', null, 'رفع إضافة ZIP: ' . $installedName);
-                    flash('success', 'تم رفع الإضافة (' . $installedName . ') بنجاح. يمكنك تفعيلها الآن.');
-                } finally {
-                    updater_rrmdir($stage);
-                }
-            } else {
-                throw new RuntimeException('يُسمح برفع ملفات .php أو .zip فقط.');
+            $r = plugin_install_from_zip((string)$f['tmp_name'], (string)$f['name'], trim(post_str('plugin_slug')), isset($_POST['allow_replace']));
+            log_activity('plugin.upload', 'plugin', null, $r['slug'] . ' v' . $r['version'] . ($r['replaced'] ? ' (استبدال v' . ($r['old_version'] ?: '?') . ')' : ''));
+            flash('success', ($r['replaced'] ? 'تم تحديث الإضافة «' : 'تم رفع الإضافة «') . $r['name'] . '» (v' . $r['version'] . ') — ' . ($r['replaced'] ? 'النسخة السابقة محفوظة في مجلد النسخ الاحتياطي. ' : 'فعّلها من القائمة أدناه. ') . 'لم تُفعَّل تلقائياً' . ($r['replaced'] ? ' إن كانت معطّلة.' : '.'));
+            if ($r['warning']) {
+                flash('warn', 'تنبيه توافق: ' . $r['warning']);
             }
         } catch (Throwable $e) {
             flash('error', $e->getMessage());
         }
-        redirect(panel_url('plugins.php'));
-    }
-
-    $slug = post_str('slug');
-    if (!isset($plugins[$slug])) {
-        flash('error', 'الإضافة غير موجودة في مجلد plugins/.');
-        redirect(panel_url('plugins.php'));
-    }
-
-    if ($action === 'activate') {
-        if (!in_array($slug, $active, true)) {
-            $active[] = $slug;
-            set_active_plugins($active);
-            try {
-                require_once $plugins[$slug]['file'];
-                do_action('plugin.activated:' . $slug);
-                do_action('plugin.activated', $slug);
-            } catch (Throwable $e) {
-                error_log("Plugin activate [{$slug}] error: " . $e->getMessage());
-            }
-            log_activity('settings.update', 'plugin', null, 'تفعيل إضافة: ' . $plugins[$slug]['name']);
-            flash('success', 'تم تفعيل الإضافة: ' . $plugins[$slug]['name']);
-        }
-    } elseif ($action === 'deactivate') {
-        $active = array_values(array_filter($active, fn($s) => $s !== $slug));
-        set_active_plugins($active);
-        do_action('plugin.deactivated:' . $slug);
-        do_action('plugin.deactivated', $slug);
-        log_activity('settings.update', 'plugin', null, 'تعطيل إضافة: ' . $plugins[$slug]['name']);
-        flash('success', 'تم تعطيل الإضافة: ' . $plugins[$slug]['name']);
     }
     redirect(panel_url('plugins.php'));
 }
 
-$safeMode = cfg('disable_plugins', false) === true;
-$hasHooksFile = is_file(custom_dir() . '/hooks.php');
-$hasCustomCss = is_file(APP_ROOT . '/assets/css/custom.css');
-$hasCustomJs = is_file(APP_ROOT . '/assets/js/custom.js');
+if ($action === 'remove_plugin') {
+    $slug = post_str('slug');
+    $err = plugin_remove($slug);
+    if ($err) {
+        flash('error', $err);
+    } else {
+        log_activity('plugin.remove', 'plugin', null, $slug);
+        flash('success', 'تم حذف الإضافة (نُقل مجلدها إلى النسخ الاحتياطي، وبقيت إعداداتها وجداولها في قاعدة البيانات).');
+    }
+    redirect(panel_url('plugins.php'));
+}
 
-panel_begin('الإضافات والخطافات', 'plugins');
+if ($action === 'save_placement') {
+    $in = [];
+    foreach ((array)($_POST['zone'] ?? []) as $id => $zone) {
+        if (is_string($id) && isset($GLOBALS['__ext_widgets'][$id])) {
+            $in[$id] = ['zone' => is_string($zone) ? $zone : '', 'order' => (int)(((array)($_POST['order'] ?? []))[$id] ?? 10)];
+        }
+    }
+    ext_widget_save_placements($in);
+    log_activity('plugin.placement', 'plugin', null, 'تحديث مواضع الإضافات في الصفحة الرئيسية');
+    flash('success', 'تم حفظ مواضع الإضافات. حدّث الصفحة الرئيسية لرؤية النتيجة.');
+    redirect(panel_url('plugins.php') . '#placement');
+}
+
+if ($action === 'enable' || $action === 'disable' || $action === 'clear_error') {
+    $slug = post_str('slug');
+    if (!plugin_valid_slug($slug)) {
+        deny('اسم إضافة غير صالح.');
+    }
+    if ($action === 'enable') {
+        $err = plugin_enable($slug);
+        if ($err) {
+            flash('error', $err);
+        } else {
+            log_activity('plugin.enable', 'plugin', null, $slug);
+            flash('success', 'تم تفعيل الإضافة. قد تحتاج لتحديث الصفحة لرؤية أثرها.');
+        }
+    } elseif ($action === 'disable') {
+        plugin_disable($slug);
+        log_activity('plugin.disable', 'plugin', null, $slug);
+        flash('success', 'تم تعطيل الإضافة.');
+    } else {
+        plugin_clear_error($slug);
+        flash('success', 'تم مسح تنبيه الخطأ.');
+    }
+    redirect(panel_url('plugins.php'));
+}
+
+$plugins = plugin_discover(true);
+$active = plugin_active_list();
+$overrides = ext_view_overrides();
+$hasFunctions = is_file(custom_dir() . '/functions.php');
+$hasCss = is_file(custom_dir() . '/assets/custom.css') || is_file(APP_ROOT . '/assets/css/custom.css');
+$hasJs = is_file(custom_dir() . '/assets/custom.js');
+$uploadOn = plugin_upload_enabled();
+$widgets = $GLOBALS['__ext_widgets'];
+$zones = ext_zones();
+$maxUp = (string)ini_get('upload_max_filesize');
+
+panel_begin('الإضافات والتخصيص', 'plugins');
 ?>
-<?php if ($safeMode): ?>
-  <div class="flash flash-warn"><?= icon('alert', 18) ?><span>وضع الطوارئ مفعّل حالياً (<code dir="ltr">disable_plugins = true</code> في <code dir="ltr">config.php</code>) — جميع الإضافات والخطافات متوقفة مؤقتاً.</span></div>
+<?php if (ext_safe_mode()): ?>
+  <div class="flash flash-warn"><?= icon('alert', 18) ?><span><b>الوضع الآمن مفعّل:</b> جميع الإضافات وملف <code dir="ltr">custom/functions.php</code> متوقفة حالياً (من <code dir="ltr">plugins_disabled</code> في config.php أو وجود الملف <code dir="ltr">custom/DISABLE_PLUGINS</code>).</span></div>
 <?php endif; ?>
 
 <section class="panel-card">
-  <div class="card-head"><h3>رفع إضافة جديدة</h3></div>
-  <form method="post" enctype="multipart/form-data" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-    <?= csrf_field() ?><input type="hidden" name="action" value="upload">
-    <input class="in" type="file" name="plugin_file" accept=".php,.zip,application/zip" style="max-width:420px" required>
-    <button class="btn btn-primary" type="submit"><?= icon('upload', 17) ?> رفع الإضافة</button>
-    <small class="hint" style="margin:0">ارفع ملف <code>.php</code> واحد أو حزمة <code>.zip</code> تحتوي على الإضافة.</small>
-  </form>
-</section>
-
-<section class="panel-card flush">
-  <div style="padding:20px 24px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <div class="card-head" style="margin:0"><h3>الإضافات المثبتة في <code dir="ltr">plugins/</code></h3></div>
-    <span class="badge b-green"><?= count($active) ?> مفعّلة من <?= count($plugins) ?></span>
+  <div class="card-head"><h3>الإضافات المثبّتة (<?= count($plugins) ?>)</h3>
+    <span class="muted">واجهة الإضافات: API <?= (int)APP_API_VERSION ?> · النظام v<?= e(APP_VERSION) ?></span>
+    <?php if ($uploadOn): ?><button class="btn btn-primary" type="button" data-plg-upload=""><?= icon('upload', 17) ?> رفع إضافة جديدة</button><?php endif; ?>
   </div>
-  <?php if ($plugins): ?>
+  <?php if (!$uploadOn): ?>
+    <p class="hint" style="margin-bottom:12px">رفع الإضافات من اللوحة معطَّل (إعداد <code dir="ltr">plugin_upload</code> في config.php أو إضافة ZipArchive غير متوفرة). انسخ مجلد الإضافة إلى <code dir="ltr">custom/plugins/</code> يدوياً.</p>
+  <?php endif; ?>
+  <?php if (!$plugins): ?>
+    <?= empty_state($uploadOn ? 'لا توجد إضافات بعد. اضغط «رفع إضافة جديدة» وأرفق ملف ZIP للإضافة.' : 'لا توجد إضافات. انسخ مجلد الإضافة إلى custom/plugins/ ثم حدّث هذه الصفحة.', 'inbox') ?>
+  <?php else: ?>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>الإضافة</th><th>الوصف</th><th>الإصدار</th><th>الحالة</th><th class="t-end">إجراء</th></tr></thead>
+    <thead><tr><th>الإضافة</th><th>الإصدار</th><th>الحالة</th><th class="t-end">إجراء</th></tr></thead>
     <tbody>
-    <?php foreach ($plugins as $slug => $p): $isOn = in_array($slug, $active, true); ?>
+    <?php foreach ($plugins as $slug => $p):
+        $isActive = in_array($slug, $active, true);
+        $why = plugin_incompat_reason($p);
+        $errInfo = plugin_error_info($slug);
+    ?>
       <tr>
         <td>
-          <b><?= e($p['name']) ?></b>
-          <small class="t-sub" dir="ltr" style="text-align:right"><?= e($slug) ?><?= $p['author'] ? ' · ' . e($p['author']) : '' ?></small>
+          <b><?= e($p['name']) ?></b> <small class="muted" dir="ltr">(<?= e($slug) ?>)</small>
+          <?php if ($p['description'] !== ''): ?><div class="muted"><?= e($p['description']) ?></div><?php endif; ?>
+          <?php if ($p['author'] !== ''): ?><small class="muted">بواسطة <?= e($p['author']) ?></small><?php endif; ?>
+          <?php if ($why): ?><div class="flash flash-error" style="margin-top:8px"><span><?= e($why) ?></span></div><?php endif; ?>
+          <?php if ($errInfo): ?>
+            <div class="flash flash-warn" style="margin-top:8px"><span><b>آخر خطأ (<?= e(time_ago($errInfo['at'] ?? '')) ?>):</b> <span dir="ltr"><?= e((string)($errInfo['msg'] ?? '')) ?></span></span>
+              <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="clear_error"><input type="hidden" name="slug" value="<?= e($slug) ?>"><button class="btn btn-ghost" type="submit">مسح</button></form>
+            </div>
+          <?php endif; ?>
         </td>
-        <td><?= e($p['description'] ?: '—') ?></td>
-        <td dir="ltr" style="text-align:right"><?= e($p['version']) ?></td>
-        <td><?= $isOn ? '<span class="badge b-green">مفعّلة</span>' : '<span class="badge b-gray">معطّلة</span>' ?></td>
+        <td dir="ltr"><?= e($p['version']) ?><br><small class="muted">API <?= (int)$p['requires_api'] ?></small></td>
+        <td><?= $isActive ? '<span class="badge b-green">مفعّلة</span>' : '<span class="badge b-gray">معطّلة</span>' ?></td>
         <td class="t-end">
-          <form method="post" class="inline">
-            <?= csrf_field() ?>
-            <input type="hidden" name="slug" value="<?= e($slug) ?>">
-            <?php if ($isOn): ?>
-              <input type="hidden" name="action" value="deactivate">
-              <button class="btn btn-warn" style="padding:6px 14px;font-size:13px" type="submit">تعطيل</button>
+          <div class="row-actions">
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="slug" value="<?= e($slug) ?>">
+            <?php if ($isActive): ?>
+              <button class="btn btn-soft" type="submit" name="action" value="disable">تعطيل</button>
             <?php else: ?>
-              <input type="hidden" name="action" value="activate">
-              <button class="btn btn-primary" style="padding:6px 14px;font-size:13px" type="submit">تفعيل</button>
+              <button class="btn btn-primary" type="submit" name="action" value="enable"<?= $why ? ' disabled' : '' ?>>تفعيل</button>
             <?php endif; ?>
           </form>
+          <?php if ($uploadOn): ?><button class="ib" type="button" title="رفع نسخة محدّثة من هذه الإضافة" aria-label="تحديث الإضافة" data-plg-upload="<?= e($slug) ?>"><?= icon('upload', 16) ?></button><?php endif; ?>
+          <?php if (!$isActive): ?>
+            <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="remove_plugin"><input type="hidden" name="slug" value="<?= e($slug) ?>">
+              <button class="ib danger" type="submit" title="حذف الإضافة" aria-label="حذف الإضافة" data-confirm="حذف الإضافة «<?= e($p['name']) ?>»؟ يُنقل مجلدها إلى النسخ الاحتياطي وتبقى إعداداتها وبياناتها في قاعدة البيانات."><?= icon('trash', 16) ?></button></form>
+          <?php endif; ?>
+          </div>
         </td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table></div>
-  <?php else: ?>
-    <div class="empty-p"><?= icon('grid', 44) ?><p>لا توجد إضافات داخل المجلد <code dir="ltr">plugins/</code> بعد.</p></div>
   <?php endif; ?>
 </section>
 
-<div class="grid-2">
-  <section class="panel-card">
-    <div class="card-head"><h3>ملفات التخصيص المحمية من التحديث</h3></div>
-    <table class="table table-compact">
-      <tbody>
-        <tr><td><code dir="ltr">plugins/</code></td><td>مجلد الإضافات المستقلة</td><td class="t-end"><span class="badge b-green">محمي</span></td></tr>
-        <tr><td><code dir="ltr">custom/hooks.php</code></td><td>ملف الخطافات السريع</td><td class="t-end"><?= $hasHooksFile ? '<span class="badge b-green">موجود</span>' : '<span class="badge b-gray">غير منشأ</span>' ?></td></tr>
-        <tr><td><code dir="ltr">assets/css/custom.css</code></td><td>تنسيقات CSS المخصصة</td><td class="t-end"><?= $hasCustomCss ? '<span class="badge b-green">موجود</span>' : '<span class="badge b-gray">غير منشأ</span>' ?></td></tr>
-        <tr><td><code dir="ltr">assets/js/custom.js</code></td><td>أكواد JS المخصصة للواجهة</td><td class="t-end"><?= $hasCustomJs ? '<span class="badge b-green">موجود</span>' : '<span class="badge b-gray">غير منشأ</span>' ?></td></tr>
-      </tbody>
-    </table>
-    <p class="hint" style="margin-top:12px">جميع المسارات أعلاه لا تُمس عند تثبيت تحديثات النظام، وتدخل تلقائياً في النسخ الاحتياطية.</p>
-  </section>
+<section class="panel-card" id="placement">
+  <div class="card-head"><h3>مواضع الإضافات في الصفحة الرئيسية</h3>
+    <a class="btn btn-ghost" href="<?= e(url('index.php') . '?ext_zones=1') ?>" target="_blank" rel="noopener"><?= icon('external', 16) ?> معاينة المواضع على الموقع</a>
+  </div>
+  <?php if (!$widgets): ?>
+    <p class="hint">لا توجد إضافات مفعّلة تعرض ودجتات في الصفحة الرئيسية حالياً. الإضافة التي تسجّل ودجتاً عبر <code dir="ltr">register_widget()</code> تظهر هنا فتختار مكانها وترتيبها دون لمس الكود (انظر <code dir="ltr">docs/HOOKS.md</code>). اختياراتك محفوظة في قاعدة البيانات فلا تضيع عند تحديث النظام أو الإضافة.</p>
+  <?php else: ?>
+    <?php
+      // خريطة مبسّطة للصفحة الرئيسية: مواضع بعرض كامل، ثم عمود أخبار + شريط جانبي، ثم مواضع بعرض كامل
+      $zonePlaced = [];
+      foreach ($widgets as $wid => $w) {
+          $pz = ext_widget_placement($wid)['zone'];
+          if ($pz !== '') { $zonePlaced[$pz][] = (string)($w['opts']['title'] ?? $wid); }
+      }
+      $pre = $main = $side = $post = [];
+      $seenCols = false;
+      foreach ($zones as $zk => $z) {
+          if ($z['area'] === 'main') { $main[$zk] = $z; $seenCols = true; }
+          elseif ($z['area'] === 'side') { $side[$zk] = $z; $seenCols = true; }
+          elseif ($seenCols) { $post[$zk] = $z; }
+          else { $pre[$zk] = $z; }
+      }
+      $box = function (string $zk, array $z) use ($zonePlaced): string {
+          $h = '<div class="zm-box"><b>' . e($z['label']) . '</b><small dir="ltr">' . e($zk) . '</small>';
+          foreach ($zonePlaced[$zk] ?? [] as $t) { $h .= '<span class="zm-chip">' . e($t) . '</span>'; }
+          return $h . '</div>';
+      };
+    ?>
+    <div class="zone-map" aria-label="خريطة مواضع الصفحة الرئيسية">
+      <?php foreach ($pre as $zk => $z) echo $box($zk, $z); ?>
+      <?php if ($main || $side): ?>
+      <div class="zm-cols">
+        <div class="zm-main"><?php foreach ($main as $zk => $z) echo $box($zk, $z); ?></div>
+        <div class="zm-side"><?php foreach ($side as $zk => $z) echo $box($zk, $z); ?></div>
+      </div>
+      <?php endif; ?>
+      <?php foreach ($post as $zk => $z) echo $box($zk, $z); ?>
+    </div>
 
-  <section class="panel-card">
-    <div class="card-head"><h3>مرجع سريع للمطور</h3></div>
-    <p class="hint" style="line-height:1.9">
-      • أضف إضافتك برفع ملف <code dir="ltr">.php</code> أو <code dir="ltr">.zip</code> من الأعلى.<br>
-      • أضف صفحة عامة عبر <code dir="ltr">addon.php?page=slug</code> وخطاف <code dir="ltr">front.addon_page:slug</code>.<br>
-      • أضف صفحة لوحة عبر <code dir="ltr">admin/addon.php?page=slug</code> وخطاف <code dir="ltr">panel.addon_page:slug</code>.<br>
-      • في حالات الطوارئ لتعطيل كل الإضافات أضف <code dir="ltr">'disable_plugins' =&gt; true</code> داخل <code dir="ltr">includes/config.php</code>.
-    </p>
-  </section>
-</div>
+    <form method="post" style="margin-top:18px"><?= csrf_field() ?><input type="hidden" name="action" value="save_placement">
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>الودجت</th><th>الموضع في الصفحة الرئيسية</th><th style="width:110px">الترتيب</th></tr></thead>
+        <tbody>
+        <?php foreach ($widgets as $wid => $w):
+            $pl = ext_widget_placement($wid);
+            $own = (string)($w['owner'] ?? '');
+            $ownName = $own === 'functions.php' ? 'custom/functions.php' : (string)($plugins[$own]['name'] ?? $own);
+        ?>
+          <tr>
+            <td><b><?= e((string)($w['opts']['title'] ?? $wid)) ?></b> <small class="muted" dir="ltr">(<?= e($wid) ?>)</small>
+              <?php if (!empty($w['opts']['description'])): ?><div class="muted"><?= e((string)$w['opts']['description']) ?></div><?php endif; ?>
+              <small class="muted">من: <?= e($ownName) ?></small></td>
+            <td>
+              <select class="in" name="zone[<?= e($wid) ?>]" aria-label="الموضع">
+                <option value=""<?= $pl['zone'] === '' ? ' selected' : '' ?>>— مخفي (لا يظهر) —</option>
+                <?php foreach ($zones as $zk => $z): ?>
+                  <option value="<?= e($zk) ?>"<?= $pl['zone'] === $zk ? ' selected' : '' ?>><?= e($z['label']) ?> — <?= e($zk) ?></option>
+                <?php endforeach; ?>
+              </select>
+              <?php if ($pl['source'] === 'default' && $pl['zone'] !== ''): ?><small class="muted">موضع افتراضي من الإضافة</small><?php endif; ?>
+              <?php if ($pl['source'] === 'default' && $pl['zone'] === ''): ?><small class="muted">لم يُحدَّد موضع بعد — الودجت غير ظاهر</small><?php endif; ?>
+            </td>
+            <td><input class="in" type="number" name="order[<?= e($wid) ?>]" value="<?= (int)$pl['order'] ?>" min="-999" max="999" aria-label="الترتيب"></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+      <p class="hint">الترتيب الأصغر يظهر أولاً داخل الموضع الواحد. اختياراتك تبقى محفوظة حتى لو عطّلت الإضافة مؤقتاً أو حدّثت النظام.</p>
+      <div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" type="submit">حفظ المواضع</button></div>
+    </form>
+  <?php endif; ?>
+</section>
+
+<section class="panel-card">
+  <div class="card-head"><h3>تخصيصات العميل (محفوظة عند التحديث)</h3></div>
+  <ul class="timeline">
+    <li><span class="dot"></span><div><b>custom/functions.php</b> — <?= $hasFunctions ? 'موجود ويُحمَّل' : 'غير موجود (اختياري)' ?></div></li>
+    <li><span class="dot"></span><div><b>أنماط الموقع</b> (custom/assets/custom.css أو assets/css/custom.css) — <?= $hasCss ? 'موجودة' : 'غير موجودة' ?></div></li>
+    <li><span class="dot"></span><div><b>سكربت الموقع</b> (custom/assets/custom.js) — <?= $hasJs ? 'موجود' : 'غير موجود' ?></div></li>
+    <li><span class="dot"></span><div><b>تجاوزات القوالب</b> (custom/views/partials/) — <?= $overrides ? e(implode('، ', $overrides)) : 'لا يوجد' ?></div></li>
+  </ul>
+  <?php if ($overrides): ?>
+    <div class="flash flash-warn"><?= icon('alert', 18) ?><span>تجاوز القوالب يعني أن نسختك لا تتلقى تحسينات الأصل تلقائياً. بعد كل تحديث للنظام راجع الفروقات (انظر docs/EXTENDING.md)، أو استبدله بخطافات.</span></div>
+  <?php endif; ?>
+</section>
+
+<?php if (!empty($GLOBALS['__hook_errors'])): ?>
+<section class="panel-card">
+  <div class="card-head"><h3>أخطاء الخطافات في هذا الطلب</h3></div>
+  <ul class="timeline"><?php foreach (array_slice($GLOBALS['__hook_errors'], 0, 10) as $m): ?><li><span class="dot"></span><div dir="ltr"><?= e($m) ?></div></li><?php endforeach; ?></ul>
+</section>
+<?php endif; ?>
+
+<section class="panel-card">
+  <div class="card-head"><h3>ملاحظات أمنية</h3></div>
+  <p class="muted">الإضافة هي شيفرة PHP تعمل بكامل صلاحيات الموقع، فارفع الإضافات من مصدر موثوق فقط. يتطلب الرفع كلمة مرور المدير، ويُفحص الملف (مسارات آمنة، لا روابط رمزية، لا ملفات خادم، وفحص صياغة PHP) ولا تُفعَّل الإضافة تلقائياً بعد الرفع. إن تعطّل الموقع بسبب إضافة، أنشئ ملفاً فارغاً باسم <code dir="ltr">custom/DISABLE_PLUGINS</code> لإيقافها كلها مؤقتاً. الإضافة التي تسبب خطأً قاتلاً تُعطَّل تلقائياً. لمنع الرفع من اللوحة كلياً ضع <code dir="ltr">'plugin_upload' =&gt; false</code> في config.php.</p>
+</section>
+
+<?php if ($uploadOn): ?>
+<dialog class="modal" id="plg-upload-modal" onclick="if(event.target===this)this.close()">
+  <form method="post" enctype="multipart/form-data" class="modal-body">
+    <?= csrf_field() ?><input type="hidden" name="action" value="upload_plugin">
+    <div class="modal-head">
+      <h3 id="plg-upload-title">رفع إضافة جديدة</h3>
+      <button type="button" class="ib" onclick="this.closest('dialog').close()" aria-label="إغلاق"><?= icon('close', 18) ?></button>
+    </div>
+    <label class="lbl" for="plg-zip">ملف الإضافة (ZIP)</label>
+    <input class="in" id="plg-zip" type="file" name="plugin_zip" accept=".zip,application/zip" required>
+    <p class="hint">يجب أن يحوي الملف <code dir="ltr">plugin.php</code> بترويسة <code dir="ltr">Plugin Name:</code> في جذره أو داخل مجلد واحد. الحد الأقصى في هذا الخادم: <b dir="ltr"><?= e($maxUp) ?></b>.</p>
+    <label class="lbl" for="plg-slug">اسم المجلد <small>(اختياري — يُستنتج من اسم الملف)</small></label>
+    <input class="in" id="plg-slug" dir="ltr" type="text" name="plugin_slug" maxlength="50" placeholder="my-plugin" pattern="[A-Za-z0-9_\-]*" autocomplete="off">
+    <label class="chk"><input type="checkbox" name="allow_replace" id="plg-replace" value="1"><span>استبدال الإضافة المثبّتة بنفس الاسم (تُحفظ النسخة القديمة احتياطياً وتبقى إعدادات الإضافة وبياناتها)</span></label>
+    <label class="lbl" for="plg-pw">كلمة مرور المدير <small>(للتأكيد)</small></label>
+    <input class="in" id="plg-pw" type="password" name="confirm_password" autocomplete="current-password" required>
+    <div class="modal-foot">
+      <button class="btn btn-primary" type="submit"><?= icon('upload', 16) ?> رفع الإضافة</button>
+      <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(function () {
+  var dlg = document.getElementById('plg-upload-modal');
+  if (!dlg) return;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-plg-upload]');
+    if (!b) return;
+    var slug = b.getAttribute('data-plg-upload') || '';
+    document.getElementById('plg-slug').value = slug;
+    document.getElementById('plg-replace').checked = slug !== '';
+    document.getElementById('plg-upload-title').textContent = slug ? 'تحديث الإضافة: ' + slug : 'رفع إضافة جديدة';
+    dlg.showModal();
+  });
+})();
+</script>
+<?php endif; ?>
 <?php panel_end(); ?>

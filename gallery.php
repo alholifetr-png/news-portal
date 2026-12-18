@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : gallery.php
+ *  Description : معرض الصور وألبوماته
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -20,7 +31,7 @@ $albums = array_values(array_filter($albums, fn($a) => (int)$a['photos_count'] >
 $page_title = $album ? $album['name'] : 'مكتبة الصور';
 $meta_desc = $album['description'] ?? 'معرض الصور والألبومات';
 $nav_active = 'gallery';
-require APP_ROOT . '/includes/partials/front_header.php';
+require ext_partial('front_header.php');
 ?>
 <div class="page-hero">
   <div class="container">
@@ -60,4 +71,4 @@ require APP_ROOT . '/includes/partials/front_header.php';
     <?= empty_state('لا توجد صور بعد.', 'image') ?>
   <?php endif; ?>
 </div>
-<?php require APP_ROOT . '/includes/partials/front_footer.php'; ?>
+<?php require ext_partial('front_footer.php'); ?>

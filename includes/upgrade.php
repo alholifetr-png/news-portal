@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/upgrade.php
+ *  Description : ترقية هيكل قاعدة البيانات تلقائياً
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function schema_col_exists(string $table, string $col): bool
@@ -110,9 +121,7 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        if ($ver < 6) {
-            $pdo->exec("CREATE TABLE IF NOT EXISTS match_votes (match_id VARCHAR(64) PRIMARY KEY, home_votes INT NOT NULL DEFAULT 0, draw_votes INT NOT NULL DEFAULT 0, away_votes INT NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL){$eng}");
-        }
+        // (الخطوة 6 كانت لجدول تصويت قديم وأُلغيت)
 
         if ($ver < 7) {
             if (!schema_col_exists('categories', 'link_url')) {

@@ -1,0 +1,141 @@
+<?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : tools/headers.map.php
+ *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
+declare(strict_types=1);
+
+/**
+ * وصف كل ملف يُوضع في ترويسته التعريفية (يستعمله: php tools/release.php stamp).
+ * مفتاح غير موجود هنا ⇒ يرفض الأمر stamp ويطلب إضافة وصف له (حتى لا يبقى ملف بلا ترويسة).
+ */
+return [
+    // الجذر
+    'index.php'        => 'الصفحة الرئيسية للموقع',
+    'article.php'      => 'صفحة الخبر',
+    'category.php'     => 'صفحة التصنيف',
+    'tag.php'          => 'صفحة الوسم',
+    'author.php'       => 'صفحة الكاتب',
+    'search.php'       => 'صفحة البحث',
+    'gallery.php'      => 'معرض الصور وألبوماته',
+    'videos.php'       => 'مكتبة الفيديو وألبوماتها',
+    'video.php'        => 'صفحة الفيديو',
+    'ext.php'          => 'صفحات الموقع التي تسجّلها الإضافات',
+    'login.php'        => 'تسجيل دخول الفريق والمدير',
+    'logout.php'       => 'تسجيل الخروج (POST + CSRF)',
+    'forgot.php'       => 'طلب استعادة كلمة المرور',
+    'reset.php'        => 'تعيين كلمة مرور جديدة',
+    'rss.php'          => 'خلاصة RSS',
+    'sitemap.php'      => 'خريطة الموقع XML',
+    'robots.php'       => 'robots.txt الديناميكي',
+    'manifest.php'     => 'ملف PWA manifest',
+    'sw.js'            => 'Service Worker (تخزين مؤقت للأصول)',
+    '.htaccess'        => 'قواعد الاستضافة: روابط جميلة وحماية الملفات الحساسة',
+    '.htaccess.dist'   => 'نسخة قواعد الاستضافة الحديثة (للمقارنة مع .htaccess)',
+
+    // لوحات التحكم (نقاط الدخول)
+    'admin/index.php'        => 'لوحة المدير: لوحة المعلومات',
+    'admin/news.php'         => 'لوحة المدير: قائمة الأخبار',
+    'admin/news_edit.php'    => 'لوحة المدير: محرر الخبر',
+    'admin/media.php'        => 'لوحة المدير: مكتبة الصور',
+    'admin/albums.php'       => 'لوحة المدير: ألبومات الصور',
+    'admin/videos.php'       => 'لوحة المدير: مكتبة الفيديو',
+    'admin/video_albums.php' => 'لوحة المدير: ألبومات الفيديو',
+    'admin/categories.php'   => 'لوحة المدير: التصنيفات',
+    'admin/users.php'        => 'لوحة المدير: المستخدمون',
+    'admin/activity.php'     => 'لوحة المدير: سجل النشاط',
+    'admin/updates.php'      => 'لوحة المدير: التحديثات والنسخ الاحتياطي',
+    'admin/settings.php'     => 'لوحة المدير: إعدادات الموقع',
+    'admin/profile.php'      => 'لوحة المدير: الملف الشخصي',
+    'admin/plugins.php'      => 'لوحة المدير: الإضافات (رفع وتفعيل ومواضع)',
+    'admin/ext.php'          => 'لوحة المدير: صفحات الإضافات',
+    'staff/index.php'        => 'لوحة الفريق: لوحة المعلومات',
+    'staff/news.php'         => 'لوحة الفريق: الأخبار',
+    'staff/news_edit.php'    => 'لوحة الفريق: محرر الخبر',
+    'staff/media.php'        => 'لوحة الفريق: مكتبة الصور',
+    'staff/albums.php'       => 'لوحة الفريق: ألبومات الصور',
+    'staff/videos.php'       => 'لوحة الفريق: مكتبة الفيديو',
+    'staff/video_albums.php' => 'لوحة الفريق: ألبومات الفيديو',
+    'staff/profile.php'      => 'لوحة الفريق: الملف الشخصي',
+    'staff/ext.php'          => 'لوحة الفريق: صفحات الإضافات',
+
+    // الواجهات البرمجية
+    'api/upload.php' => 'API رفع الصور والملفات',
+    'api/media.php'  => 'API مكتبة الوسائط',
+
+    // النواة
+    'includes/bootstrap.php'       => 'الإقلاع: تحميل النواة والإعدادات والجلسة والإضافات',
+    'includes/version.php'         => 'هوية النظام ورقم الإصدار وإعدادات التحديث',
+    'includes/config.sample.php'   => 'نموذج ملف الإعدادات config.php',
+    'includes/helpers.php'         => 'دوال مساعدة عامة (روابط، تواريخ، تنسيق)',
+    'includes/hooks.php'           => 'نظام الخطافات (Actions/Filters) للإضافات',
+    'includes/extend.php'          => 'طبقة الامتدادات: custom/ والإضافات وصفحاتها وأصولها',
+    'includes/widgets.php'         => 'مواضع الإضافات (Zones) والودجتات في الصفحة الرئيسية',
+    'includes/plugin_manager.php'  => 'رفع الإضافات من اللوحة واستبدالها وحذفها',
+    'includes/db.php'              => 'قاعدة البيانات (MySQL/SQLite) والإعدادات',
+    'includes/upgrade.php'         => 'ترقية هيكل قاعدة البيانات تلقائياً',
+    'includes/auth.php'            => 'الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط',
+    'includes/sanitize.php'        => 'تنقية HTML بقائمة بيضاء',
+    'includes/upload.php'          => 'رفع الصور والفيديو ومعالجتها',
+    'includes/repo.php'            => 'استعلامات الأخبار والتصنيفات والوسائط',
+    'includes/view.php'            => 'مكوّنات العرض (بطاقات الأخبار، الإعلانات…)',
+    'includes/panel.php'           => 'هيكل لوحات التحكم والقائمة الجانبية',
+    'includes/mail.php'            => 'إرسال البريد (SMTP/mail)',
+    'includes/cache.php'           => 'التخزين المؤقت',
+    'includes/icons.php'           => 'مكتبة الأيقونات SVG',
+    'includes/demo.php'            => 'المحتوى التجريبي',
+    'includes/updater.php'         => 'التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات',
+    'includes/.htaccess'           => 'منع الوصول المباشر عبر المتصفح',
+    'includes/partials/front_header.php' => 'قالب رأس الموقع',
+    'includes/partials/front_footer.php' => 'قالب ذيل الموقع',
+    'includes/partials/theme_boot.php'   => 'تهيئة الوضع الليلي قبل الرسم',
+
+    // صفحات اللوحة (المنطق)
+    'includes/pages/index.php'        => 'صفحة لوحة المعلومات',
+    'includes/pages/news.php'         => 'صفحة قائمة الأخبار',
+    'includes/pages/news_edit.php'    => 'صفحة محرر الخبر',
+    'includes/pages/media.php'        => 'صفحة مكتبة الصور',
+    'includes/pages/albums.php'       => 'صفحة ألبومات الصور',
+    'includes/pages/videos.php'       => 'صفحة مكتبة الفيديو',
+    'includes/pages/video_albums.php' => 'صفحة ألبومات الفيديو',
+    'includes/pages/categories.php'   => 'صفحة التصنيفات',
+    'includes/pages/users.php'        => 'صفحة المستخدمين',
+    'includes/pages/activity.php'     => 'صفحة سجل النشاط',
+    'includes/pages/updates.php'      => 'صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات',
+    'includes/pages/settings.php'     => 'صفحة إعدادات الموقع',
+    'includes/pages/profile.php'      => 'صفحة الملف الشخصي',
+    'includes/pages/plugins.php'      => 'صفحة الإضافات: رفع/تفعيل/حذف وتحديد المواضع',
+    'includes/pages/ext.php'          => 'صفحات اللوحة التي تسجّلها الإضافات',
+
+    // الأصول
+    'assets/css/site.css'   => 'أنماط الموقع العام',
+    'assets/css/extras.css' => 'أنماط إضافية للموقع (التواصل، مواضع الإضافات)',
+    'assets/css/panel.css'  => 'أنماط لوحات التحكم',
+    'assets/css/login.css'  => 'أنماط صفحات الدخول',
+    'assets/js/site.js'     => 'سكربت الموقع العام',
+    'assets/js/panel.js'    => 'سكربت لوحات التحكم',
+
+    // قاعدة البيانات والتنصيب
+    'database/schema.sql'            => 'هيكل قاعدة بيانات MySQL/MariaDB',
+    'database/.htaccess'             => 'منع الوصول المباشر لمجلد قاعدة البيانات',
+    'install/index.php'              => 'المثبّت التلقائي (احذفه بعد التنصيب)',
+    'install/schema_sqlite.sql'      => 'هيكل قاعدة بيانات SQLite',
+    'install/.htaccess'              => 'حماية مجلد التنصيب',
+
+    // مجلدات النظام
+    'cache/.htaccess'          => 'منع الوصول المباشر للتخزين المؤقت',
+    'cache/backups/.htaccess'  => 'منع الوصول المباشر للنسخ الاحتياطية',
+    'uploads/.htaccess'        => 'منع تنفيذ PHP داخل الرفوعات',
+    'custom/.htaccess'         => 'منع تنفيذ/تحميل PHP داخل custom/ مباشرة',
+
+    // أدوات المطوّر
+    'tools/release.php' => 'أداة الإصدار: build / sign / keygen / stamp / check',
+    'tools/headers.map.php' => 'أوصاف الملفات المستعملة في الترويسات التعريفية',
+];

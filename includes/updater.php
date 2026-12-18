@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/updater.php
+ *  Description : التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 /* ============================================================
@@ -7,7 +18,9 @@ declare(strict_types=1);
 
 function updater_backups_dir(): string
 {
-    $dir = APP_ROOT . '/cache/backups';
+    // الأفضل ضبط 'backup_dir' في config.php على مسار خارج مجلد الويب (النسخ تحوي قاعدة البيانات كاملة)
+    $cfgDir = trim((string)cfg('backup_dir', ''));
+    $dir = $cfgDir !== '' ? rtrim($cfgDir, '/\\') : APP_ROOT . '/cache/backups';
     if (!is_dir($dir)) {
         @mkdir($dir, 0755, true);
     }
@@ -42,7 +55,8 @@ function updater_pubkey_bytes(): ?string
     if (!defined('APP_UPDATE_PUBKEY') || !function_exists('sodium_crypto_sign_verify_detached')) {
         return null;
     }
-    $pubStr = trim((string)APP_UPDATE_PUBKEY);
+    // 'update_pubkey' في config.php يتغلّب على الثابت (فلا يضيع ضبط الموزّع عند استبدال version.php بالتحديث)
+    $pubStr = trim((string)cfg('update_pubkey', '')) !== '' ? trim((string)cfg('update_pubkey', '')) : trim((string)APP_UPDATE_PUBKEY);
     if ($pubStr === '') {
         return null;
     }
@@ -60,6 +74,7 @@ function updater_verify_signature(string $zipPath, ?string $sigContent): void
 {
     $pub = updater_pubkey_bytes();
     if ($pub === null) {
+        // الفشل المغلق: لا يُسمح بتثبيت حزمة غير موثّقة إلا بإذن صريح في config.php ('allow_unsigned_updates' => true)
         if (cfg('allow_unsigned_updates', false) === true) {
             return;
         }
@@ -91,6 +106,7 @@ function updater_verify_signature(string $zipPath, ?string $sigContent): void
     }
 }
 
+/** يسمح فقط بروابط https لنطاقات GitHub المعروفة (يمنع SSRF وتسريب التوكن لمضيف آخر). */
 function updater_url_allowed(string $url): bool
 {
     $p = parse_url($url);
@@ -311,14 +327,26 @@ function updater_is_protected(string $rel): bool
     if (updater_is_excluded($rel)) {
         return true;
     }
-    // حماية ملفات العميل المخصصة والإضافات من الاستبدال عند التحديث
-    if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css' || $rel === 'assets/js/custom.js') {
+    if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css') {
         return true;
     }
-    foreach (['plugins/', 'custom/'] as $pre) {
-        if ($rel === rtrim($pre, '/') || strpos($rel, $pre) === 0) {
+    // مسارات إضافية يحميها العميل بنفسه: 'update_protect' => ['assets/img/logo.png', 'my-folder/'] في config.php
+    foreach ((array)cfg('update_protect', []) as $pr) {
+        $pr = ltrim(str_replace('\\', '/', (string)$pr), '/');
+        if ($pr === '' || strpos($pr, '..') !== false) {
+            continue;
+        }
+        if ($rel === $pr || (substr($pr, -1) === '/' && strpos($rel, $pr) === 0)) {
             return true;
         }
+    }
+    // مجلد custom/ ملك العميل: لا يُستبدل ولا يُحذف أي ملف موجود فيه؛ يُسمح فقط بإنشاء ملفات هيكلية ناقصة
+    if (strpos($rel, 'custom/') === 0 && is_file(APP_ROOT . '/' . $rel)) {
+        return true;
+    }
+    // .htaccess الجذر قد يحوي تعديلات الاستضافة: لا يُستبدل إن وُجد (النسخة الحديثة تصل باسم .htaccess.dist)
+    if ($rel === '.htaccess' && is_file(APP_ROOT . '/.htaccess')) {
+        return true;
     }
     if (preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
         return true;
@@ -332,6 +360,107 @@ function updater_is_protected(string $rel): bool
     return false;
 }
 
+/* ---------- بصمة سلامة الملفات: لاكتشاف تعديل العميل لملفات النظام قبل استبدالها ---------- */
+
+function updater_integrity_path(?string $root = null): string
+{
+    return ($root ?? APP_ROOT) . '/includes/integrity.json';
+}
+
+/** ملفات تتبَّع بصمتها: كل ملفات النظام عدا ما هو خاص بالعميل/الموقع. */
+function updater_is_tracked(string $rel): bool
+{
+    $rel = ltrim(str_replace('\\', '/', $rel), '/');
+    if ($rel === '' || $rel === 'includes/integrity.json' || $rel === 'includes/config.php' || $rel === '.htaccess' || $rel === 'assets/css/custom.css') {
+        return false;
+    }
+    foreach (['uploads/', 'cache/', 'custom/', 'database/data', '.git/', 'node_modules/'] as $pre) {
+        if (strpos($rel, $pre) === 0) {
+            return false;
+        }
+    }
+    return !preg_match('/\.sqlite(-wal|-shm)?$/i', $rel);
+}
+
+/** بصمة SHA-256 للملف؛ نهايات الأسطر تُوحَّد في الملفات النصية حتى لا يغيّرها FTP بوضع ASCII. */
+function updater_file_hash(string $path): ?string
+{
+    if (!is_file($path)) {
+        return null;
+    }
+    $data = (string)file_get_contents($path);
+    if (preg_match('/\.(php|js|css|sql|md|json|html|svg|dist|txt)$/i', $path) || basename($path) === '.htaccess') {
+        $data = str_replace("\r\n", "\n", $data);
+    }
+    return hash('sha256', $data);
+}
+
+/** بصمات الإصدار المثبّت حالياً (أو null إن لم تتوفر، كالإصدارات الأقدم من 1.4.0). */
+function updater_local_integrity(): ?array
+{
+    $f = updater_integrity_path();
+    if (!is_file($f)) {
+        return null;
+    }
+    $d = json_decode((string)file_get_contents($f), true);
+    return is_array($d) && is_array($d['files'] ?? null) ? $d : null;
+}
+
+/**
+ * ملفات النظام التي عدّلها العميل يدوياً بعد التثبيت (بصمتها تخالف بصمة الإصدار المثبّت).
+ * إن مُرِّر $pkgRoot يُقتصر على الملفات التي ستُستبدل فعلاً بمحتوى مختلف من الحزمة.
+ * @return string[]
+ */
+function updater_modified_core_files(?string $pkgRoot = null): array
+{
+    $man = updater_local_integrity();
+    if ($man === null) {
+        return [];
+    }
+    $out = [];
+    foreach ($man['files'] as $rel => $hash) {
+        if (!is_string($rel) || !updater_is_tracked($rel) || updater_is_protected($rel)) {
+            continue;
+        }
+        $local = updater_file_hash(APP_ROOT . '/' . $rel);
+        if ($local === null || $local === $hash) {
+            continue; // محذوف أو سليم
+        }
+        if ($pkgRoot !== null) {
+            $pk = updater_file_hash($pkgRoot . '/' . $rel);
+            if ($pk === null || $pk === $local) {
+                continue; // الحزمة لا تمسّه أو تطابق نسخة العميل
+            }
+        }
+        $out[] = $rel;
+    }
+    sort($out);
+    return $out;
+}
+
+/** ينسخ ملفات النظام المعدَّلة يدوياً إلى custom/_modified_core/<تاريخ> (محمي من التحديث ومشمول بالنسخ الاحتياطي). */
+function updater_preserve_modified(array $rels, string $newVer): ?string
+{
+    if (!$rels) {
+        return null;
+    }
+    $dirName = date('Ymd_His') . '_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_to_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', $newVer);
+    $base = APP_ROOT . '/custom/_modified_core/' . $dirName;
+    foreach ($rels as $rel) {
+        $dest = $base . '/' . $rel;
+        if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
+            throw new RuntimeException('تعذّر حفظ نسخة من ملف عدّلته يدوياً قبل استبداله: ' . $rel);
+        }
+        if (!@copy(APP_ROOT . '/' . $rel, $dest)) {
+            throw new RuntimeException('تعذّر حفظ نسخة من ملف عدّلته يدوياً قبل استبداله: ' . $rel);
+        }
+    }
+    @file_put_contents($base . '/README.txt', "ملفات نظام كنت قد عدّلتها يدوياً، حُفظت هنا قبل أن يستبدلها التحديث (من v" . APP_VERSION . " إلى v{$newVer}).\n"
+        . "لا تعدّل ملفات النظام مباشرة؛ انقل تعديلك إلى custom/ (خطافات/CSS/JS) كما في docs/EXTENDING.md، أو قارن هذه النسخ بالجديدة وادمج ما تحتاجه.\n");
+    return $dirName;
+}
+
+/** يقرأ APP_VERSION من includes/version.php داخل الحزمة المفكوكة (دون تنفيذها). */
 function updater_package_version(string $srcRoot): ?string
 {
     $f = $srcRoot . '/includes/version.php';
@@ -352,6 +481,7 @@ function updater_create_backup(): string
         throw new RuntimeException('مجلد النسخ الاحتياطي غير قابل للكتابة.');
     }
 
+    // لاحقة عشوائية: اسم النسخة غير قابل للتخمين حتى لو لم يمنع السيرفر الوصول لمجلد cache/
     $name = 'backup_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.zip';
     $zipPath = $dir . '/' . $name;
 
@@ -372,6 +502,7 @@ function updater_create_backup(): string
         }
         $full = str_replace('\\', '/', $file->getPathname());
         $rel = ltrim(substr($full, strlen($root)), '/');
+        // بيانات الاتصال بقاعدة البيانات وملف SQLite لا يدخلان في أرشيف الملفات (الأخير يُضاف منفصلاً)
         if (updater_is_excluded($rel) || $rel === 'includes/config.php' || preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
             continue;
         }
@@ -496,6 +627,8 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
     }
 
     $added = [];
+    $preservedDir = null;
+    $modified = [];
     try {
         $zip = new ZipArchive();
         if ($zip->open($pkgZipPath) !== true) {
@@ -546,9 +679,16 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
         if ($newVer === null) {
             throw new RuntimeException('تعذّر تحديد إصدار الحزمة (includes/version.php مفقود أو غير صالح).');
         }
+        // منع هجوم «التخفيض»: إعادة تثبيت إصدار قديم موقّع وفيه ثغرات معروفة
         if (version_compare($newVer, APP_VERSION, '<') && cfg('allow_downgrade', false) !== true) {
             throw new RuntimeException("الحزمة (v{$newVer}) أقدم من الإصدار الحالي (v" . APP_VERSION . ') — تم رفض التخفيض.');
         }
+
+        // حماية تعديلات العميل اليدوية على ملفات النظام: تُحفظ نسخة منها قبل الاستبدال
+        $modified = updater_modified_core_files($srcRoot);
+        $preservedDir = updater_preserve_modified($modified, $newVer);
+
+        do_action('before_update', $newVer, APP_VERSION);
 
         $srcRootNorm = str_replace('\\', '/', (string)realpath($srcRoot));
         $it = new RecursiveIteratorIterator(
@@ -595,12 +735,18 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
             maybe_upgrade_schema();
         }
         cache_flush();
-        if (function_exists('do_action')) {
-            do_action('system.updated', $count, $backupName);
-        }
 
-        return ['backup' => $backupName, 'files_updated' => $count];
+        if ($preservedDir !== null) {
+            try {
+                set_setting('update_preserved', (string)json_encode(['dir' => $preservedDir, 'files' => $modified, 'at' => now(), 'version' => $newVer], JSON_UNESCAPED_UNICODE));
+            } catch (Throwable $e) {
+            }
+        }
+        return ['backup' => $backupName, 'files_updated' => $count, 'preserved_dir' => $preservedDir, 'preserved_files' => $modified];
     } catch (Throwable $e) {
+        if ($preservedDir !== null) {
+            updater_rrmdir(APP_ROOT . '/custom/_modified_core/' . $preservedDir);
+        }
         try {
             updater_restore_from_zip($backupPath, $added);
             cache_flush();
@@ -623,12 +769,13 @@ function updater_download_github(string $url, bool $isText = false): string
     }
     $token = trim((string)setting('github_token', ''));
     $headers = ['Accept: ' . ($isText ? 'application/octet-stream, text/plain' : 'application/octet-stream')];
+    // التوكن يُرسل فقط إلى api.github.com (لا يُرسل لأي مضيف آخر حتى عند التحويل)
     if ($token !== '' && strtolower((string)parse_url($url, PHP_URL_HOST)) === 'api.github.com') {
         $headers[] = 'Authorization: Bearer ' . $token;
     }
     $maxBytes = $isText ? 8192 : 100 * 1048576;
     $progress = static function ($r, $dlTotal, $dlNow) use ($maxBytes) {
-        return ($dlNow > $maxBytes) ? 1 : 0;
+        return ($dlNow > $maxBytes) ? 1 : 0; // مقاطعة التنزيل عند تجاوز الحد
     };
 
     if ($isText) {

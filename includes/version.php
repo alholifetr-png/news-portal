@@ -1,13 +1,32 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/version.php
+ *  Description : هوية النظام ورقم الإصدار وإعدادات التحديث
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 /**
  * هوية النظام وإعدادات التحديث.
- * يحدّث هذا الملف مع كل إصدار؛ لا تعدّله يدوياً إلا لضبط APP_UPDATE_REPO و APP_UPDATE_PUBKEY مرة واحدة.
+ * يُستبدل هذا الملف مع كل تحديث. لضبط مستودع/مفتاح مختلفين بشكل دائم ضع 'update_repo' و 'update_pubkey' في includes/config.php (يتغلّبان على الثوابت أدناه ولا يمسّهما التحديث).
  */
 const APP_NAME = 'نيوز بورتال';
+
 const APP_HOME_URL = 'https://alrase.site';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.4.0';
+
+/**
+ * واجهة الإضافات (Hooks API). يرتفع الرقم فقط عند تغيير يكسر التوافق (حذف خطاف/تغيير توقيعه).
+ * APP_API_MIN = أقدم واجهة ما زال النظام يدعمها؛ إضافة تطلب أقل منها تُعطَّل مع تنبيه.
+ */
+const APP_API_VERSION = 1;
+const APP_API_MIN = 1;
 
 /** مستودع GitHub الذي تُنشر فيه الإصدارات بصيغة owner/repo (يمكن تجاوزه بمفتاح update_repo في config.php). */
 const APP_UPDATE_REPO = 'alholifetr-png/news-portal';

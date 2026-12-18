@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/db.php
+ *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
+ *  Version     : 1.4.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 declare(strict_types=1);
 
 function db_driver(): string
@@ -89,6 +100,7 @@ function db_insert(string $table, array $data): int
     dbq("INSERT INTO {$table} ({$cols}) VALUES ({$ph})", array_values($data));
     $id = (int)db()->lastInsertId();
     cache_flush_for_table($table);
+    do_action('db_inserted', $table, $id, $data);
     return $id;
 }
 
@@ -97,6 +109,7 @@ function db_update(string $table, array $data, string $where, array $params = []
     $set = implode(', ', array_map(fn($c) => "{$c} = ?", array_keys($data)));
     $n = dbq("UPDATE {$table} SET {$set} WHERE {$where}", array_merge(array_values($data), $params))->rowCount();
     cache_flush_for_table($table);
+    do_action('db_updated', $table, $data, $where, $params);
     return $n;
 }
 
@@ -104,6 +117,7 @@ function db_delete(string $table, string $where, array $params = []): int
 {
     $n = dbq("DELETE FROM {$table} WHERE {$where}", $params)->rowCount();
     cache_flush_for_table($table);
+    do_action('db_deleted', $table, $where, $params);
     return $n;
 }
 
@@ -122,7 +136,7 @@ function like_escape(string $s): string
 function settings_defaults(): array
 {
     return [
-        'site_name'         => '',
+        'site_name'         => 'نيوز بورتال',
         'site_tagline'      => '',
         'site_description'  => '',
         'site_url'          => '',
@@ -143,12 +157,6 @@ function settings_defaults(): array
         'social_linkedin'   => '',
         'per_page'          => '12',
         'ticker_enabled'    => '1',
-        'matches_enabled'   => '1',
-        'goal_api_key'      => '',
-        'goal_api_url'      => '',
-        'goal_api_team_id'  => '',
-        'tsdb_api_key'      => '123',
-        'trophies_list'     => '',
         'max_image_mb'      => '8',
         'max_video_mb'      => '200',
         'demo_ids'          => '',
@@ -164,7 +172,6 @@ function settings_defaults(): array
         'ad_sidebar'        => '',
         'ad_sidebar_on'     => '1',
         'onesignal_app_id'  => '',
-        'active_plugins'    => '[]',
         'schema_version'    => '1',
         'has_fulltext'      => '0',
     ];
