@@ -163,20 +163,40 @@ function plugin_zip_scan(ZipArchive $zip): array
         throw new RuntimeException('ملف ZIP لا يحتوي ملفات.');
     }
 
-    if (isset($files['plugin.php'])) {
-        return ['', '', $files];
-    }
-    $tops = [];
+    // أقرب plugin.php إلى الجذر (حتى 3 مستويات): يدعم الجذر مباشرة، ومجلداً واحداً، ومجلداً داخل مجلد (GitHub/ضغط يدوي)
+    $best = null;
     foreach (array_keys($files) as $n) {
-        $tops[explode('/', $n)[0]] = true;
-    }
-    if (count($tops) === 1) {
-        $dir = (string)array_key_first($tops);
-        if (isset($files[$dir . '/plugin.php'])) {
-            return [$dir . '/', $dir, $files];
+        $parts = explode('/', $n);
+        if (strtolower((string)end($parts)) === 'plugin.php' && count($parts) <= 4) {
+            if ($best === null || count($parts) < count(explode('/', $best))) {
+                $best = $n;
+            }
         }
     }
-    throw new RuntimeException('لم يُعثر على الملف الرئيسي plugin.php في جذر الحزمة أو داخل مجلد واحد فيها.');
+    if ($best !== null) {
+        $dir = dirname($best);
+        if ($dir === '.') {
+            return ['', '', $files, 'plugin.php'];
+        }
+        return [$dir . '/', basename($dir), $files, 'plugin.php'];
+    }
+    // لا plugin.php: إن وُجد ملف PHP واحد فقط يحمل ترويسة «Plugin Name:» اعتُمد ملفاً رئيسياً وسُمّي plugin.php عند التثبيت
+    $cands = [];
+    foreach ($files as $n => $idx) {
+        $parts = explode('/', $n);
+        if (count($parts) <= 4 && preg_match('/\.php$/i', $n)) {
+            $head = (string)$zip->getFromIndex($idx, 4096);
+            if (preg_match('/^[ \t\/*#@]*Plugin Name[ \t]*:/mi', $head)) {
+                $cands[] = $n;
+            }
+        }
+    }
+    if (count($cands) === 1) {
+        $dir = dirname($cands[0]);
+        return [$dir === '.' ? '' : $dir . '/', $dir === '.' ? '' : basename($dir), $files, basename($cands[0])];
+    }
+    $seen = array_slice(array_keys($files), 0, 8);
+    throw new RuntimeException('لم يُعثر على الملف الرئيسي plugin.php داخل الحزمة (أو ملف PHP واحد بترويسة «Plugin Name:»). الملفات الموجودة في حزمتك: ' . implode(' ، ', $seen) . (count($files) > 8 ? ' …' : '') . '. إن كانت هذه إضافة بنمط ووردبريس أو بملف رئيسي باسم آخر فلا تعمل هنا؛ أضف في أعلى ملفها الرئيسي ترويسة «Plugin Name:» (docs/EXTENDING.md).');
 }
 
 /**
@@ -201,7 +221,7 @@ function plugin_install_from_zip(string $zipPath, string $origName, string $slug
 
     $stage = APP_ROOT . '/cache/stage_plg_' . bin2hex(random_bytes(6));
     try {
-        [$prefix, $guess, $files] = plugin_zip_scan($zip);
+        [$prefix, $guess, $files, $mainName] = plugin_zip_scan($zip);
 
         $slug = $slugOverride !== '' ? plugin_slug_from_name($slugOverride) : plugin_slug_from_name($guess !== '' ? $guess : $origName);
         if (!plugin_valid_slug($slug)) {
@@ -221,6 +241,9 @@ function plugin_install_from_zip(string $zipPath, string $origName, string $slug
             $rel = substr($name, strlen($prefix));
             if ($rel === '' || substr($rel, -1) === '/') {
                 continue;
+            }
+            if ($mainName !== 'plugin.php' && $rel === $mainName) {
+                $rel = 'plugin.php'; // الملف الرئيسي باسم آخر ← plugin.php
             }
             $dest = $stage . '/' . $rel;
             if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
@@ -310,7 +333,7 @@ function plugin_install_from_zip(string $zipPath, string $origName, string $slug
         plugin_discover(true);
         do_action('plugin_installed', $slug, $version, $oldVersion);
 
-        return ['slug' => $slug, 'name' => (string)$meta['name'], 'version' => $version, 'old_version' => $oldVersion, 'replaced' => $oldVersion !== null, 'warning' => $warning, 'files' => $count];
+        return ['path' => 'custom/plugins/' . $slug, 'slug' => $slug, 'name' => (string)$meta['name'], 'version' => $version, 'old_version' => $oldVersion, 'replaced' => $oldVersion !== null, 'warning' => $warning, 'files' => $count];
     } finally {
         try {
             $zip->close();
@@ -343,4 +366,87 @@ function plugin_remove(string $slug): ?string
     plugin_discover(true);
     do_action('plugin_removed', $slug);
     return null;
+}
+
+/**
+ * حذف كامل لإضافة بضغطة واحدة: يعطّلها (بعد إطلاق خطاف plugin_uninstall لتنظّف نفسها)، يحذف ملفاتها
+ * (نسخة أمان في مجلد النسخ الاحتياطي)، جداولها plg_<slug>_*، إعداداتها plg.<slug>.*، ومواضعها في الرئيسية.
+ * @return array{tables:int,settings:int,widgets:int}|string  string = رسالة خطأ
+ */
+function plugin_uninstall_full(string $slug)
+{
+    if (!plugin_valid_slug($slug) || !is_dir(plugins_dir() . '/' . $slug)) {
+        return 'الإضافة غير موجودة.';
+    }
+    // الإضافة المفعّلة محمَّلة الآن: نترك لها فرصة التنظيف الخاص، ونحصي ودجتاتها
+    $widgetIds = [];
+    if (plugin_is_active($slug)) {
+        foreach ($GLOBALS['__ext_widgets'] as $wid => $w) {
+            if (($w['owner'] ?? null) === $slug) {
+                $widgetIds[] = $wid;
+            }
+        }
+        try {
+            do_action('plugin_uninstall:' . $slug);
+            do_action('plugin_uninstall', $slug);
+        } catch (Throwable $e) {
+        }
+        plugin_disable($slug);
+    }
+    if ($err = plugin_remove($slug)) {
+        return $err;
+    }
+
+    // جداول الإضافة (بادئة plg_<slug>_) مع استثناء جداول إضافة أخرى بادئتها أطول (مثل poll مقابل poll-widget)
+    $prefix = plugin_table($slug, '');
+    $others = [];
+    foreach (array_keys(plugin_discover(true)) as $o) {
+        $p = plugin_table($o, '');
+        if ($o !== $slug && strlen($p) > strlen($prefix) && strpos($p, $prefix) === 0) {
+            $others[] = $p;
+        }
+    }
+    $names = db_driver() === 'sqlite'
+        ? array_column(db_all("SELECT name FROM sqlite_master WHERE type = 'table'"), 'name')
+        : array_map(fn($r) => (string)array_values($r)[0], db_all('SHOW TABLES'));
+    $tables = 0;
+    foreach ($names as $t) {
+        $t = (string)$t;
+        if (strpos($t, $prefix) !== 0 || !preg_match('/^[a-z0-9_]+$/', $t)) {
+            continue;
+        }
+        foreach ($others as $op) {
+            if (strpos($t, $op) === 0) {
+                continue 2;
+            }
+        }
+        try {
+            dbq('DROP TABLE IF EXISTS ' . $t);
+            $tables++;
+        } catch (Throwable $e) {
+        }
+    }
+
+    // الإعدادات
+    $settings = 0;
+    $sp = 'plg.' . $slug . '.';
+    foreach (array_keys(settings_all(true)) as $k) {
+        if (strpos((string)$k, $sp) === 0) {
+            db_delete('settings', 'skey = ?', [$k]);
+            $settings++;
+        }
+    }
+
+    // مواضع الودجتات المحفوظة
+    if ($widgetIds) {
+        $saved = ext_widget_saved_placements();
+        foreach ($widgetIds as $wid) {
+            unset($saved[$wid]);
+        }
+        set_setting('ext_widget_placement', (string)json_encode($saved, JSON_UNESCAPED_UNICODE));
+    }
+    settings_all(true);
+    cache_flush();
+    do_action('plugin_uninstalled', $slug);
+    return ['tables' => $tables, 'settings' => $settings, 'widgets' => count($widgetIds)];
 }

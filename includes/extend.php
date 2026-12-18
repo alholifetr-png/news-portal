@@ -84,6 +84,21 @@ function plugin_discover(bool $refresh = false): array
     return $found;
 }
 
+/** مجلدات داخل custom/plugins/ لا تُعرض كإضافات، مع السبب (للتشخيص في صفحة الإضافات). @return array<string,string> */
+function plugin_discover_problems(): array
+{
+    $out = [];
+    foreach (glob(plugins_dir() . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $slug = basename($dir);
+        if (!plugin_valid_slug($slug)) {
+            $out[$slug] = 'اسم المجلد غير صالح (أحرف لاتينية صغيرة وأرقام و - و _ فقط)';
+        } elseif (!is_file($dir . '/plugin.php')) {
+            $out[$slug] = 'لا يحوي الملف plugin.php مباشرة داخله (ربما بمجلد إضافي بداخله)';
+        }
+    }
+    return $out;
+}
+
 /** يعيد null إن كانت الإضافة متوافقة، وإلا سبب عدم التوافق. */
 function plugin_incompat_reason(array $meta): ?string
 {

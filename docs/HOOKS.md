@@ -31,7 +31,9 @@ add_filter('اسم_الخطاف', function ($value, $arg1) { return $value; /* �
 | `home_sidebar_top` / `home_sidebar_bottom` | — | أعلى/أسفل الشريط الجانبي للرئيسية (*جديد 1.4.0*) |
 | `home_after_layout` / `home_after_photos` | — | بعد الأخبار+الشريط الجانبي / بعد مكتبة الصور (*جديد 1.4.0*) |
 | `plugin_installed` | `$slug, $version, $oldVersion\|null` | بعد رفع إضافة أو استبدالها من اللوحة (*جديد*) |
-| `plugin_removed` | `$slug` | بعد حذف إضافة من اللوحة (*جديد*) |
+| `plugin_removed` | `$slug` | بعد حذف ملفات إضافة من اللوحة (*جديد*) |
+| `plugin_uninstall` / `plugin_uninstall:<slug>` | `$slug` | قبل الحذف الكامل لإضافة **مفعّلة**، لتنظّف أي بيانات خاصة بها (*جديد*) |
+| `plugin_uninstalled` | `$slug` | بعد اكتمال الحذف الكامل (*جديد*) |
 | `article_before_body` / `article_after_body` / `article_after` | `$n` | حول نص الخبر |
 | `article_sidebar_top` | `$n` | أعلى الشريط الجانبي للخبر |
 | `article_viewed` | `$id` | عند احتساب مشاهدة جديدة |

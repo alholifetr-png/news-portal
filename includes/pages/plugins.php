@@ -44,7 +44,7 @@ if ($action === 'upload_plugin') {
         try {
             $r = plugin_install_from_zip((string)$f['tmp_name'], (string)$f['name'], trim(post_str('plugin_slug')), isset($_POST['allow_replace']));
             log_activity('plugin.upload', 'plugin', null, $r['slug'] . ' v' . $r['version'] . ($r['replaced'] ? ' (استبدال v' . ($r['old_version'] ?: '?') . ')' : ''));
-            flash('success', ($r['replaced'] ? 'تم تحديث الإضافة «' : 'تم رفع الإضافة «') . $r['name'] . '» (v' . $r['version'] . ') — ' . ($r['replaced'] ? 'النسخة السابقة محفوظة في مجلد النسخ الاحتياطي. ' : 'فعّلها من القائمة أدناه. ') . 'لم تُفعَّل تلقائياً' . ($r['replaced'] ? ' إن كانت معطّلة.' : '.'));
+            flash('success', ($r['replaced'] ? 'تم تحديث الإضافة «' : 'تم رفع الإضافة «') . $r['name'] . '» (v' . $r['version'] . ') — ' . ($r['replaced'] ? 'النسخة السابقة محفوظة في مجلد النسخ الاحتياطي. ' : 'ثُبّتت في ' . $r['path'] . ' — فعّلها من القائمة أدناه. ') . 'لم تُفعَّل تلقائياً' . ($r['replaced'] ? ' إن كانت معطّلة.' : '.'));
             if ($r['warning']) {
                 flash('warn', 'تنبيه توافق: ' . $r['warning']);
             }
@@ -57,12 +57,12 @@ if ($action === 'upload_plugin') {
 
 if ($action === 'remove_plugin') {
     $slug = post_str('slug');
-    $err = plugin_remove($slug);
-    if ($err) {
-        flash('error', $err);
+    $res = plugin_uninstall_full($slug);
+    if (is_string($res)) {
+        flash('error', $res);
     } else {
         log_activity('plugin.remove', 'plugin', null, $slug);
-        flash('success', 'تم حذف الإضافة (نُقل مجلدها إلى النسخ الاحتياطي، وبقيت إعداداتها وجداولها في قاعدة البيانات).');
+        flash('success', "تم حذف الإضافة «{$slug}» بالكامل: الملفات، و{$res['tables']} جدول، و{$res['settings']} إعداد" . ($res['widgets'] ? '، ومواضعها في الرئيسية' : '') . '. (نسخة أمان من ملفاتها في مجلد النسخ الاحتياطي.)');
     }
     redirect(panel_url('plugins.php'));
 }
@@ -129,6 +129,9 @@ panel_begin('الإضافات والتخصيص', 'plugins');
   <?php if (!$uploadOn): ?>
     <p class="hint" style="margin-bottom:12px">رفع الإضافات من اللوحة معطَّل (إعداد <code dir="ltr">plugin_upload</code> في config.php أو إضافة ZipArchive غير متوفرة). انسخ مجلد الإضافة إلى <code dir="ltr">custom/plugins/</code> يدوياً.</p>
   <?php endif; ?>
+  <?php foreach (plugin_discover_problems() as $pdir => $pwhy): ?>
+    <div class="flash flash-warn" style="margin-bottom:8px"><?= icon('alert', 18) ?><span>المجلد <code dir="ltr">custom/plugins/<?= e($pdir) ?></code> لا يُعرض كإضافة: <?= e($pwhy) ?>.</span></div>
+  <?php endforeach; ?>
   <?php if (!$plugins): ?>
     <?= empty_state($uploadOn ? 'لا توجد إضافات بعد. اضغط «رفع إضافة جديدة» وأرفق ملف ZIP للإضافة.' : 'لا توجد إضافات. انسخ مجلد الإضافة إلى custom/plugins/ ثم حدّث هذه الصفحة.', 'inbox') ?>
   <?php else: ?>
@@ -164,10 +167,8 @@ panel_begin('الإضافات والتخصيص', 'plugins');
             <?php endif; ?>
           </form>
           <?php if ($uploadOn): ?><button class="ib" type="button" title="رفع نسخة محدّثة من هذه الإضافة" aria-label="تحديث الإضافة" data-plg-upload="<?= e($slug) ?>"><?= icon('upload', 16) ?></button><?php endif; ?>
-          <?php if (!$isActive): ?>
-            <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="remove_plugin"><input type="hidden" name="slug" value="<?= e($slug) ?>">
-              <button class="ib danger" type="submit" title="حذف الإضافة" aria-label="حذف الإضافة" data-confirm="حذف الإضافة «<?= e($p['name']) ?>»؟ يُنقل مجلدها إلى النسخ الاحتياطي وتبقى إعداداتها وبياناتها في قاعدة البيانات."><?= icon('trash', 16) ?></button></form>
-          <?php endif; ?>
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="remove_plugin"><input type="hidden" name="slug" value="<?= e($slug) ?>">
+            <button class="ib danger" type="submit" title="حذف الإضافة نهائياً" aria-label="حذف الإضافة" data-confirm="حذف الإضافة «<?= e($p['name']) ?>» نهائياً؟ سيُحذف كل شيء: ملفاتها وجداولها وإعداداتها وبياناتها ومواضعها في الرئيسية، ولا يمكن التراجع عن حذف البيانات."><?= icon('trash', 16) ?></button></form>
           </div>
         </td>
       </tr>
