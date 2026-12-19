@@ -5,12 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
+defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 
 /* ============================================================
  *  الجلسات، تسجيل الدخول، الصلاحيات، حماية CSRF، سجل النشاط
@@ -65,6 +66,11 @@ function send_security_headers(): void
     header('Cross-Origin-Opener-Policy: same-origin-allow-popups');
     // سياسة محافظة لا تكسر السكربتات/الإعلانات الحالية: تمنع التضمين، حقن base، الإضافات، وإرسال النماذج لمواقع خارجية
     header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    // صفحات اللوحة والدخول والحساب لا تُخزَّن (متصفح/وكيل): تمنع عرضها من زر «رجوع» أو من جهاز مشترك بعد الخروج
+    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    if (defined('PANEL') || in_array($script, ['login.php', 'register.php', 'forgot.php', 'reset.php', 'verify.php', 'account.php', 'google.php'], true)) {
+        header('Cache-Control: no-store, max-age=0');
+    }
     if (is_https() && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=15552000');
     }
@@ -320,7 +326,13 @@ function login_locked(string $username): bool
         return true;
     }
     $pair = (int)db_val('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND username = ? AND created_at >= ?', [$ip, $username, $since]);
-    return $pair >= 5;
+    if ($pair >= 5) {
+        return true;
+    }
+    // حد إجمالي للحساب الواحد عبر كل العناوين: يحدّ من التخمين الموزَّع (عدة عناوين IP على نفس الحساب)
+    // وكذلك من إغراق بريد واحد برسائل الاستعادة/التأكيد. العتبة مرتفعة كي لا يسهل تعطيل دخول المدير بالتخريب.
+    $all = (int)db_val('SELECT COUNT(*) FROM login_attempts WHERE username = ? AND created_at >= ?', [$username, $since]);
+    return $all >= 40;
 }
 
 function record_failed_login(string $username): void
@@ -370,7 +382,7 @@ function activity_label(string $action): string
         'category.create' => 'إضافة تصنيف', 'category.update' => 'تعديل تصنيف', 'category.delete' => 'حذف تصنيف',
         'user.create' => 'إضافة مستخدم', 'user.update' => 'تعديل مستخدم', 'user.delete' => 'حذف مستخدم',
         'plugin.enable' => 'تفعيل إضافة', 'plugin.disable' => 'تعطيل إضافة', 'plugin.upload' => 'رفع إضافة', 'plugin.remove' => 'حذف إضافة', 'plugin.placement' => 'تغيير مواضع الإضافات', 'system.update' => 'تحديث النظام',
-        'profile.update' => 'تحديث الملف الشخصي', 'settings.update' => 'تحديث الإعدادات', 'demo.delete' => 'حذف المحتوى التجريبي',
+        'profile.update' => 'تحديث الملف الشخصي', 'settings.update' => 'تحديث الإعدادات', 'demo.delete' => 'حذف المحتوى التجريبي', 'db.backup' => 'تنزيل نسخة قاعدة البيانات',
         'member.register' => 'تسجيل عضو جديد', 'member.verify' => 'تأكيد بريد عضو',
         'comment.create' => 'إضافة تعليق', 'comment.approve' => 'قبول تعليق', 'comment.reject' => 'رفض تعليق', 'comment.delete' => 'حذف تعليق',
     ];

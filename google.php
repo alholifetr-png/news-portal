@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : google.php
  *  Description : بدء وإكمال تسجيل الدخول بحساب جوجل
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -68,7 +68,16 @@ if ($user) {
         google_fail('هذا البريد مربوط بحساب جوجل آخر.');
     }
     // ربط الحساب (البريد مؤكَّد من جوجل)
-    db_update('users', ['google_id' => $prof['sub'], 'email_verified_at' => $user['email_verified_at'] ?: now()], 'id = ?', [(int)$user['id']]);
+    $upd = ['google_id' => $prof['sub'], 'email_verified_at' => $user['email_verified_at'] ?: now()];
+    // حماية من «الاختطاف المسبق»: قد يكون مهاجم سجّل ببريد الضحية قبل أن يملك الضحية الحساب (بريد غير مؤكَّد،
+    // أو تأكيد البريد معطَّل فلا دليل على ملكيته). عند أول ربط بجوجل نُبطل كلمة المرور القديمة فلا يبقى للمهاجم مدخل؛
+    // يستطيع صاحب البريد الحقيقي تعيين كلمة مرور جديدة من «نسيت كلمة المرور».
+    if (empty($user['google_id']) && (empty($user['email_verified_at']) || !members_verify_required())) {
+        $upd['password_hash'] = hash_password(bin2hex(random_bytes(24)));
+        db_delete('email_verifications', 'user_id = ?', [(int)$user['id']]);
+        db_delete('password_resets', 'user_id = ?', [(int)$user['id']]);
+    }
+    db_update('users', $upd, 'id = ?', [(int)$user['id']]);
 } else {
     if (!members_register_enabled()) {
         google_fail('التسجيل في الموقع مغلق حالياً.');

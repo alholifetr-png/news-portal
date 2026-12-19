@@ -5,12 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/version.php
  *  Description : هوية النظام ورقم الإصدار وإعدادات التحديث
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
+defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 
 /**
  * هوية النظام وإعدادات التحديث.
@@ -19,7 +20,7 @@ declare(strict_types=1);
 const APP_NAME = 'نيوز بورتال';
 
 const APP_HOME_URL = 'https://alrase.site';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 
 /**
  * واجهة الإضافات (Hooks API). يرتفع الرقم فقط عند تغيير يكسر التوافق (حذف خطاف/تغيير توقيعه).

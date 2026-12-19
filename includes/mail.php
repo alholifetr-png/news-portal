@@ -5,12 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/mail.php
  *  Description : إرسال البريد (SMTP/mail)
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
+defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 
 /* ============================================================
  *  إرسال البريد (SMTP مباشر أو mail() كبديل) + رموز الدخول (OTP)
@@ -60,7 +61,9 @@ function send_site_email(string $to, string $subject, string $body): bool
 function smtp_send(string $host, int $port, string $user, string $pass, string $from, string $to, string $subject, array $headers, string $payload): bool
 {
     $implicit = $port === 465;
-    $fp = @stream_socket_client(($implicit ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $errstr, 12);
+    // تحقق صريح من شهادة خادم SMTP واسمه (يمنع الاعتراض/MITM على بيانات الدخول والرموز)
+    $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true, 'allow_self_signed' => false]]);
+    $fp = @stream_socket_client(($implicit ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $errstr, 12, STREAM_CLIENT_CONNECT, $ctx);
     if (!$fp) {
         error_log("SMTP connect failed: {$errstr}");
         return false;

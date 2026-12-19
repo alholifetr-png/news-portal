@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/updates.php
  *  Description : صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -187,6 +187,9 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
     <div class="card-head"><h3><?= e(APP_NAME) ?> — التحديث عبر GitHub</h3><span class="badge b-green">v<?= e(APP_VERSION) ?></span></div>
     <p class="hint" style="margin-bottom:12px">المستودع: <strong dir="ltr"><?= e($repo ?: 'غير محدد') ?></strong> · التوقيع الرقمي: <?= $hasValidPubKey ? '<span style="color:var(--g-600);font-weight:700">مفعّل (Ed25519)</span>' : '<span style="color:var(--amber)">المفتاح العام أو إضافة sodium غير متوفرة — سيُرفض أي تحديث حتى يُضبط</span>' ?></p>
 
+    <?php if (trim((string)cfg('backup_dir', '')) === ''): ?>
+      <div class="flash flash-warn" style="margin-bottom:14px"><?= icon('alert', 18) ?><span><b>تنبيه أمني:</b> النسخ الاحتياطية تُحفظ داخل مجلد الموقع (<code dir="ltr">cache/backups</code>) وهي تحوي قاعدة البيانات كاملة (هاشات كلمات المرور ومفاتيح الخدمات). يعتمد منع تنزيلها على أن يطبّق سيرفرك ملف <code dir="ltr">.htaccess</code>؛ وعلى OpenLiteSpeed قد لا يحدث ذلك. الأفضل ضبط <code dir="ltr">'backup_dir' =&gt; '/مسار/خارج/مجلد/الويب'</code> في <code dir="ltr">includes/config.php</code>.</span></div>
+    <?php endif; ?>
     <?php if ($info && !empty($info['ok'])): ?>
       <?php if (!empty($info['has_update'])): ?>
         <div class="flash flash-warn" style="margin-bottom:14px">

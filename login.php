@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : login.php
  *  Description : تسجيل الدخول (الفريق والأعضاء)
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -63,6 +63,7 @@ if (is_post()) {
         if (login_locked($key)) {
             $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
         } elseif (post_str('resend') !== '') {
+            record_failed_login($key); // إعادة الإرسال تُحتسب ضمن الحد (تمنع إغراق البريد وتصفير عدّاد المحاولات)
             $error = issue_login_code($otpUser) ? '' : 'تعذّر إرسال الرمز. تحقق من إعدادات البريد.';
             if ($error === '') {
                 flash('success', 'أُرسل رمز جديد إلى بريدك.');

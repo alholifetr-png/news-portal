@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess.dist
 # Description : نسخة قواعد الاستضافة الحديثة (للمقارنة مع .htaccess)
-# Version     : 1.6.0 (Hooks API 1)
+# Version     : 1.6.1 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -26,7 +26,7 @@ DirectoryIndex index.php
 </IfModule>
 
 # حماية ملفات حساسة
-<FilesMatch "(^\.git|\.sql$|\.sqlite$|composer\.(json|lock)$)">
+<FilesMatch "(^\.git|\.(sql|sqlite|log|bak|old|orig|swp|ini|sh|dist)$|composer\.(json|lock)$|^integrity\.json$)">
   <IfModule mod_authz_core.c>Require all denied</IfModule>
   <IfModule !mod_authz_core.c>Order allow,deny
   Deny from all</IfModule>

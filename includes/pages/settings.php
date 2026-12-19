@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -124,6 +124,7 @@ if ($action === 'prune_logs') {
     redirect(panel_url('settings.php'));
 }
 if ($action === 'backup_db') {
+    log_activity('db.backup', 'settings', null, 'تنزيل نسخة احتياطية من قاعدة البيانات');
     $name = 'backup_' . date('Y-m-d_Hi');
     if (db_driver() === 'sqlite') {
         $p = cfg('db', [])['sqlite_path'] ?? '';
@@ -172,7 +173,7 @@ panel_begin('إعدادات الموقع', 'settings');
       <div><label class="lbl">اسم الموقع</label><input class="in" name="site_name" value="<?= e($S('site_name')) ?>" maxlength="120"></div>
       <div><label class="lbl">الشعار النصي (تحت الاسم)</label><input class="in" name="site_tagline" value="<?= e($S('site_tagline')) ?>" maxlength="160"></div>
       <div class="span-2"><label class="lbl">وصف الموقع (لمحركات البحث)</label><textarea class="in" name="site_description" rows="2" maxlength="300"><?= e($S('site_description')) ?></textarea></div>
-      <div class="span-2"><label class="lbl">رابط الموقع الكامل <small>(مهم لروابط المشاركة وRSS والسايت ماب — مثال https://example.com)</small></label><input class="in" dir="ltr" name="site_url" value="<?= e($S('site_url')) ?>" placeholder="https://example.com"></div>
+      <div class="span-2"><label class="lbl">رابط الموقع الكامل <small>(مهم لروابط المشاركة وRSS والسايت ماب — مثال https://example.com — بدون مسار المجلد الفرعي؛ يُضاف تلقائياً)</small></label><input class="in" dir="ltr" name="site_url" value="<?= e($S('site_url')) ?>" placeholder="https://example.com"></div>
     </div>
   </section>
 

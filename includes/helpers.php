@@ -5,12 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
+defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 
 function e($v): string
 {
@@ -68,11 +69,17 @@ function upload_url(?string $rel): string
     return $rel ? url('uploads/' . ltrim($rel, '/')) : '';
 }
 
+/** يختزل «رابط الموقع» إلى المخطط والمضيف والمنفذ فقط؛ المسار الفرعي يضيفه url() (يمنع تكرار /news/news). */
+function origin_only(string $u): ?string
+{
+    return preg_match('~^(https?://[^\s/?#]+)~i', trim($u), $m) ? rtrim($m[1], '/') : null;
+}
+
 function site_origin(): string
 {
-    $s = trim((string)setting('site_url', ''));
-    if ($s !== '' && preg_match('~^https?://~i', $s)) {
-        return rtrim($s, '/');
+    $o = origin_only((string)setting('site_url', ''));
+    if ($o !== null) {
+        return $o;
     }
     return (is_https() ? 'https' : 'http') . '://' . safe_request_host();
 }
@@ -95,15 +102,7 @@ function safe_request_host(): string
  */
 function trusted_origin(): ?string
 {
-    $s = trim((string)setting('site_url', ''));
-    if ($s !== '' && preg_match('~^https?://[^\s/]+~i', $s)) {
-        return rtrim($s, '/');
-    }
-    $c = trim((string)cfg('site_url', ''));
-    if ($c !== '' && preg_match('~^https?://[^\s/]+~i', $c)) {
-        return rtrim($c, '/');
-    }
-    return null;
+    return origin_only((string)setting('site_url', '')) ?? origin_only((string)cfg('site_url', ''));
 }
 
 /** ترميز JSON آمن للإدراج داخل وسم <script> (يمنع الخروج منه بـ </script>). */

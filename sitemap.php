@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : sitemap.php
  *  Description : خريطة الموقع XML
- *  Version     : 1.6.0 (Hooks API 1)
+ *  Version     : 1.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -16,9 +16,12 @@ require __DIR__ . '/includes/bootstrap.php';
 header('Content-Type: application/xml; charset=utf-8');
 $type = get_str('type');
 $x = fn($s) => htmlspecialchars((string)$s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+// الروابط هنا مبنية من «رابط الموقع»؛ إن لم يُضبط فهي تعتمد ترويسة Host التي يتحكم بها الزائر، فلا نخزّنها في الكاش
+// (يمنع تسميم الكاش بروابط نطاق غريب وملء القرص بملفات كاش بعدد النطاقات المزوَّرة).
+$remember = fn(string $k, callable $f) => trusted_origin() !== null ? cache_remember($k, 600, $f) : $f();
 
 if ($type === 'news') {
-    echo cache_remember('sitemap_news_xml', 600, function () use ($x) {
+    echo $remember('sitemap_news_xml', function () use ($x) {
         $items = public_news(['since' => date('Y-m-d H:i:s', strtotime('-48 hours')), 'limit' => 1000]);
         $site = (string)setting('site_name');
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
@@ -41,7 +44,7 @@ if ($type === 'news') {
     exit;
 }
 
-echo cache_remember('sitemap_main_xml', 600, function () use ($x) {
+echo $remember('sitemap_main_xml', function () use ($x) {
     $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
         . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
     $u = function (string $loc, string $freq = 'daily', string $prio = '0.7', ?string $mod = null) use ($x, &$out) {

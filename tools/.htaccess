@@ -1,0 +1,17 @@
+# ==============================================================
+# News Portal | نيوز بورتال
+# --------------------------------------------------------------
+# File        : tools/.htaccess
+# Description : منع الوصول المباشر عبر المتصفح لأدوات الإصدار
+# Version     : 1.6.1 (Hooks API 1)
+# Author      : خضر الحليفي — https://alrase.site
+# Copyright   : © alrase.site — جميع الحقوق محفوظة
+# ==============================================================
+# منع الوصول المباشر عبر المتصفح (وثائق وأدوات المطوّر ليست للعرض العام)
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>
