@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.5.2 (Hooks API 1)
+ *  Version     : 1.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -81,6 +81,7 @@ if ($action === 'save') {
         set_setting('smtp_pass', '');
     }
 
+    set_setting('tts_enabled', isset($_POST['tts_enabled']) ? '1' : '0');
     set_setting('members_register', isset($_POST['members_register']) ? '1' : '0');
     set_setting('members_verify_email', isset($_POST['members_verify_email']) ? '1' : '0');
     foreach (['comments_news', 'comments_media', 'comments_video'] as $ck) {
@@ -229,6 +230,13 @@ panel_begin('إعدادات الموقع', 'settings');
       <div><label class="lbl">منفذ SMTP <small>(587 لـ TLS أو 465 لـ SSL)</small></label><input class="in" dir="ltr" type="number" name="smtp_port" value="<?= e($S('smtp_port') ?: '587') ?>"></div>
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>
       <div><label class="lbl">كلمة مرور SMTP <?= $S('smtp_pass') !== '' ? '<small>(محفوظة — اتركها فارغة للإبقاء عليها)</small>' : '' ?></label><input class="in" dir="ltr" type="password" name="smtp_pass" autocomplete="new-password"></div>
+    </div>
+  </section>
+
+  <section class="panel-card" id="reader">
+    <div class="card-head"><h3>القارئ الصوتي للأخبار</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="tts_enabled" value="1" <?= $S('tts_enabled') === '1' ? 'checked' : '' ?>><span><strong>إظهار زر «استمع للخبر» في صفحة الخبر</strong> <small>(يقرأ الخبر بصوت المتصفح؛ جودة الصوت العربي تعتمد على جهاز الزائر)</small></span></label></div>
     </div>
   </section>
 

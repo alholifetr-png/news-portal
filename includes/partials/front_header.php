@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.5.2 (Hooks API 1)
+ *  Version     : 1.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -60,6 +60,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/extras.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/comments.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/reader.css')) ?>">
 <?= theme_custom_head() ?>
 <?php if (preg_match('/^[0-9a-f\-]{36}$/i', $osId)): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>

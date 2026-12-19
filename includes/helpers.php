@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.5.2 (Hooks API 1)
+ *  Version     : 1.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -68,20 +68,11 @@ function upload_url(?string $rel): string
     return $rel ? url('uploads/' . ltrim($rel, '/')) : '';
 }
 
-/** يُبقي على scheme://host[:port] فقط ويحذف أي مسار فرعي (url() يضيف المسار الفرعي بنفسه، فلا يجوز تكراره). */
-function origin_only(string $u): string
-{
-    if (preg_match('~^(https?://[^\s/?#]+)~i', trim($u), $m)) {
-        return rtrim($m[1], '/');
-    }
-    return '';
-}
-
 function site_origin(): string
 {
     $s = trim((string)setting('site_url', ''));
     if ($s !== '' && preg_match('~^https?://~i', $s)) {
-        return origin_only($s);
+        return rtrim($s, '/');
     }
     return (is_https() ? 'https' : 'http') . '://' . safe_request_host();
 }
@@ -106,11 +97,11 @@ function trusted_origin(): ?string
 {
     $s = trim((string)setting('site_url', ''));
     if ($s !== '' && preg_match('~^https?://[^\s/]+~i', $s)) {
-        return origin_only($s);
+        return rtrim($s, '/');
     }
     $c = trim((string)cfg('site_url', ''));
     if ($c !== '' && preg_match('~^https?://[^\s/]+~i', $c)) {
-        return origin_only($c);
+        return rtrim($c, '/');
     }
     return null;
 }

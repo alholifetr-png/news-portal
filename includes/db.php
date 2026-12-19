@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 1.5.2 (Hooks API 1)
+ *  Version     : 1.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -172,6 +172,7 @@ function settings_defaults(): array
         'ad_sidebar'        => '',
         'ad_sidebar_on'     => '1',
         'onesignal_app_id'  => '',
+        'tts_enabled'       => '1',
         'members_register'  => '1',
         'google_login'      => '0',
         'google_client_id'  => '',

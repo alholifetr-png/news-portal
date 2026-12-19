@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.5.2 (Hooks API 1)
+ *  Version     : 1.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -127,6 +127,19 @@ require ext_partial('front_header.php');
         <button type="button" data-font-act="up" title="تكبير الخط">أ+</button>
       </div>
     </div>
+
+    <?php if (setting('tts_enabled', '1') === '1'): $GLOBALS['__reader_js'] = true; ?>
+    <div class="tts" id="tts" data-state="idle" data-title="<?= e($n['title']) ?>" data-summary="<?= e((string)$n['summary']) ?>" role="group" aria-label="القارئ الصوتي">
+      <button type="button" class="tts-main" data-tts="play"><?= icon('play', 18) ?><span data-tts="label">استمع للخبر</span></button>
+      <button type="button" class="tts-ib" data-tts="prev" title="المقطع السابق" hidden>›</button>
+      <button type="button" class="tts-ib" data-tts="next" title="المقطع التالي" hidden>‹</button>
+      <button type="button" class="tts-ib" data-tts="stop" title="إيقاف" hidden>■</button>
+      <select data-tts="rate" aria-label="سرعة القراءة"><option value="0.8">بطيء</option><option value="1" selected>عادي</option><option value="1.25">سريع</option><option value="1.5">أسرع</option></select>
+      <select data-tts="voice" aria-label="الصوت" hidden></select>
+      <p class="tts-note" data-tts="note" hidden></p>
+      <i class="tts-bar" data-tts="bar"></i>
+    </div>
+    <?php endif; ?>
 
     <?= ad_slot('article_top') ?>
 

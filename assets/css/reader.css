@@ -1,0 +1,25 @@
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : assets/css/reader.css
+ *  Description : تنسيق القارئ الصوتي للأخبار
+ *  Version     : 1.6.0 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
+/* القارئ الصوتي */
+.tts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;margin:0 0 18px;padding:10px 14px;border:1px solid var(--border,#dbe6df);border-radius:14px;background:var(--surface,#fff);overflow:hidden}
+.tts-main{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:8px 16px;background:#006838;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.tts-main:hover{background:#098a4c}
+.tts-main svg{width:18px;height:18px}
+.tts-ib{border:1px solid var(--border,#dbe6df);background:transparent;color:inherit;border-radius:10px;width:34px;height:34px;cursor:pointer;font:inherit}
+.tts-ib[hidden],.tts select[hidden],.tts-note[hidden]{display:none}
+.tts select{border:1px solid var(--border,#dbe6df);border-radius:10px;padding:6px 8px;background:transparent;color:inherit;font:inherit;max-width:190px}
+.tts-bar{position:absolute;inset-inline-start:0;bottom:0;height:3px;width:0;background:#c9a24a;transition:width .3s}
+.tts-note{flex-basis:100%;margin:0;font-size:12.5px;color:#8a6d1d}
+.tts[data-state="playing"] .tts-main{background:#8a6d1d}
+.tts-now{background:rgba(201,162,74,.22);border-radius:6px;transition:background .2s}
+[data-theme="dark"] .tts-now{background:rgba(201,162,74,.28)}
+@media (prefers-reduced-motion:reduce){.tts-bar{transition:none}}
