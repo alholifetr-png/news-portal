@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -34,7 +34,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 8) {
+    if ($ver >= 11) {
         return;
     }
     try {
@@ -149,7 +149,54 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '8');
+        if ($ver < 9) {
+            // الأعضاء والتعليقات (v1.5.0): تأكيد البريد، جدول التعليقات، رموز التفعيل
+            if (!schema_col_exists('users', 'email_verified_at')) {
+                $pdo->exec("ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL");
+                // كل الحسابات الحالية (مدير/محرر/مراسل) تُعدّ مؤكَّدة البريد
+                try {
+                    dbq('UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL');
+                } catch (Throwable $e) {
+                }
+            }
+            $pdo->exec("CREATE TABLE IF NOT EXISTS comments (id {$pk}, entity_type VARCHAR(10) NOT NULL, entity_id INT NOT NULL, parent_id INT NULL, reply_to INT NULL, user_id INT NOT NULL, body TEXT NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'pending', ip VARCHAR(45) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NULL, moderated_by INT NULL, moderated_at DATETIME NULL){$eng}");
+            $pdo->exec("CREATE TABLE IF NOT EXISTS email_verifications (id {$pk}, user_id INT NOT NULL, token_hash VARCHAR(64) NOT NULL, expires_at DATETIME NOT NULL, created_at DATETIME NOT NULL){$eng}");
+            $idx9 = [
+                'idx_cmt_entity' => 'comments (entity_type, entity_id, status, created_at)',
+                'idx_cmt_parent' => 'comments (parent_id)',
+                'idx_cmt_user'   => 'comments (user_id, created_at)',
+                'idx_cmt_status' => 'comments (status, created_at)',
+                'idx_ev_tok'     => 'email_verifications (token_hash)',
+                'idx_ev_user'    => 'email_verifications (user_id)',
+            ];
+            foreach ($idx9 as $name => $def) {
+                try {
+                    $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE INDEX {$name} ON {$def}");
+                } catch (Throwable $e) {
+                }
+            }
+        }
+
+        if ($ver < 10) {
+            // تسجيل الدخول بجوجل (v1.5.1)
+            if (!schema_col_exists('users', 'google_id')) {
+                $pdo->exec("ALTER TABLE users ADD COLUMN google_id VARCHAR(64) NULL");
+            }
+            try {
+                $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS idx_users_google ON users (google_id)" : "CREATE INDEX idx_users_google ON users (google_id)");
+            } catch (Throwable $e) {
+            }
+        }
+
+        if ($ver < 11) {
+            // صور الغلاف لا تظهر في مكتبة الصور (v1.5.2)
+            if (!schema_col_exists('media', 'is_cover')) {
+                $pdo->exec("ALTER TABLE media ADD COLUMN is_cover TINYINT NOT NULL DEFAULT 0");
+            }
+            // الصور المستعملة كغلاف فقط (وليست في ألبوم ولا داخل أي خبر) تبقى كما هي: لا نخمّن
+        }
+
+        set_setting('schema_version', '11');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

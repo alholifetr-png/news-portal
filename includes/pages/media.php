@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/media.php
  *  Description : صفحة مكتبة الصور
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -67,7 +67,7 @@ if ($action !== '') {
 $q = mb_substr(get_str('q'), 0, 60);
 $albumFilter = get_int('album');
 $mine = get_str('mine') === '1';
-$w = [];
+$w = ['m.is_cover = 0'];
 $p = [];
 if ($q !== '') {
     $w[] = "(m.title LIKE ? ESCAPE '!' OR m.caption LIKE ? ESCAPE '!')";

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -166,9 +166,42 @@ function logout_user(): void
     }
 }
 
+/** أدوار الفريق (لها لوحة تحكم). الدور «member» عضو في الموقع العام فقط بلا لوحة. */
+function is_staff_role(string $role): bool
+{
+    return in_array($role, ['admin', 'editor', 'reporter'], true);
+}
+
+function is_member_user(): bool
+{
+    $u = current_user();
+    return $u !== null && !is_staff_role((string)$u['role']);
+}
+
+/** اسم لوحة الدور؛ نص فارغ للأعضاء (لا لوحة لهم). */
 function panel_for_role(string $role): string
 {
-    return $role === 'admin' ? 'admin' : 'staff';
+    if ($role === 'admin') {
+        return 'admin';
+    }
+    return is_staff_role($role) ? 'staff' : '';
+}
+
+/** الوجهة بعد الدخول/لمن سبق دخوله: لوحة الفريق أو الصفحة الرئيسية للأعضاء. */
+function home_for_user(array $u): string
+{
+    $p = panel_for_role((string)$u['role']);
+    return $p === '' ? url('') : url($p . '/');
+}
+
+/** مسار داخلي آمن فقط (يبدأ بـ / ولا يحتوي // أو \\ أو أحرف تحكم) للعودة بعد الدخول. */
+function safe_next_path(string $p): string
+{
+    $p = trim($p);
+    if ($p === '' || $p[0] !== '/' || strpos($p, '//') === 0 || strpos($p, '\\') !== false || preg_match('/[\x00-\x1f\x7f]/', $p)) {
+        return '';
+    }
+    return mb_substr($p, 0, 500);
 }
 
 function panel_url(string $file = ''): string
@@ -184,7 +217,7 @@ function require_panel(string $panel): array
         redirect('login.php');
     }
     if (panel_for_role($u['role']) !== $panel) {
-        redirect(panel_for_role($u['role']) . '/');
+        redirect(home_for_user($u));
     }
     return $u;
 }
@@ -194,6 +227,16 @@ function require_login_json(): array
     $u = current_user();
     if (!$u) {
         json_out(['ok' => false, 'error' => 'يجب تسجيل الدخول أولاً.'], 401);
+    }
+    return $u;
+}
+
+/** واجهات الفريق فقط (الرفع ومكتبة الوسائط): الأعضاء ممنوعون. */
+function require_staff_json(): array
+{
+    $u = require_login_json();
+    if (!is_staff_role((string)$u['role'])) {
+        json_out(['ok' => false, 'error' => 'ليست لديك صلاحية.'], 403);
     }
     return $u;
 }
@@ -223,7 +266,12 @@ function can_core(string $perm, ?array $row = null): bool
         return true;
     }
     $own = $row !== null
-        && ((int)($row['author_id'] ?? $row['uploaded_by'] ?? $row['created_by'] ?? 0)) === (int)$u['id'];
+        && ((int)($row['author_id'] ?? $row['uploaded_by'] ?? $row['created_by'] ?? $row['user_id'] ?? 0)) === (int)$u['id'];
+
+    // الأعضاء (بلا لوحة): التعليق وحذف تعليقاتهم فقط
+    if (!is_staff_role((string)$role)) {
+        return $perm === 'comment.post' || ($perm === 'comment.delete' && $own);
+    }
 
     switch ($perm) {
         case 'news.create':
@@ -245,6 +293,12 @@ function can_core(string $perm, ?array $row = null): bool
             return $role === 'editor' || $own;
         case 'news.view_all':
             return $role === 'editor';
+        case 'comment.post':
+            return true;
+        case 'comment.moderate':
+            return $role === 'editor';
+        case 'comment.delete':
+            return $role === 'editor' || $own;
     }
     return false;
 }
@@ -317,6 +371,8 @@ function activity_label(string $action): string
         'user.create' => 'إضافة مستخدم', 'user.update' => 'تعديل مستخدم', 'user.delete' => 'حذف مستخدم',
         'plugin.enable' => 'تفعيل إضافة', 'plugin.disable' => 'تعطيل إضافة', 'plugin.upload' => 'رفع إضافة', 'plugin.remove' => 'حذف إضافة', 'plugin.placement' => 'تغيير مواضع الإضافات', 'system.update' => 'تحديث النظام',
         'profile.update' => 'تحديث الملف الشخصي', 'settings.update' => 'تحديث الإعدادات', 'demo.delete' => 'حذف المحتوى التجريبي',
+        'member.register' => 'تسجيل عضو جديد', 'member.verify' => 'تأكيد بريد عضو',
+        'comment.create' => 'إضافة تعليق', 'comment.approve' => 'قبول تعليق', 'comment.reject' => 'رفض تعليق', 'comment.delete' => 'حذف تعليق',
     ];
     $map = apply_filters('activity_labels', $map);
     return $map[$action] ?? $action;

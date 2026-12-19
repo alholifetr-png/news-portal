@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : gallery.php
  *  Description : معرض الصور وألبوماته
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,7 +20,7 @@ if ($albumId && !$album) {
 }
 
 $perPage = 24;
-$where = $album ? 'album_id = ?' : '1 = 1';
+$where = $album ? 'is_cover = 0 AND album_id = ?' : 'is_cover = 0';
 $params = $album ? [$albumId] : [];
 $total = (int)db_val("SELECT COUNT(*) FROM media WHERE {$where}", $params);
 $pg = paginate($total, $perPage, get_int('page', 1));

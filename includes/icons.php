@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/icons.php
  *  Description : مكتبة الأيقونات SVG
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -111,6 +111,10 @@ function icon(string $name, int $size = 20, string $class = ''): string
             'download' => '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 20h14"/>',
             'layers'   => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
             'puzzle'   => '<path d="M10 4a2 2 0 114 0v2h4v4h-2a2 2 0 100 4h2v4h-4v-2a2 2 0 10-4 0v2H6v-4h2a2 2 0 100-4H6V6h4z"/>',
+            'message'  => '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
+            'reply'    => '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 7 7v3"/>',
+            'mail'     => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+            'smile'    => '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2.2 4 2.2 4-2.2 4-2.2M9 9.5v.01M15 9.5v.01"/>',
             'history'  => '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         ];
     }

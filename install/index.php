@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -60,7 +60,7 @@ $done = false;
 /** أسماء جداول النظام (للتنظيف عند إعادة محاولة تنصيب فاشل فقط). */
 function install_tables(): array
 {
-    return ['activity_log', 'albums', 'categories', 'daily_stats', 'login_attempts', 'login_codes', 'media', 'news',
+    return ['activity_log', 'albums', 'categories', 'comments', 'daily_stats', 'email_verifications', 'login_attempts', 'login_codes', 'media', 'news',
         'news_revisions', 'news_tags', 'password_resets', 'settings', 'tags', 'users', 'videos', 'video_albums'];
 }
 
@@ -223,7 +223,7 @@ if (!$installed && !$blocking && is_post()) {
                 $settings = [
                     'site_name'      => $f['site_name'],
                     'site_url'       => $siteUrl,
-                    'schema_version' => '8',
+                    'schema_version' => '11',
                     'has_fulltext'   => ($sqlite || !$fulltext) ? '0' : '1',
                     'login_mode'     => 'password',
                 ];
@@ -235,7 +235,7 @@ if (!$installed && !$blocking && is_post()) {
                 $ins('users', [
                     'name' => $f['a_name'], 'username' => $f['a_user'], 'email' => $f['a_email'],
                     'password_hash' => hash_password($pass1), 'role' => 'admin',
-                    'is_active' => 1, 'created_at' => $now, 'job_title' => 'مدير النظام',
+                    'is_active' => 1, 'created_at' => $now, 'job_title' => 'مدير النظام', 'email_verified_at' => $now,
                 ]);
 
                 /* كتابة ملف الإعداد آخراً: وجوده يعني اكتمال التنصيب */

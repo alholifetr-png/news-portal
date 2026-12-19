@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : author.php
  *  Description : صفحة الكاتب
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -14,7 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
 $id = get_int('id');
-$author = $id ? db_row('SELECT id, name, role, job_title, bio FROM users WHERE id = ?', [$id]) : null;
+$author = $id ? db_row("SELECT id, name, role, job_title, bio FROM users WHERE id = ? AND role <> 'member'", [$id]) : null;
 if (!$author) {
     render_404('الكاتب المطلوب غير موجود.');
 }

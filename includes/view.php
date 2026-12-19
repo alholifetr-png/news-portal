@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -176,9 +176,32 @@ function video_card_core(array $v): string
 function photo_tile(array $m, string $class = ''): string
 {
     $cap = trim((string)($m['caption'] ?: $m['title']));
-    return '<a class="photo ' . e($class) . '" href="' . e(upload_url($m['path'])) . '" data-lightbox="gallery" data-caption="' . e($cap) . '">'
+    return '<a class="photo ' . e($class) . '" href="' . e(upload_url($m['path'])) . '" data-lightbox="gallery" data-caption="' . e($cap) . '" data-page="' . e(photo_url($m)) . '">'
         . '<img src="' . e(upload_url($m['thumb_path'])) . '" alt="' . e($m['alt'] ?: $m['title']) . '" loading="lazy" decoding="async">'
         . '<span class="photo-zoom">' . icon('maximize', 20) . '</span></a>';
+}
+
+/** بطاقة صورة تفتح صفحة الصورة (للتعليق والمشاركة) بدل العارض المنبثق. */
+function photo_link_tile(array $m, string $class = ''): string
+{
+    return '<a class="photo ' . e($class) . '" href="' . e(photo_url($m)) . '" title="' . e((string)($m['title'] ?? '')) . '">'
+        . '<img src="' . e(upload_url($m['thumb_path'])) . '" alt="' . e($m['alt'] ?: $m['title']) . '" loading="lazy" decoding="async">'
+        . '<span class="photo-zoom">' . icon('message', 20) . '</span></a>';
+}
+
+/** أزرار المشاركة (واتساب، إكس، تيليجرام، فيسبوك، نسخ الرابط) — نفسها للأخبار والصور والفيديو. */
+function share_buttons(string $url, string $text, string $ariaLabel = 'مشاركة'): string
+{
+    $h = '<div class="share" aria-label="' . e($ariaLabel) . '">'
+        . '<span class="share-label">' . icon('share', 16) . ' شارك</span>'
+        . '<a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="واتساب" href="https://wa.me/?text=' . e(rawurlencode($text . ' ' . $url)) . '">' . icon('whatsapp', 18) . '</a>'
+        . '<a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="إكس" href="https://twitter.com/intent/tweet?text=' . e(rawurlencode($text)) . '&amp;url=' . e(rawurlencode($url)) . '">' . icon('x', 18) . '</a>'
+        . '<a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="تيليجرام" href="https://t.me/share/url?url=' . e(rawurlencode($url)) . '&amp;text=' . e(rawurlencode($text)) . '">' . icon('telegram', 18) . '</a>'
+        . '<a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="فيسبوك" href="https://www.facebook.com/sharer/sharer.php?u=' . e(rawurlencode($url)) . '">' . icon('facebook', 18) . '</a>'
+        . '<button class="share-btn" type="button" aria-label="نسخ الرابط" data-copy="' . e($url) . '">' . icon('link', 18) . '</button>'
+        . '<button class="share-btn share-native" type="button" hidden aria-label="مشاركة عبر التطبيقات" data-share-url="' . e($url) . '" data-share-title="' . e($text) . '">' . icon('send', 18) . '</button>'
+        . '</div>';
+    return (string)apply_filters('html_share_buttons', $h, $url, $text);
 }
 
 function ad_slot(string $key, string $class = ''): string

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -248,8 +248,17 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         <option value="0">— اختر التصنيف —</option>
         <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= $f['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
       </select>
-      <label class="lbl" for="tags">الوسوم <small>(افصل بينها بفاصلة ،)</small></label>
-      <input class="in" id="tags" name="tags" type="text" value="<?= e($f['tags']) ?>" maxlength="400" placeholder="مثال: اقتصاد، تقنية، عاجل">
+      <label class="lbl" for="tags-input">الكلمات المفتاحية / الوسوم <small>(تُضاف تلقائياً ويمكنك حذف أي كلمة)</small></label>
+      <div class="tags-box" id="tags-box">
+        <div class="tags-chips" id="tags-chips" aria-live="polite"></div>
+        <input class="in tags-input" id="tags-input" type="text" maxlength="80" placeholder="اكتب كلمة ثم Enter أو فاصلة" autocomplete="off" aria-label="إضافة وسم">
+      </div>
+      <input type="hidden" name="tags" id="tags" value="<?= e($f['tags']) ?>">
+      <div class="tags-actions">
+        <button class="btn btn-soft btn-sm" type="button" id="tags-auto" title="استخراج كلمات من العنوان والنص"><?= icon('bolt', 15) ?> استخراج تلقائي</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="tags-clear" title="مسح كل الوسوم"><?= icon('trash', 15) ?> مسح</button>
+      </div>
+      <p class="hint" id="tags-hint">حد أقصى 12 كلمة. اضغط × لحذف أي كلمة لا تريدها.</p>
       <label class="lbl" for="source">المصدر <small>(اختياري)</small></label>
       <input class="in" id="source" name="source" type="text" value="<?= e($f['source']) ?>" maxlength="190" placeholder="مثال: وكالة، موقع، تصريح رسمي">
     </div>
@@ -350,6 +359,139 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
     }catch(e){}
   },15000);
   form.addEventListener('submit',function(){try{localStorage.removeItem(key);}catch(e){}});
+
+  /* ---------- الكلمات المفتاحية (وسوم) ---------- */
+  var MAX_TAGS = 12;
+  var tagsHidden = document.getElementById('tags');
+  var tagsChips = document.getElementById('tags-chips');
+  var tagsInput = document.getElementById('tags-input');
+  var tagsBox = document.getElementById('tags-box');
+  var tagsAuto = document.getElementById('tags-auto');
+  var tagsClear = document.getElementById('tags-clear');
+  var tagsList = [];
+
+  var STOP = {
+    'في':1,'من':1,'على':1,'إلى':1,'الى':1,'عن':1,'مع':1,'هذا':1,'هذه':1,'ذلك':1,'تلك':1,'التي':1,'الذي':1,'الذين':1,
+    'ان':1,'أن':1,'إن':1,'كان':1,'كانت':1,'يكون':1,'تكون':1,'بعد':1,'قبل':1,'بين':1,'خلال':1,'حتى':1,'عند':1,'لدى':1,
+    'لم':1,'لن':1,'لا':1,'ما':1,'قد':1,'هل':1,'او':1,'أو':1,'ثم':1,'ايضا':1,'أيضا':1,'كذلك':1,'حيث':1,'وقد':1,'وقد':1,
+    'وقال':1,'قالت':1,'أضاف':1,'اضاف':1,'بحسب':1,'وفق':1,'حول':1,'ضد':1,'نحو':1,'امام':1,'أمام':1,'خلف':1,
+    'اليوم':1,'أمس':1,'غدا':1,'هنا':1,'هناك':1,'كل':1,'بعض':1,'غير':1,'سوى':1,'فقط':1,'جدا':1,'أكثر':1,'اقل':1,'أقل':1,
+    'the':1,'and':1,'for':1,'with':1,'from':1,'that':1,'this':1,'are':1,'was':1,'were':1,'have':1,'has':1,'not':1,'but':1
+  };
+
+  function normTag(s){
+    s = (s || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').trim();
+    s = s.replace(/\s+/g, ' ');
+    return s.slice(0, 80);
+  }
+  function parseRaw(raw){
+    return (raw || '').split(/[,،]+/).map(normTag).filter(function(x){ return x.length >= 2; });
+  }
+  function syncHidden(){
+    tagsHidden.value = tagsList.join('، ');
+  }
+  function renderChips(){
+    tagsChips.innerHTML = '';
+    tagsList.forEach(function(t, i){
+      var chip = document.createElement('span');
+      chip.className = 'tag-chip';
+      chip.innerHTML = '<span class="tag-chip-text"></span><button type="button" class="tag-chip-x" aria-label="حذف">&times;</button>';
+      chip.querySelector('.tag-chip-text').textContent = t;
+      chip.querySelector('.tag-chip-x').onclick = function(){
+        tagsList.splice(i, 1);
+        renderChips();
+        syncHidden();
+      };
+      tagsChips.appendChild(chip);
+    });
+    syncHidden();
+  }
+  function addTag(name, silent){
+    name = normTag(name);
+    if(name.length < 2) return false;
+    var low = name.toLowerCase();
+    for(var i=0;i<tagsList.length;i++){
+      if(tagsList[i].toLowerCase() === low) return false;
+    }
+    if(tagsList.length >= MAX_TAGS){
+      if(!silent) alert('الحد الأقصى ' + MAX_TAGS + ' كلمات مفتاحية.');
+      return false;
+    }
+    tagsList.push(name);
+    renderChips();
+    return true;
+  }
+  function addMany(arr){
+    arr.forEach(function(t){ addTag(t, true); });
+  }
+  function extractKeywords(){
+    var plain = function(html){
+      var d = document.createElement('div');
+      d.innerHTML = html || '';
+      return (d.textContent || d.innerText || '').replace(/\s+/g, ' ');
+    };
+    var text = [title.value, sum ? sum.value : '', plain(getBody())].join(' ');
+    text = text.replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+    var words = text.match(/[\u0600-\u06FFa-zA-Z0-9]{3,}/g) || [];
+    var freq = {};
+    words.forEach(function(w){
+      var k = w.toLowerCase();
+      if(STOP[k] || STOP[w]) return;
+      if(/^\d+$/.test(w)) return;
+      freq[w] = (freq[w] || 0) + 1;
+    });
+    return Object.keys(freq).sort(function(a,b){
+      return freq[b] - freq[a] || b.length - a.length;
+    }).slice(0, MAX_TAGS);
+  }
+
+  // init from existing value
+  parseRaw(tagsHidden.value).forEach(function(t){ addTag(t, true); });
+
+  if(tagsInput){
+    tagsInput.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' || e.key === ',' || e.key === '،'){
+        e.preventDefault();
+        var v = tagsInput.value.replace(/[,،]+/g, '');
+        if(addTag(v)) tagsInput.value = '';
+      } else if(e.key === 'Backspace' && tagsInput.value === '' && tagsList.length){
+        tagsList.pop();
+        renderChips();
+      }
+    });
+    tagsInput.addEventListener('blur', function(){
+      var v = tagsInput.value.replace(/[,،]+/g, '');
+      if(v && addTag(v)) tagsInput.value = '';
+    });
+  }
+  if(tagsBox){
+    tagsBox.addEventListener('click', function(e){
+      if(e.target === tagsBox || e.target === tagsChips) tagsInput && tagsInput.focus();
+    });
+  }
+  if(tagsAuto){
+    tagsAuto.addEventListener('click', function(){
+      var suggested = extractKeywords();
+      if(!suggested.length){
+        alert('لم يُعثر على كلمات كافية. اكتب العنوان أو النص أولاً.');
+        return;
+      }
+      // أضف المقترحات دون مسح الموجود (يمكن حذف ما لا تريد)
+      addMany(suggested);
+    });
+  }
+  if(tagsClear){
+    tagsClear.addEventListener('click', function(){
+      if(tagsList.length && !confirm('مسح كل الكلمات المفتاحية؟')) return;
+      tagsList = [];
+      renderChips();
+    });
+  }
+  form.addEventListener('submit', function(){
+    // التأكد من مزامنة الحقل المخفي قبل الإرسال
+    if(tagsInput && tagsInput.value.trim()) addTag(tagsInput.value);
+    syncHidden();
+  });
 })();
 </script>
 <?php panel_end(); ?>

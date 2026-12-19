@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : reset.php
  *  Description : تعيين كلمة مرور جديدة
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -31,6 +31,8 @@ if (is_post()) {
             $error = 'كلمتا المرور غير متطابقتين.';
         } else {
             db_update('users', ['password_hash' => hash_password($p1)], 'id = ?', [(int)$row['user_id']]);
+            // استلام رابط الاستعادة على البريد يثبت ملكيته: نؤكّده إن لم يكن مؤكَّداً
+            db_update('users', ['email_verified_at' => now()], 'id = ? AND email_verified_at IS NULL', [(int)$row['user_id']]);
             db_delete('password_resets', 'user_id = ?', [(int)$row['user_id']]);
             db_delete('login_codes', 'user_id = ?', [(int)$row['user_id']]);
             log_activity('profile.update', 'user', (int)$row['user_id'], 'استعادة كلمة المرور');

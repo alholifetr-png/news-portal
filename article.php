@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -111,6 +111,7 @@ require ext_partial('front_header.php');
         <span class="by-item"><?= icon('calendar', 16) ?><time datetime="<?= e(date('c', strtotime((string)$n['published_at']))) ?>"><?= e(ar_date($n['published_at'], true)) ?></time></span>
         <span class="by-item"><?= icon('clock', 16) ?><?= e(reading_time((string)$n['body'])) ?> د للقراءة</span>
         <span class="by-item"><?= icon('eye', 16) ?><?= e(number_format((int)$n['views'])) ?></span>
+        <?php if (!$preview && comments_enabled('news')): ?><a class="by-item by-comments" href="#comments"><?= icon('message', 16) ?><?= e(number_format(comments_count('news', $id))) ?> تعليق</a><?php endif; ?>
       </div>
     </header>
 
@@ -119,14 +120,7 @@ require ext_partial('front_header.php');
     <?php endif; ?>
 
     <div class="article-tools">
-      <div class="share" aria-label="مشاركة الخبر">
-        <span class="share-label"><?= icon('share', 16) ?> شارك</span>
-        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="واتساب" href="https://wa.me/?text=<?= e(rawurlencode($shareText . ' ' . $shareUrl)) ?>"><?= icon('whatsapp', 18) ?></a>
-        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="إكس" href="https://twitter.com/intent/tweet?text=<?= e(rawurlencode($shareText)) ?>&amp;url=<?= e(rawurlencode($shareUrl)) ?>"><?= icon('x', 18) ?></a>
-        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="تيليجرام" href="https://t.me/share/url?url=<?= e(rawurlencode($shareUrl)) ?>&amp;text=<?= e(rawurlencode($shareText)) ?>"><?= icon('telegram', 18) ?></a>
-        <a class="share-btn" target="_blank" rel="noopener noreferrer" aria-label="فيسبوك" href="https://www.facebook.com/sharer/sharer.php?u=<?= e(rawurlencode($shareUrl)) ?>"><?= icon('facebook', 18) ?></a>
-        <button class="share-btn" type="button" aria-label="نسخ الرابط" data-copy="<?= e($shareUrl) ?>"><?= icon('link', 18) ?></button>
-      </div>
+      <?= share_buttons($shareUrl, $shareText, 'مشاركة الخبر') ?>
       <div class="font-tools" aria-label="حجم الخط">
         <button type="button" data-font-act="down" title="تصغير الخط">أ-</button>
         <button type="button" data-font-act="reset" title="الحجم الافتراضي">أ</button>
@@ -164,6 +158,7 @@ require ext_partial('front_header.php');
     <?php if ($n['source']): ?><p class="source">المصدر: <strong><?= e($n['source']) ?></strong></p><?php endif; ?>
 
     <?= author_card($n) ?>
+    <?php if (!$preview): ?><?= comments_section('news', $id, 'التعليقات والردود') ?><?php endif; ?>
     <?php do_action('article_after', $n); ?>
   </article>
 

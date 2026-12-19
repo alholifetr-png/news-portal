@@ -5,14 +5,14 @@
  * --------------------------------------------------------------
  *  File        : api/upload.php
  *  Description : API رفع الصور والملفات
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';
-$user = require_login_json();
+$user = require_staff_json();
 
 if (!is_post()) {
     json_out(['ok' => false, 'error' => 'طريقة الطلب غير مسموحة.'], 405);
@@ -22,7 +22,8 @@ if (!can('media.upload')) {
     json_out(['ok' => false, 'error' => 'ليست لديك صلاحية الرفع.'], 403);
 }
 
-$albumId = post_int('album_id');
+$isCover = post_int('cover') === 1; // صورة غلاف: لا تدخل مكتبة الصور
+$albumId = $isCover ? 0 : post_int('album_id');
 if ($albumId && !db_val('SELECT COUNT(*) FROM albums WHERE id = ?', [$albumId])) {
     $albumId = 0;
 }
@@ -44,9 +45,9 @@ foreach ($files as $f) {
         $id = db_insert('media', [
             'title' => $r['title'], 'alt' => $r['title'], 'caption' => null, 'path' => $r['path'], 'thumb_path' => $r['thumb'],
             'width' => $r['width'], 'height' => $r['height'], 'size' => $r['size'], 'mime' => $r['mime'],
-            'album_id' => $albumId ?: null, 'uploaded_by' => (int)$user['id'], 'created_at' => now(),
+            'album_id' => $albumId ?: null, 'is_cover' => $isCover ? 1 : 0, 'uploaded_by' => (int)$user['id'], 'created_at' => now(),
         ]);
-        log_activity('media.upload', 'media', $id, $r['title']);
+        log_activity($isCover ? 'media.cover' : 'media.upload', 'media', $id, $r['title']);
         $items[] = [
             'id' => $id, 'title' => $r['title'], 'alt' => $r['title'],
             'url' => upload_url($r['path']), 'thumb' => upload_url($r['thumb']),

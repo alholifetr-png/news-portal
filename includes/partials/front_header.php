@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -59,6 +59,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/extras.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/comments.css')) ?>">
 <?= theme_custom_head() ?>
 <?php if (preg_match('/^[0-9a-f\-]{36}$/i', $osId)): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -80,6 +81,14 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
             <li><a data-social="<?= e($s['icon']) ?>" href="<?= e($s['url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e($s['label']) ?>"><?= icon($s['icon'], 15) ?></a></li>
           <?php endforeach; ?>
         </ul>
+      <?php endif; ?>
+      <?php $__cu = current_user(); $__nx = safe_next_path((string)strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?')); $__nq = $__nx !== '' ? '?next=' . rawurlencode($__nx) : ''; ?>
+      <?php if ($__cu): ?>
+        <a class="topbar-link topbar-user" href="<?= e(is_staff_role((string)$__cu['role']) ? home_for_user($__cu) : url('account.php')) ?>"><?= icon('user', 15) ?><span><?= e(mb_substr((string)$__cu['name'], 0, 18)) ?></span></a>
+        <form class="topbar-logout" method="post" action="<?= e(url('logout.php')) ?>"><?= csrf_field() ?><button class="topbar-link" type="submit" aria-label="تسجيل الخروج" title="تسجيل الخروج"><?= icon('logout', 15) ?></button></form>
+      <?php else: ?>
+        <a class="topbar-link topbar-user" href="<?= e(url('login.php' . $__nq)) ?>" rel="nofollow"><?= icon('user', 15) ?><span>دخول</span></a>
+        <?php if (members_register_enabled()): ?><a class="topbar-link topbar-user topbar-cta" href="<?= e(url('register.php' . $__nq)) ?>" rel="nofollow"><span>إنشاء حساب</span></a><?php endif; ?>
       <?php endif; ?>
       <a class="topbar-link" href="<?= e(url('rss.php')) ?>"><?= icon('rss', 15) ?><span>RSS</span></a>
       <button class="theme-toggle" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي / النهاري" aria-pressed="false">
@@ -138,4 +147,5 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <?php do_action('front_after_header'); ?>
 <main id="main">
 <?php do_action('front_main_top'); ?>
+<?php if ($__fl = pull_flashes()): ?><div class="container front-flashes"><?php foreach ($__fl as $__f): ?><div class="front-flash front-flash-<?= e($__f['t']) ?>" role="status"><?= icon($__f['t'] === 'error' ? 'alert' : 'check', 18) ?><span><?= e($__f['m']) ?></span></div><?php endforeach; ?></div><?php endif; ?>
 <?php if ($adH = ad_slot('header', 'container ad-header')): echo $adH; endif; ?>

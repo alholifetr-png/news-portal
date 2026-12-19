@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/headers.map.php
  *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -27,8 +27,14 @@ return [
     'gallery.php'      => 'معرض الصور وألبوماته',
     'videos.php'       => 'مكتبة الفيديو وألبوماتها',
     'video.php'        => 'صفحة الفيديو',
+    'photo.php'        => 'صفحة الصورة: عرض ومشاركة وتعليقات',
+    'register.php'     => 'إنشاء حساب عضو بالبريد الإلكتروني',
+    'verify.php'       => 'تأكيد البريد الإلكتروني للأعضاء وإعادة إرسال الرابط',
+    'account.php'      => 'حساب العضو: بياناته وكلمة المرور وتعليقاته',
+    'google.php'       => 'بدء وإكمال تسجيل الدخول بحساب جوجل',
+    'comment.php'      => 'استقبال التعليقات والردود وحذفها (POST + CSRF)',
     'ext.php'          => 'صفحات الموقع التي تسجّلها الإضافات',
-    'login.php'        => 'تسجيل دخول الفريق والمدير',
+    'login.php'        => 'تسجيل الدخول (الفريق والأعضاء)',
     'logout.php'       => 'تسجيل الخروج (POST + CSRF)',
     'forgot.php'       => 'طلب استعادة كلمة المرور',
     'reset.php'        => 'تعيين كلمة مرور جديدة',
@@ -50,6 +56,8 @@ return [
     'admin/video_albums.php' => 'لوحة المدير: ألبومات الفيديو',
     'admin/categories.php'   => 'لوحة المدير: التصنيفات',
     'admin/users.php'        => 'لوحة المدير: المستخدمون',
+    'admin/comments.php'     => 'لوحة المدير: إشراف التعليقات',
+    'staff/comments.php'     => 'لوحة الفريق: إشراف التعليقات',
     'admin/activity.php'     => 'لوحة المدير: سجل النشاط',
     'admin/updates.php'      => 'لوحة المدير: التحديثات والنسخ الاحتياطي',
     'admin/settings.php'     => 'لوحة المدير: إعدادات الموقع',
@@ -88,6 +96,9 @@ return [
     'includes/view.php'            => 'مكوّنات العرض (بطاقات الأخبار، الإعلانات…)',
     'includes/panel.php'           => 'هيكل لوحات التحكم والقائمة الجانبية',
     'includes/mail.php'            => 'إرسال البريد (SMTP/mail)',
+    'includes/members.php'         => 'الأعضاء: التسجيل بالبريد، تأكيد البريد، قالب صفحات الحساب',
+    'includes/google.php'          => 'تسجيل الدخول/التسجيل بحساب جوجل (OAuth 2.0)',
+    'includes/comments.php'        => 'التعليقات والردود على الأخبار والصور والفيديو + الموافقة',
     'includes/cache.php'           => 'التخزين المؤقت',
     'includes/icons.php'           => 'مكتبة الأيقونات SVG',
     'includes/demo.php'            => 'المحتوى التجريبي',
@@ -107,6 +118,7 @@ return [
     'includes/pages/video_albums.php' => 'صفحة ألبومات الفيديو',
     'includes/pages/categories.php'   => 'صفحة التصنيفات',
     'includes/pages/users.php'        => 'صفحة المستخدمين',
+    'includes/pages/comments.php'     => 'صفحة إشراف التعليقات (قبول/رفض/حذف) للمدير والمحرر',
     'includes/pages/activity.php'     => 'صفحة سجل النشاط',
     'includes/pages/updates.php'      => 'صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات',
     'includes/pages/settings.php'     => 'صفحة إعدادات الموقع',
@@ -117,9 +129,11 @@ return [
     // الأصول
     'assets/css/site.css'   => 'أنماط الموقع العام',
     'assets/css/extras.css' => 'أنماط إضافية للموقع (التواصل، مواضع الإضافات)',
+    'assets/css/comments.css' => 'تنسيق التعليقات والمحرر وصفحة الصورة وحساب العضو',
     'assets/css/panel.css'  => 'أنماط لوحات التحكم',
     'assets/css/login.css'  => 'أنماط صفحات الدخول',
     'assets/js/site.js'     => 'سكربت الموقع العام',
+    'assets/js/comments.js' => 'محرر ردود الأعضاء + الرد المتداخل',
     'assets/js/panel.js'    => 'سكربت لوحات التحكم',
 
     // قاعدة البيانات والتنصيب

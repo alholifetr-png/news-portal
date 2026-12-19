@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/sanitize.php
  *  Description : تنقية HTML بقائمة بيضاء
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -148,5 +148,119 @@ function sanitize_children(DOMNode $parent): void
         }
 
         sanitize_children($child);
+    }
+}
+
+/**
+ * تنقية تعليقات الأعضاء بقائمة بيضاء أضيق بكثير من الأخبار:
+ * نص منسّق بسيط وروابط http(s)/mailto فقط؛ بلا صور ولا iframe ولا أنماط ولا جداول.
+ * يقبل نصاً عادياً (بلا وسوم) فيحوّله إلى فقرات.
+ */
+function clean_comment_html(string $raw): string
+{
+    $raw = trim(str_replace(["\r\n", "\r"], "\n", $raw));
+    if ($raw === '') {
+        return '';
+    }
+    if (strpos($raw, '<') === false) {
+        $paras = preg_split('/\n{2,}/', $raw) ?: [];
+        $out = '';
+        foreach ($paras as $p) {
+            $p = trim($p);
+            if ($p !== '') {
+                $out .= '<p>' . nl2br(e($p), false) . '</p>';
+            }
+        }
+        return $out;
+    }
+    $dom = new DOMDocument('1.0', 'UTF-8');
+    $prev = libxml_use_internal_errors(true);
+    $dom->loadHTML(
+        '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="__root">' . $raw . '</div></body></html>',
+        LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR
+    );
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    $root = $dom->getElementById('__root');
+    if (!$root) {
+        return '<p>' . e(strip_tags($raw)) . '</p>';
+    }
+    sanitize_comment_children($root);
+    $out = '';
+    foreach (iterator_to_array($root->childNodes) as $child) {
+        $out .= $dom->saveHTML($child);
+    }
+    // تبسيط: إزالة الفقرات الفارغة المتكررة، وإحاطة النص الحر بفقرة
+    $out = (string)preg_replace('~(<p>(\s|&nbsp;|<br\s*/?>)*</p>\s*)+~iu', '', $out);
+    $out = trim($out);
+    if ($out !== '' && !preg_match('~^<(p|ul|ol|blockquote)\b~i', $out)) {
+        $out = '<p>' . $out . '</p>';
+    }
+    return $out;
+}
+
+function sanitize_comment_children(DOMNode $parent): void
+{
+    static $allowed = [
+        'p' => [], 'br' => [], 'strong' => [], 'b' => [], 'em' => [], 'i' => [], 'u' => [], 's' => [],
+        'ul' => [], 'ol' => [], 'li' => [], 'blockquote' => [], 'a' => ['href'],
+    ];
+    static $drop = ['script', 'style', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'link', 'meta',
+        'svg', 'math', 'noscript', 'template', 'applet', 'base', 'frame', 'frameset', 'audio', 'video', 'source', 'canvas', 'iframe', 'img', 'table'];
+    static $blockAlias = ['div' => 'p', 'h1' => 'p', 'h2' => 'p', 'h3' => 'p', 'h4' => 'p', 'h5' => 'p', 'h6' => 'p'];
+
+    foreach (iterator_to_array($parent->childNodes) as $child) {
+        if ($child instanceof DOMText) {
+            continue;
+        }
+        if (!($child instanceof DOMElement)) {
+            $parent->removeChild($child);
+            continue;
+        }
+        $tag = strtolower($child->tagName);
+        if (in_array($tag, $drop, true)) {
+            $parent->removeChild($child);
+            continue;
+        }
+        if (isset($blockAlias[$tag])) {
+            // نحوّل div والعناوين إلى فقرة
+            $p = $child->ownerDocument->createElement('p');
+            while ($child->firstChild) {
+                $p->appendChild($child->firstChild);
+            }
+            $parent->replaceChild($p, $child);
+            $child = $p;
+            $tag = 'p';
+        }
+        if (!isset($allowed[$tag])) {
+            sanitize_comment_children($child);
+            while ($child->firstChild) {
+                $parent->insertBefore($child->firstChild, $child);
+            }
+            $parent->removeChild($child);
+            continue;
+        }
+        foreach (iterator_to_array($child->attributes) as $attr) {
+            if (!in_array(strtolower($attr->name), $allowed[$tag], true)) {
+                $child->removeAttribute($attr->name);
+            }
+        }
+        if ($tag === 'a') {
+            $href = (string)preg_replace('/[\x00-\x20\x7f]+/', '', $child->getAttribute('href'));
+            if ($href === '' || !preg_match('~^(https?://|mailto:)~i', $href)) {
+                sanitize_comment_children($child);
+                while ($child->firstChild) {
+                    $parent->insertBefore($child->firstChild, $child);
+                }
+                $parent->removeChild($child);
+                continue;
+            }
+            $child->setAttribute('href', $href);
+            $child->setAttribute('rel', 'noopener noreferrer nofollow ugc');
+            if (preg_match('~^https?://~i', $href)) {
+                $child->setAttribute('target', '_blank');
+            }
+        }
+        sanitize_comment_children($child);
     }
 }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -220,14 +220,14 @@ function related_news(array $n, int $limit = 3): array
 
 function latest_photos(int $n = 8): array
 {
-    return db_all('SELECT * FROM media ORDER BY created_at DESC, id DESC LIMIT ' . max(1, $n));
+    return db_all('SELECT * FROM media WHERE is_cover = 0 ORDER BY created_at DESC, id DESC LIMIT ' . max(1, $n));
 }
 
 function albums_with_counts(): array
 {
     return db_all(
         'SELECT a.*,
-                (SELECT COUNT(*) FROM media m WHERE m.album_id = a.id) AS photos_count,
+                (SELECT COUNT(*) FROM media m WHERE m.album_id = a.id AND m.is_cover = 0) AS photos_count,
                 (SELECT COALESCE(
                     (SELECT m2.thumb_path FROM media m2 WHERE m2.id = a.cover_media_id),
                     (SELECT m3.thumb_path FROM media m3 WHERE m3.album_id = a.id ORDER BY m3.id DESC LIMIT 1))

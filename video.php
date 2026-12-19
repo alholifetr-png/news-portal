@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : video.php
  *  Description : صفحة الفيديو
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -40,6 +40,8 @@ $meta_desc = $v['description'] ?: 'شاهد: ' . $v['title'];
 $meta_type = 'video.other';
 $meta_image = video_thumb_url($v);
 $nav_active = 'videos';
+$shareUrl = abs_url(video_url($v));
+$shareText = (string)$v['title'];
 require ext_partial('front_header.php');
 ?>
 <?php if ($preview): ?><div class="preview-bar"><div class="container"><?= icon('eye', 16) ?> وضع المعاينة — هذا الفيديو غير منشور بعد.</div></div><?php endif; ?>
@@ -52,8 +54,11 @@ require ext_partial('front_header.php');
       <span class="by-item"><?= icon('calendar', 16) ?><?= e(ar_date($v['published_at'] ?: $v['created_at'])) ?></span>
       <span class="by-item"><?= icon('eye', 16) ?><?= e(number_format((int)$v['views'])) ?> مشاهدة</span>
       <?php if ($v['duration']): ?><span class="by-item"><?= icon('clock', 16) ?><?= e($v['duration']) ?></span><?php endif; ?>
+      <?php if (!$preview && comments_enabled('video')): ?><a class="by-item by-comments" href="#comments"><?= icon('message', 16) ?><?= e(number_format(comments_count('video', $id))) ?> تعليق</a><?php endif; ?>
     </div>
+    <div class="article-tools"><?= share_buttons($shareUrl, $shareText, 'مشاركة الفيديو') ?></div>
     <?php if ($v['description']): ?><div class="article-body video-desc"><p><?= nl2br(e($v['description'])) ?></p></div><?php endif; ?>
+    <?php if (!$preview): ?><?= comments_section('video', $id, 'التعليقات والردود') ?><?php endif; ?>
   </article>
   <aside class="layout-side">
     <?= ad_slot('sidebar') ?>

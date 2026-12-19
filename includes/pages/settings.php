@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -80,6 +80,19 @@ if ($action === 'save') {
     } elseif (post_str('smtp_host') === '') {
         set_setting('smtp_pass', '');
     }
+
+    set_setting('members_register', isset($_POST['members_register']) ? '1' : '0');
+    set_setting('members_verify_email', isset($_POST['members_verify_email']) ? '1' : '0');
+    foreach (['comments_news', 'comments_media', 'comments_video'] as $ck) {
+        set_setting($ck, isset($_POST[$ck]) ? '1' : '0');
+    }
+    set_setting('google_login', isset($_POST['google_login']) ? '1' : '0');
+    set_setting('google_client_id', mb_substr(post_str('google_client_id'), 0, 200));
+    if (post_str('google_client_secret') !== '') { // يبقى السر القديم إن تُرك الحقل فارغاً
+        set_setting('google_client_secret', mb_substr(post_str('google_client_secret'), 0, 200));
+    }
+    $cm = post_str('comments_moderation', 'all');
+    set_setting('comments_moderation', in_array($cm, ['off', 'new', 'all'], true) ? $cm : 'all');
 
     $osId = post_str('onesignal_app_id');
     set_setting('onesignal_app_id', preg_match('/^[0-9a-f\-]{36}$/i', $osId) ? $osId : '');
@@ -205,7 +218,7 @@ panel_begin('إعدادات الموقع', 'settings');
     <div class="card-head"><h3>التحقق بخطوتين وإعدادات البريد (SMTP)</h3></div>
     <div class="form-grid">
       <div>
-        <label class="lbl">طريقة تسجيل الدخول للوحة التحكم</label>
+        <label class="lbl">طريقة تسجيل دخول الفريق (المدير/المحرر/المراسل)</label>
         <select class="in" name="login_mode">
           <option value="password" <?= login_mode() === 'password' ? 'selected' : '' ?>>كلمة المرور فقط</option>
           <option value="otp_2fa" <?= login_mode() === 'otp_2fa' ? 'selected' : '' ?>>كلمة المرور + رمز تحقق على البريد (اختبر البريد أولاً!)</option>
@@ -217,6 +230,30 @@ panel_begin('إعدادات الموقع', 'settings');
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>
       <div><label class="lbl">كلمة مرور SMTP <?= $S('smtp_pass') !== '' ? '<small>(محفوظة — اتركها فارغة للإبقاء عليها)</small>' : '' ?></label><input class="in" dir="ltr" type="password" name="smtp_pass" autocomplete="new-password"></div>
     </div>
+  </section>
+
+  <section class="panel-card" id="members">
+    <div class="card-head"><h3>الأعضاء والتعليقات</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="members_register" value="1" <?= $S('members_register') === '1' ? 'checked' : '' ?>><span><strong>السماح بتسجيل الأعضاء الجدد بالبريد الإلكتروني</strong> <small>(صفحة register.php)</small></span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="members_verify_email" value="1" <?= $S('members_verify_email') === '1' ? 'checked' : '' ?>><span><strong>اشتراط تأكيد البريد قبل الدخول</strong> <small>(يتطلب ضبط «رابط الموقع» أعلاه وعمل البريد — اختبره بزر «إرسال رسالة تجريبية»)</small></span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_news" value="1" <?= $S('comments_news') === '1' ? 'checked' : '' ?>><span>التعليقات على الأخبار</span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_media" value="1" <?= $S('comments_media') === '1' ? 'checked' : '' ?>><span>التعليقات على الصور</span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_video" value="1" <?= $S('comments_video') === '1' ? 'checked' : '' ?>><span>التعليقات على الفيديو</span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="google_login" value="1" <?= $S('google_login') === '1' ? 'checked' : '' ?>><span><strong>التسجيل وتسجيل الدخول بحساب جوجل</strong> <small>(يتطلب ضبط «رابط الموقع» وبيانات OAuth أدناه)</small></span></label></div>
+      <div><label class="lbl">Google Client ID</label><input class="in" name="google_client_id" dir="ltr" value="<?= e($S('google_client_id')) ?>" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>
+      <div><label class="lbl">Google Client Secret</label><input class="in" name="google_client_secret" type="password" dir="ltr" value="" placeholder="<?= $S('google_client_secret') !== '' ? '•••••• (محفوظ — اتركه فارغاً للإبقاء عليه)' : '' ?>" autocomplete="new-password"></div>
+      <div class="span-2"><p class="hint" style="margin:0">من Google Cloud Console ← APIs &amp; Services ← Credentials ← OAuth client ID (Web application)، وأضف في «Authorized redirect URIs» العنوان: <code dir="ltr"><?= e(google_redirect_uri() ?? '(اضبط «رابط الموقع» أولاً)') ?></code></p></div>
+      <div class="span-2">
+        <label class="lbl">موافقة المشرفين على التعليقات والردود</label>
+        <select class="in" name="comments_moderation">
+          <?php foreach (['all' => 'كل التعليقات والردود تحتاج موافقة المشرف قبل ظهورها', 'new' => 'تعليق العضو الأول فقط يحتاج موافقة (بعد قبوله تُنشر تعليقاته مباشرة)', 'off' => 'النشر الفوري بلا موافقة (يمكن حذف أي تعليق لاحقاً)'] as $mk => $ml): ?>
+            <option value="<?= e($mk) ?>" <?= comment_moderation_mode() === $mk ? 'selected' : '' ?>><?= e($ml) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
+    <p class="hint">تعليقات المدير والمحرر تُنشر دائماً مباشرة. تراجع التعليقات من «التعليقات» في القائمة الجانبية (يظهر عدد المعلّق منها).</p>
   </section>
 
   <section class="panel-card">

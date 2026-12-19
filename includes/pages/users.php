@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -36,7 +36,7 @@ if ($action !== '') {
         $email = post_str('email');
         $jobTitle = mb_substr(post_str('job_title'), 0, 120) ?: null;
         $bio = mb_substr(post_str('bio'), 0, 600) ?: null;
-        $role = in_array(post_str('role'), ['admin', 'editor', 'reporter'], true) ? post_str('role') : 'reporter';
+        $role = in_array(post_str('role'), ['admin', 'editor', 'reporter', 'member'], true) ? post_str('role') : 'reporter';
         $active = isset($_POST['is_active']) ? 1 : 0;
         $pass = (string)($_POST['password'] ?? '');
         $errs = [];
@@ -79,6 +79,12 @@ if ($action !== '') {
             redirect(panel_url('users.php' . ($id ? '?edit=' . $id : '?new=1')));
         }
         $data = ['name' => $name, 'username' => $username, 'email' => $email, 'job_title' => $jobTitle, 'bio' => $bio, 'role' => $role, 'is_active' => $active];
+        // تأكيد البريد: حسابات الفريق مؤكَّدة دائماً؛ العضو حسب خانة «البريد مؤكَّد»
+        if (isset($_POST['email_verified']) || is_staff_role($role)) {
+            $data['email_verified_at'] = !empty($old['email_verified_at']) ? $old['email_verified_at'] : now();
+        } else {
+            $data['email_verified_at'] = null;
+        }
         if ($pass !== '') {
             $data['password_hash'] = hash_password($pass);
         }
@@ -119,6 +125,12 @@ if ($action !== '') {
                 db_update('media', ['uploaded_by' => null], 'uploaded_by = ?', [$id]);
                 db_update('videos', ['created_by' => null], 'created_by = ?', [$id]);
                 db_update('albums', ['created_by' => null], 'created_by = ?', [$id]);
+                // تعليقات العضو (وردود الآخرين عليها) وبيانات تأكيد بريده
+                foreach (db_all('SELECT id FROM comments WHERE user_id = ? AND parent_id IS NULL', [$id]) as $cr) {
+                    comment_delete_tree((int)$cr['id']);
+                }
+                db_delete('comments', 'user_id = ?', [$id]);
+                db_delete('email_verifications', 'user_id = ?', [$id]);
                 db_delete('users', 'id = ?', [$id]);
                 log_activity('user.delete', 'user', $id, (string)$u['username']);
                 flash('success', 'تم حذف المستخدم.');
@@ -131,7 +143,13 @@ if ($action !== '') {
 $editId = get_int('edit');
 $edit = $editId ? db_row('SELECT * FROM users WHERE id = ?', [$editId]) : null;
 $showForm = $edit || get_str('new') === '1';
-$users = db_all('SELECT u.*, (SELECT COUNT(*) FROM news n WHERE n.author_id = u.id) AS news_count FROM users u ORDER BY u.role = \'admin\' DESC, u.id ASC');
+$roleFilter = get_str('role');
+if (!in_array($roleFilter, ['admin', 'editor', 'reporter', 'member'], true)) {
+    $roleFilter = '';
+}
+$users = db_all('SELECT u.*, (SELECT COUNT(*) FROM news n WHERE n.author_id = u.id) AS news_count, (SELECT COUNT(*) FROM comments c WHERE c.user_id = u.id) AS comments_count FROM users u'
+    . ($roleFilter !== '' ? ' WHERE u.role = ?' : '') . ' ORDER BY u.role = \'admin\' DESC, u.id ASC', $roleFilter !== '' ? [$roleFilter] : []);
+$memberCount = (int)db_val("SELECT COUNT(*) FROM users WHERE role = 'member'");
 
 panel_begin('المستخدمون', 'users');
 ?>
@@ -149,29 +167,34 @@ panel_begin('المستخدمون', 'users');
       <div>
         <label class="lbl">الدور</label>
         <select class="in" name="role">
-          <?php foreach (['reporter' => 'مراسل — يكتب أخباره ويرسلها للمراجعة', 'editor' => 'محرر — يراجع وينشر ويدير المكتبات', 'admin' => 'مدير — صلاحيات كاملة'] as $k => $l): ?>
+          <?php foreach (['member' => 'عضو — يعلّق ويردّ في الموقع فقط (بلا لوحة تحكم)', 'reporter' => 'مراسل — يكتب أخباره ويرسلها للمراجعة', 'editor' => 'محرر — يراجع وينشر ويدير المكتبات والتعليقات', 'admin' => 'مدير — صلاحيات كاملة'] as $k => $l): ?>
             <option value="<?= e($k) ?>" <?= ($edit['role'] ?? 'reporter') === $k ? 'selected' : '' ?>><?= e($l) ?></option>
           <?php endforeach; ?>
         </select>
       </div>
       <div class="span-2"><label class="lbl">نبذة تعريفية <small>(تظهر أسفل مقالات الكاتب)</small></label><textarea class="in" name="bio" rows="2" maxlength="600"><?= e($edit['bio'] ?? '') ?></textarea></div>
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="is_active" value="1" <?= !$edit || $edit['is_active'] ? 'checked' : '' ?>><span>الحساب مفعّل</span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="email_verified" value="1" <?= !$edit || !empty($edit['email_verified_at']) ? 'checked' : '' ?>><span>البريد الإلكتروني مؤكَّد <small>(للأعضاء: بدونه لا يستطيع الدخول إن كان تأكيد البريد مطلوباً)</small></span></label></div>
     </div>
     <div class="btn-row" style="margin-top:18px"><button class="btn btn-primary" type="submit">حفظ المستخدم</button></div>
   </form>
 </section>
 <?php else: ?>
-<div class="toolbar"><div class="role-legend"><span class="badge b-green">مدير</span> كل الصلاحيات &nbsp; <span class="badge b-blue">محرر</span> مراجعة ونشر &nbsp; <span class="badge b-gray">مراسل</span> كتابة وإرسال</div>
+<div class="toolbar"><div class="tabs">
+    <?php foreach (['' => 'الكل', 'admin' => 'المدراء', 'editor' => 'المحررون', 'reporter' => 'المراسلون', 'member' => 'الأعضاء (' . $memberCount . ')'] as $rk => $rl): ?>
+      <a class="tab <?= $roleFilter === $rk ? 'is-active' : '' ?>" href="<?= e(panel_url('users.php' . ($rk !== '' ? '?role=' . $rk : ''))) ?>"><?= e($rl) ?></a>
+    <?php endforeach; ?>
+  </div>
   <a class="btn btn-primary" href="<?= e(panel_url('users.php?new=1')) ?>"><?= icon('plus', 18) ?> مستخدم جديد</a></div>
 <section class="panel-card flush">
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>المستخدم</th><th>الدور</th><th>الأخبار</th><th>آخر دخول</th><th>الحالة</th><th class="t-end">إجراءات</th></tr></thead>
+    <thead><tr><th>المستخدم</th><th>الدور</th><th>الأخبار / التعليقات</th><th>آخر دخول</th><th>الحالة</th><th class="t-end">إجراءات</th></tr></thead>
     <tbody>
     <?php foreach ($users as $u): ?>
       <tr>
         <td class="t-main"><span class="avatar"><?= e(mb_substr((string)$u['name'], 0, 1)) ?></span><div><b><?= e($u['name']) ?></b><small class="t-sub" dir="ltr" style="text-align:right"><?= e($u['username']) ?> · <?= e($u['email']) ?></small></div></td>
-        <td><span class="badge <?= $u['role'] === 'admin' ? 'b-green' : ($u['role'] === 'editor' ? 'b-blue' : 'b-gray') ?>"><?= e(role_label($u['role'])) ?></span></td>
-        <td><?= (int)$u['news_count'] ?></td>
+        <td><span class="badge <?= $u['role'] === 'admin' ? 'b-green' : ($u['role'] === 'editor' ? 'b-blue' : 'b-gray') ?>"><?= e(role_label($u['role'])) ?></span><?php if (empty($u['email_verified_at'])): ?><br><small class="muted">بريد غير مؤكَّد</small><?php endif; ?></td>
+        <td><?= (int)$u['news_count'] ?> / <?= (int)$u['comments_count'] ?></td>
         <td class="nowrap"><?= $u['last_login_at'] ? e(time_ago($u['last_login_at'])) : '<span class="muted">لم يدخل</span>' ?></td>
         <td><?= $u['is_active'] ? '<span class="badge b-green">نشط</span>' : '<span class="badge b-red">معطّل</span>' ?></td>
         <td class="t-end"><div class="row-actions">

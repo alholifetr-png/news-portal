@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -140,7 +140,7 @@ $total = (int)db_val('SELECT COUNT(*) FROM news n' . $w, $params);
 $pg = paginate($total, 15, get_int('page', 1));
 $rows = db_all(news_list_sql() . $w . ' ORDER BY n.updated_at DESC, n.id DESC LIMIT 15 OFFSET ' . $pg['offset'], $params);
 $cats = all_categories();
-$authors = $seeAll ? db_all('SELECT id, name FROM users ORDER BY name') : [];
+$authors = $seeAll ? db_all("SELECT id, name FROM users WHERE role <> 'member' ORDER BY name") : [];
 
 $tabs = ['' => 'الكل', 'published' => 'منشور', 'pending' => 'بانتظار المراجعة', 'draft' => 'مسودات', 'scheduled' => 'مجدول', 'archived' => 'مؤرشف'];
 

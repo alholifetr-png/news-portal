@@ -5,21 +5,21 @@
  * --------------------------------------------------------------
  *  File        : api/media.php
  *  Description : API مكتبة الوسائط
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';
-require_login_json();
+require_staff_json();
 
 $page = max(1, get_int('page', 1));
 $q = mb_substr(get_str('q'), 0, 60);
 $album = get_int('album');
 $per = 24;
 
-$w = [];
+$w = ['is_cover = 0'];
 $p = [];
 if ($q !== '') {
     $w[] = "(title LIKE ? ESCAPE '!' OR caption LIKE ? ESCAPE '!')";

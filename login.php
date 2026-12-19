@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : login.php
- *  Description : تسجيل دخول الفريق والمدير
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Description : تسجيل الدخول (الفريق والأعضاء)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -14,10 +14,15 @@ declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
 if ($u = current_user()) {
-    redirect(panel_for_role($u['role']) . '/');
+    redirect(home_for_user($u));
+}
+// العودة بعد الدخول (مسار داخلي آمن فقط)
+if (!is_post() && ($nx = safe_next_path(get_str('next'))) !== '') {
+    $_SESSION['intended'] = $nx;
 }
 
 $error = '';
+$needVerify = false;
 $username = '';
 $otpUid = (int)($_SESSION['otp_uid'] ?? 0);
 if ($otpUid && (time() - (int)($_SESSION['otp_time'] ?? 0)) > 900) {
@@ -34,6 +39,10 @@ function finish_login(array $user): never
     $to = (string)($_SESSION['intended'] ?? '');
     unset($_SESSION['intended']);
     $panel = panel_for_role($user['role']);
+    if ($panel === '') {
+        // عضو: يعود للصفحة التي جاء منها أو للرئيسية (لا لوحة له)
+        redirect(safe_next_path($to) !== '' ? $to : url(''));
+    }
     if ($to !== '' && $to[0] === '/' && strpos($to, '//') !== 0 && strpos($to, '/' . $panel . '/') !== false) {
         redirect($to);
     }
@@ -77,13 +86,17 @@ if (is_post()) {
             // هاش وهمي ثابت التكلفة لتقليل الفرق الزمني بين مستخدم موجود وغير موجود
             $hash = $user['password_hash'] ?? hash_password('dummy-password-for-timing');
             $ok = password_verify($password, $hash) && $user;
-            if ($ok) {
+            if ($ok && member_needs_verification($user)) {
+                // كلمة المرور صحيحة لكن البريد غير مؤكَّد بعد
+                $error = 'لم يتم تأكيد بريدك الإلكتروني بعد. افتح رابط التأكيد المرسل إلى بريدك أو اطلب رابطاً جديداً.';
+                $needVerify = true;
+            } elseif ($ok) {
                 clear_failed_logins($username);
                 if (password_needs_upgrade((string)$user['password_hash'])) {
                     $user['password_hash'] = hash_password($password);
                     db_update('users', ['password_hash' => $user['password_hash']], 'id = ?', [(int)$user['id']]);
                 }
-                if (login_mode() === 'otp_2fa') {
+                if (login_mode() === 'otp_2fa' && is_staff_role((string)$user['role'])) {
                     if (issue_login_code($user)) {
                         $_SESSION['otp_uid'] = (int)$user['id'];
                         $_SESSION['otp_time'] = time();
@@ -127,6 +140,7 @@ $siteName = (string)setting('site_name');
         <li><?= icon('image', 18) ?> مكتبة صور وألبومات</li>
         <li><?= icon('video', 18) ?> مكتبة فيديو متكاملة</li>
         <li><?= icon('shield', 18) ?> صلاحيات وسير عمل للمراجعة</li>
+        <li><?= icon('message', 18) ?> تعليقات وردود الأعضاء على المحتوى</li>
       </ul>
     </div>
   </section>
@@ -154,7 +168,7 @@ $siteName = (string)setting('site_name');
     <form class="login-card" method="post" autocomplete="on">
       <?= csrf_field() ?>
       <h1>تسجيل الدخول</h1>
-      <p class="sub">أدخل بياناتك للوصول إلى لوحة التحكم</p>
+      <p class="sub">أدخل بياناتك لتسجيل الدخول</p>
       <?php if ($error): ?><div class="alert"><?= icon('alert', 18) ?><span><?= e($error) ?></span></div><?php endif; ?>
       <?php foreach (pull_flashes() as $f): ?><div class="alert alert-ok"><?= icon('check', 18) ?><span><?= e($f['m']) ?></span></div><?php endforeach; ?>
       <label for="username">اسم المستخدم أو البريد</label>
@@ -162,8 +176,11 @@ $siteName = (string)setting('site_name');
       <label for="password">كلمة المرور</label>
       <div class="field"><?= icon('lock', 18) ?><input id="password" name="password" type="password" dir="ltr" autocomplete="current-password" required></div>
       <button class="submit" type="submit">دخول <?= icon('chevron-left', 18) ?></button>
+      <?= google_button(safe_next_path((string)($_SESSION['intended'] ?? ''))) ?>
+      <?php if ($needVerify): ?><a class="back" href="<?= e(url('verify.php')) ?>"><?= icon('mail', 15) ?> إعادة إرسال رابط التأكيد</a><?php endif; ?>
       <div class="login-links">
         <a href="<?= e(url('forgot.php')) ?>">نسيت كلمة المرور؟</a>
+        <?php if (members_register_enabled()): ?><a href="<?= e(url('register.php' . (!empty($_SESSION['intended']) && safe_next_path((string)$_SESSION['intended']) !== '' ? '?next=' . rawurlencode((string)$_SESSION['intended']) : ''))) ?>">إنشاء حساب جديد</a><?php endif; ?>
         <a href="<?= e(url('')) ?>">← العودة إلى الموقع</a>
       </div>
     </form>

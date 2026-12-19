@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -30,7 +30,7 @@ $stats = [
     'draft' => $count("status = 'draft'"),
     'views' => (int)db_val("SELECT COALESCE(SUM(views),0) FROM news WHERE {$scope}"),
 ];
-$photos = (int)db_val('SELECT COUNT(*) FROM media');
+$photos = (int)db_val('SELECT COUNT(*) FROM media WHERE is_cover = 0');
 $videos = (int)db_val('SELECT COUNT(*) FROM videos');
 
 $attention = [];
@@ -87,6 +87,7 @@ panel_begin('لوحة المعلومات', 'dashboard');
   <?= stat_card('إجمالي المشاهدات', $stats['views'], 'eye', 'gold') ?>
   <?= stat_card('صورة في المكتبة', $photos, 'image', 'blue', panel_url('media.php')) ?>
   <?= stat_card('فيديو', $videos, 'video', 'purple', panel_url('videos.php')) ?>
+  <?php if (can('comment.moderate')): ?><?= stat_card('تعليقات بانتظار الموافقة', comments_pending_count(), 'message', 'amber', panel_url('comments.php')) ?><?php endif; ?>
   <?php do_action('dashboard_stats', $user); ?>
 </section>
 

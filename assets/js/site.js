@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/site.js
  *  Description : سكربت الموقع العام
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -50,11 +50,21 @@
     }
   });
 
+  /* مشاركة عبر تطبيقات الجهاز (Web Share API) */
+  if (navigator.share) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-share-url]'), function (b) { b.hidden = false; });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-share-url]');
+      if (!b) return;
+      navigator.share({ title: b.getAttribute('data-share-title') || document.title, url: b.getAttribute('data-share-url') }).catch(function () {});
+    });
+  }
+
   /* عارض الصور (Lightbox) */
   var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
   if (!tiles.length) return;
 
-  var lb, lbImg, lbCap, lbCount, idx = 0, touchX = 0;
+  var lb, lbImg, lbCap, lbCount, lbPage, idx = 0, touchX = 0;
 
   function buildLightbox() {
     if (lb) return;
@@ -67,12 +77,13 @@
       '<span class="lb-count"></span>' +
       '<button type="button" class="lb-close" aria-label="إغلاق">&times;</button>' +
       '<button type="button" class="lb-prev" aria-label="السابق">&#8250;</button>' +
-      '<figure><img alt=""><figcaption></figcaption></figure>' +
+      '<figure><img alt=""><figcaption></figcaption><a class="lb-page" hidden>التعليقات والمشاركة &#8249;</a></figure>' +
       '<button type="button" class="lb-next" aria-label="التالي">&#8249;</button>';
     document.body.appendChild(lb);
     lbImg = lb.querySelector('img');
     lbCap = lb.querySelector('figcaption');
     lbCount = lb.querySelector('.lb-count');
+    lbPage = lb.querySelector('.lb-page');
 
     lb.querySelector('.lb-close').addEventListener('click', closeLb);
     lb.querySelector('.lb-prev').addEventListener('click', function () { showLb(idx - 1); });
@@ -92,6 +103,8 @@
     lbImg.src = el.getAttribute('href') || '';
     lbCap.textContent = el.getAttribute('data-caption') || '';
     lbCount.textContent = (idx + 1) + ' / ' + tiles.length;
+    var pg = el.getAttribute('data-page');
+    if (pg) { lbPage.href = pg; lbPage.hidden = false; } else { lbPage.hidden = true; }
   }
 
   function openLb(i) {

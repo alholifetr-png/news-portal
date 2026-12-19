@@ -1,0 +1,62 @@
+<?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : comment.php
+ *  Description : استقبال التعليقات والردود وحذفها (POST + CSRF)
+ *  Version     : 1.5.2 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+
+if (!is_post()) {
+    redirect('');
+}
+csrf_guard();
+
+$action = post_str('action', 'add');
+$type = post_str('type');
+$id = post_int('id');
+if (!isset(comment_types()[$type]) || $id <= 0) {
+    redirect('');
+}
+$entityUrl = comment_entity_url($type, $id);
+if ($entityUrl === null) {
+    render_404('المحتوى المطلوب غير موجود.');
+}
+$u = current_user();
+
+if ($action === 'delete') {
+    $cid = post_int('comment_id');
+    $c = db_row('SELECT * FROM comments WHERE id = ? AND entity_type = ? AND entity_id = ?', [$cid, $type, $id]);
+    if (!$u || !$c || !can('comment.delete', $c)) {
+        comment_flash('error', 'لا يمكنك حذف هذا التعليق.');
+    } else {
+        comment_delete_tree($cid);
+        log_activity('comment.delete', 'comment', $cid, $type . '#' . $id);
+        comment_flash('success', 'تم حذف التعليق.');
+    }
+    redirect($entityUrl . '#comments');
+}
+
+// إضافة تعليق/رد
+if (!$u) {
+    $next = safe_next_path((string)parse_url($entityUrl, PHP_URL_PATH));
+    redirect(url('login.php' . ($next !== '' ? '?next=' . rawurlencode($next . '#comments') : '')));
+}
+if (!can('comment.post')) {
+    comment_flash('error', 'ليست لديك صلاحية التعليق.');
+    redirect($entityUrl . '#comments');
+}
+$target = comment_target($type, $id);
+if (!$target) {
+    comment_flash('error', 'التعليقات مغلقة على هذا المحتوى.');
+    redirect($entityUrl . '#comments');
+}
+[$ok, $msg, $newId, $status] = comment_add($u, $type, $id, (string)($_POST['body'] ?? ''), post_int('reply_to'));
+comment_flash($ok ? ($status === 'approved' ? 'success' : 'info') : 'error', $msg);
+redirect($entityUrl . ($ok && $status === 'approved' ? '#comment-' . $newId : '#comments'));

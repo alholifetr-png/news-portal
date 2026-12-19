@@ -45,6 +45,10 @@ add_filter('اسم_الخطاف', function ($value, $arg1) { return $value; /* �
 | `news_edit_sidebar` | `$news\|null` | الشريط الجانبي لمحرر الخبر (الحقول داخل النموذج وتُرسَل معه) |
 | `news_saved` | `$newsId, $data, $oldNews\|null, $act` | بعد حفظ خبر (`$act`: save/submit/publish) |
 | `user_login` | `$userId` | بعد دخول ناجح |
+| `member_registered` | `$userId` | بعد إنشاء حساب عضو (*جديد 1.5.0*) |
+| `comment_created` | `$id, $type, $entityId, $status` | بعد إضافة تعليق/رد؛ `$type`: news/media/video (*جديد 1.5.0*) |
+| `comment_status_changed` | `$id, $old, $new` | عند قبول/رفض تعليق (*جديد 1.5.0*) |
+| `comment_deleted` | `$id` | بعد حذف تعليق (*جديد 1.5.0*) |
 | `activity` | `$action, $entity, $id, $details` | **كل** أحداث سجل النشاط |
 | `activity.<action>` | `$entity, $id, $details` | حدث بعينه، مثل `activity.news.publish`, `activity.news.delete`, `activity.user.create`, `activity.media.upload` |
 | `db_inserted` | `$table, $id, $data` | بعد أي `db_insert` (احذر من الحلقات إن أدخلتَ داخله) |
@@ -76,6 +80,9 @@ add_filter('اسم_الخطاف', function ($value, $arg1) { return $value; /* �
 | `news_validate` | `$errors, $form, $news` | أضف رسائل خطأ لمنع الحفظ |
 | `news_save_data` | `$data, $news` | عدّل بيانات الخبر قبل حفظها |
 | `ext_zones` | `$zones` | أضف/عدّل مواضع الودجتات (مفتاح الموضع = اسم الخطاف؛ حقول: label, hint, area, container, widget) |
+| `comment_initial_status` | `$status, $user` | غيّر حالة التعليق الجديد (approved/pending) (*جديد 1.5.0*) |
+| `members_register_blocker` | `$msg\|null` | أعِد نصاً لإيقاف التسجيل مؤقتاً (*جديد 1.5.0*) |
+| `html_share_buttons` | `$html, $url, $text` | عدّل أزرار المشاركة (أخبار/صور/فيديو) (*جديد 1.5.0*) |
 
 ## دوال مساعدة للإضافات
 | الدالة | الغرض |

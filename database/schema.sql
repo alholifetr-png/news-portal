@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : database/schema.sql
 -- Description : هيكل قاعدة بيانات MySQL/MariaDB
--- Version     : 1.4.0 (Hooks API 1)
+-- Version     : 1.5.2 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — database schema (structure only, schema_version 8)
+-- News Portal — database schema (structure only, schema_version 11)
 -- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -77,12 +77,50 @@ CREATE TABLE `categories` (
 -- --------------------------------------------------------
 
 --
+-- بنية الجدول `comments`
+--
+
+CREATE TABLE `comments` (
+  `id` int(11) NOT NULL,
+  `entity_type` varchar(10) NOT NULL,
+  `entity_id` int(11) NOT NULL,
+  `parent_id` int(11) DEFAULT NULL,
+  `reply_to` int(11) DEFAULT NULL,
+  `user_id` int(11) NOT NULL,
+  `body` text NOT NULL,
+  `status` varchar(10) NOT NULL DEFAULT 'pending',
+  `ip` varchar(45) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  `moderated_by` int(11) DEFAULT NULL,
+  `moderated_at` datetime DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
 -- بنية الجدول `daily_stats`
 --
 
 CREATE TABLE `daily_stats` (
   `stat_date` date NOT NULL,
   `views` int(11) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+
+--
+-- بنية الجدول `email_verifications`
+--
+
+CREATE TABLE `email_verifications` (
+  `id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `token_hash` varchar(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -136,6 +174,7 @@ CREATE TABLE `media` (
   `mime` varchar(60) NOT NULL,
   `album_id` int(11) DEFAULT NULL,
   `uploaded_by` int(11) DEFAULT NULL,
+  `is_cover` tinyint(4) NOT NULL DEFAULT 0,
   `created_at` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -252,7 +291,9 @@ CREATE TABLE `users` (
   `last_login_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL,
   `job_title` varchar(120) DEFAULT NULL,
-  `bio` text DEFAULT NULL
+  `bio` text DEFAULT NULL,
+  `email_verified_at` datetime DEFAULT NULL,
+  `google_id` varchar(64) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -326,10 +367,28 @@ ALTER TABLE `categories`
   ADD KEY `idx_cat_active_sort` (`is_active`,`sort_order`);
 
 --
+-- فهارس للجدول `comments`
+--
+ALTER TABLE `comments`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_cmt_entity` (`entity_type`,`entity_id`,`status`,`created_at`),
+  ADD KEY `idx_cmt_parent` (`parent_id`),
+  ADD KEY `idx_cmt_user` (`user_id`,`created_at`),
+  ADD KEY `idx_cmt_status` (`status`,`created_at`);
+
+--
 -- فهارس للجدول `daily_stats`
 --
 ALTER TABLE `daily_stats`
   ADD PRIMARY KEY (`stat_date`);
+
+--
+-- فهارس للجدول `email_verifications`
+--
+ALTER TABLE `email_verifications`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_ev_tok` (`token_hash`),
+  ADD KEY `idx_ev_user` (`user_id`);
 
 --
 -- فهارس للجدول `login_attempts`
@@ -411,7 +470,8 @@ ALTER TABLE `tags`
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `uq_users_username` (`username`),
-  ADD UNIQUE KEY `uq_users_email` (`email`);
+  ADD UNIQUE KEY `uq_users_email` (`email`),
+  ADD KEY `idx_users_google` (`google_id`);
 
 --
 -- فهارس للجدول `videos`
@@ -447,6 +507,18 @@ ALTER TABLE `albums`
 -- AUTO_INCREMENT for table `categories`
 --
 ALTER TABLE `categories`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `comments`
+--
+ALTER TABLE `comments`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `email_verifications`
+--
+ALTER TABLE `email_verifications`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --

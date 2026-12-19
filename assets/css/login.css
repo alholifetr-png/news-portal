@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/login.css
  *  Description : أنماط صفحات الدخول
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -98,3 +98,8 @@ label{display:block;font-weight:700;font-size:13.5px;margin:16px 0 7px;color:#27
 @media (max-width:860px){.login-shell{grid-template-columns:1fr}.login-art{display:none}}
 :where(a,button,input):focus-visible{outline:3px solid #c8a24a;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.g-or{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:#8aa095;font-size:13px}
+.g-or::before,.g-or::after{content:"";flex:1;height:1px;background:#dbe6df}
+.g-btn{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border:1px solid #cfdcd4;border-radius:12px;background:#fff;color:#27382f;font-weight:700;text-decoration:none;transition:.2s}
+.g-btn:hover{border-color:#098a4c;box-shadow:0 4px 14px rgba(0,104,56,.12)}
+[data-theme="dark"] .g-btn{background:#12251c;border-color:#2a4337;color:#e6f2eb}

@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 1.4.0 (Hooks API 1)
+ *  Version     : 1.5.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -65,11 +65,12 @@
   }
 
   /* ---------- الرفع ---------- */
-  function uploadOne(file, albumId, hooks) {
+  function uploadOne(file, albumId, hooks, asCover) {
     var xhr = new XMLHttpRequest();
     var fd = new FormData();
     fd.append('files[]', file);
     if (albumId) fd.append('album_id', albumId);
+    if (asCover) fd.append('cover', '1');
     xhr.open('POST', base + '/api/upload.php');
     xhr.setRequestHeader('X-CSRF-Token', csrf);
     xhr.setRequestHeader('Accept', 'application/json');
@@ -84,7 +85,7 @@
     xhr.send(fd);
   }
 
-  function runUploads(files, albumId, listEl, onEach, onAll) {
+  function runUploads(files, albumId, listEl, onEach, onAll, asCover) {
     var pending = files.length, okCount = 0;
     files.forEach(function (f) {
       var li = document.createElement('li');
@@ -97,7 +98,7 @@
         progress: function (p) { prog.firstChild.style.width = Math.round(p * 100) + '%'; st.textContent = Math.round(p * 100) + '%'; },
         done: function (item) { li.className = 'ok'; st.textContent = 'تم ✓'; prog.remove(); okCount++; if (onEach) onEach(item); if (!--pending && onAll) onAll(okCount); },
         fail: function (msg) { li.className = 'err'; st.textContent = msg; prog.remove(); if (!--pending && onAll) onAll(okCount); }
-      });
+      }, asCover);
     });
   }
 
@@ -118,8 +119,9 @@
 
   /* ---------- منتقي الصور ---------- */
   var picker = null;
-  function openPicker(onPick) {
+  function openPicker(onPick, asCover) {
     if (!picker) buildPicker();
+    picker.cover = !!asCover;
     picker.cb = onPick; picker.page = 1; picker.q = '';
     picker.search.value = '';
     picker.showTab('lib');
@@ -175,7 +177,7 @@
       var files = Array.prototype.slice.call(fl).filter(function (f) { return /^image\//.test(f.type); });
       if (!files.length) return;
       var first = null;
-      runUploads(files, 0, ul, function (item) { if (!first) first = item; }, function () { if (first) setTimeout(function () { ul.innerHTML = ''; picker.choose(first); }, 400); });
+      runUploads(files, 0, ul, function (item) { if (!first) first = item; }, function () { if (first) setTimeout(function () { ul.innerHTML = ''; picker.choose(first); }, 400); }, picker.cover);
     };
     zone.addEventListener('click', function () { fin.click(); });
     fin.addEventListener('change', function () { handle(fin.files); fin.value = ''; });
@@ -195,7 +197,7 @@
         box.innerHTML = '';
         var im = document.createElement('img'); im.src = it.thumb; im.alt = ''; box.appendChild(im);
         clr.hidden = false; markDirty();
-      });
+      }, true);
     });
     clr.addEventListener('click', function () {
       cid.value = 0; box.innerHTML = '<span>لم تُحدد صورة</span>'; clr.hidden = true; markDirty();
