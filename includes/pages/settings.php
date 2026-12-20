@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.6.3 (Hooks API 1)
+ *  Version     : 1.6.4 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -308,7 +308,12 @@ panel_begin('إعدادات الموقع', 'settings');
       <div class="lp-nav"><span>الرئيسية</span><span>محليات</span><span>اقتصاد</span><span>رياضة</span></div>
     </div>
     <template id="lp-default-crest"><?= brand_crest_svg(54) ?></template>
-    <label class="chk chk-inline lp-night"><input type="checkbox" id="lp-night"><span>معاينة الوضع الليلي <small>(كما يظهر للزائر عند تفعيل الوضع الليلي)</small></span></label>
+    <div class="lp-modes" role="group" aria-label="وضع المعاينة">
+      <span class="lp-modes-t">معاينة قبل الحفظ:</span>
+      <button class="btn btn-ghost is-on" type="button" data-lp-mode="day"><?= icon('sun', 15) ?> الوضع النهاري</button>
+      <button class="btn btn-ghost" type="button" data-lp-mode="night"><?= icon('moon', 15) ?> الوضع الليلي</button>
+      <input type="checkbox" id="lp-night" hidden>
+    </div>
 
     <div class="form-grid">
       <div>
@@ -328,6 +333,8 @@ panel_begin('إعدادات الموقع', 'settings');
         </div>
         <input class="in" dir="ltr" name="site_logo" value="<?= e($S('site_logo')) ?>" placeholder="أو رابط/مسار: https://example.com/logo.png أو uploads/images/logo.png" data-logo-url>
         <p class="hint">اتركه فارغاً لاستخدام الشعار الافتراضي.</p>
+        <p class="hint logo-spec"><strong>المقاس المناسب:</strong> شعار أفقي عريض <bdi dir="ltr">600×180px</bdi> (نسبة 3:1) · شعار مربّع/أيقوني <bdi dir="ltr">256×256px</bdi> · الحد الأدنى للارتفاع <bdi dir="ltr">160px</bdi> ليبقى واضحاً على الشاشات عالية الدقة (يُعرض بارتفاع 42–78px). الأفضل PNG أو WEBP بخلفية شفافة، وبحجم أقل من 1MB. استخدم هنا النسخة <strong>الداكنة/الملوّنة</strong> المناسبة للخلفية الفاتحة.</p>
+        <div class="logo-actions"><span class="logo-dim" data-logo-dim></span><button class="btn btn-gold" type="button" data-lp-go="day"><?= icon('eye', 15) ?> مشاهدة في الوضع النهاري</button></div>
       </div>
 
       <div class="span-2 logo-field" data-logo-field="site_logo_dark">
@@ -337,6 +344,8 @@ panel_begin('إعدادات الموقع', 'settings');
           <?php if ($S('site_logo_dark') !== ''): ?><label class="chk chk-inline"><input type="checkbox" name="remove_site_logo_dark" value="1" data-logo-remove><span>إزالة الشعار البديل</span></label><?php endif; ?>
         </div>
         <input class="in" dir="ltr" name="site_logo_dark" value="<?= e($S('site_logo_dark')) ?>" placeholder="https://example.com/logo-light.png" data-logo-url>
+        <p class="hint logo-spec"><strong>المقاس المناسب:</strong> نفس مقاس الشعار الأساسي تماماً (مثلاً <bdi dir="ltr">600×180px</bdi>) حتى لا يتغيّر الحجم عند التبديل. استخدم نسخة <strong>بيضاء أو فاتحة</strong> بخلفية شفافة تظهر بوضوح على الأخضر والداكن.</p>
+        <div class="logo-actions"><span class="logo-dim" data-logo-dim></span><button class="btn btn-gold" type="button" data-lp-go="night"><?= icon('eye', 15) ?> مشاهدة في الوضع الليلي</button></div>
       </div>
 
       <div>
@@ -578,6 +587,34 @@ panel_begin('إعدادات الموقع', 'settings');
     document.getElementById('lp-tag').textContent=tg?tg.value:'';
   }
   form.addEventListener('input',render); form.addEventListener('change',render);
+  /* أزرار المعاينة وقراءة أبعاد الصورة المختارة */
+  var night=document.getElementById('lp-night');
+  function mode(m){
+    night.checked=(m==='night');
+    form.querySelectorAll('[data-lp-mode]').forEach(function(b){b.classList.toggle('is-on',b.dataset.lpMode===m);});
+    render();
+  }
+  form.querySelectorAll('[data-lp-mode]').forEach(function(b){b.addEventListener('click',function(){mode(b.dataset.lpMode);});});
+  form.querySelectorAll('[data-lp-go]').forEach(function(b){b.addEventListener('click',function(){
+    mode(b.dataset.lpGo);
+    lp.scrollIntoView({behavior:'smooth',block:'center'});
+    lp.classList.add('lp-flash'); setTimeout(function(){lp.classList.remove('lp-flash');},1400);
+  });});
+  form.querySelectorAll('[data-logo-field]').forEach(function(box){
+    var out=box.querySelector('[data-logo-dim]');
+    function dim(){
+      var u=src(box.dataset.logoField); out.textContent=''; out.className='logo-dim';
+      if(!u)return;
+      var im=new Image();
+      im.onload=function(){
+        var w=im.naturalWidth,h=im.naturalHeight,ok=h>=160||w>=160;
+        out.textContent='المقاس الحالي: \u2066'+w+'×'+h+'px\u2069'+(ok?'':' — صغير؛ قد يظهر غير حاد');
+        out.className='logo-dim'+(ok?'':' is-warn');
+      };
+      im.src=u;
+    }
+    box.addEventListener('change',dim); box.addEventListener('input',dim); dim();
+  });
   render();
 })();
 </script>

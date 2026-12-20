@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/updater.php
  *  Description : التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات
- *  Version     : 1.6.3 (Hooks API 1)
+ *  Version     : 1.6.4 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -445,7 +445,7 @@ function updater_preserve_modified(array $rels, string $newVer): ?string
     if (!$rels) {
         return null;
     }
-    $dirName = date('Ymd_His') . '_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_to_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', $newVer);
+    $dirName = date('Ymd_His') . '_v' . preg_replace('/[^0-9A-Za-z._\-]/', '', APP_VERSION) . '_to_v' . preg_replace('/[^0-9A-Za-z._\-]/', '', $newVer);
     $base = APP_ROOT . '/custom/_modified_core/' . $dirName;
     foreach ($rels as $rel) {
         $dest = $base . '/' . $rel;
@@ -468,7 +468,7 @@ function updater_package_version(string $srcRoot): ?string
     if (!is_file($f)) {
         return null;
     }
-    return preg_match("/const\s+APP_VERSION\s*=\s*'([0-9A-Za-z.\-]+)'/", (string)file_get_contents($f), $m) ? $m[1] : null;
+    return preg_match("/const\s+APP_VERSION\s*=\s*'([0-9A-Za-z._\-]+)'/", (string)file_get_contents($f), $m) ? $m[1] : null;
 }
 
 function updater_create_backup(): string
@@ -483,7 +483,7 @@ function updater_create_backup(): string
     }
 
     // لاحقة عشوائية: اسم النسخة غير قابل للتخمين حتى لو لم يمنع السيرفر الوصول لمجلد cache/
-    $name = 'backup_v' . preg_replace('/[^0-9A-Za-z.\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.zip';
+    $name = 'backup_v' . preg_replace('/[^0-9A-Za-z._\-]/', '', APP_VERSION) . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.zip';
     $zipPath = $dir . '/' . $name;
 
     $zip = new ZipArchive();
