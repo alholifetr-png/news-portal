@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -65,6 +65,11 @@ $meta_canonical = news_url($n);
 $nav_active = $n['category_id'] ? 'cat:' . $n['category_id'] : '';
 $shareUrl = abs_url(news_url($n));
 $shareText = $n['title'];
+$meta_published = $n['published_at'];
+$meta_modified = $n['updated_at'] ?: $n['published_at'];
+$meta_section = (string)($n['category_name'] ?? '');
+$meta_tags = array_column($tags, 'name');
+$wasUpdated = !empty($n['updated_at']) && strtotime((string)$n['updated_at']) - strtotime((string)$n['published_at']) > 3600;
 
 $ld = [
     '@context' => 'https://schema.org',
@@ -76,7 +81,28 @@ $ld = [
     'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $shareUrl],
     'author' => ['@type' => 'Person', 'name' => (string)($n['author_name'] ?: setting('site_name'))],
     'publisher' => ['@type' => 'Organization', 'name' => (string)setting('site_name')],
+    'inLanguage' => 'ar',
+    'isAccessibleForFree' => true,
 ];
+$pubLogo = logo_src((string)setting('site_logo', '')) ?: logo_src((string)setting('site_logo_dark', ''));
+if ($pubLogo !== '') {
+    $ld['publisher']['logo'] = ['@type' => 'ImageObject', 'url' => abs_url($pubLogo)];
+}
+if ($meta_section !== '') {
+    $ld['articleSection'] = $meta_section;
+}
+if ($meta_tags) {
+    $ld['keywords'] = implode(', ', $meta_tags);
+}
+if (!empty($n['author_id'])) {
+    $ld['author']['url'] = abs_url(author_url(['id' => $n['author_id']]));
+}
+$crumbs = [['الرئيسية', url('')]];
+if ($meta_section !== '') {
+    $crumbs[] = [$meta_section, category_url(['id' => $n['category_id'], 'slug' => $n['category_slug'] ?: slugify($meta_section)])];
+}
+$crumbs[] = [(string)$n['title'], news_url($n)];
+$ldCrumbs = breadcrumb_jsonld($crumbs);
 if ($meta_image) {
     $ld['image'] = [abs_url($meta_image)];
 }
@@ -89,6 +115,7 @@ require ext_partial('front_header.php');
 ?>
 <div class="read-progress" aria-hidden="true"><i id="read-progress-bar"></i></div>
 <script type="application/ld+json"><?= json_for_script($ld) ?></script>
+<script type="application/ld+json"><?= json_for_script($ldCrumbs) ?></script>
 
 <?php if ($preview): ?>
   <div class="preview-bar"><div class="container"><?= icon('eye', 16) ?> وضع المعاينة — هذا الخبر غير منشور (الحالة: <?= e(status_label(news_display_status($n))) ?>) ولا يراه الزوار.</div></div>
@@ -109,6 +136,7 @@ require ext_partial('front_header.php');
       <div class="byline">
         <span class="by-item"><?= icon('user', 16) ?><?php if (!empty($n['author_id'])): ?><a href="<?= e(author_url(['id' => $n['author_id']])) ?>"><?= e($n['author_name'] ?: 'التحرير') ?></a><?php else: ?><span>التحرير</span><?php endif; ?></span>
         <span class="by-item"><?= icon('calendar', 16) ?><time datetime="<?= e(date('c', strtotime((string)$n['published_at']))) ?>"><?= e(ar_date($n['published_at'], true)) ?></time></span>
+        <?php if ($wasUpdated): ?><span class="by-item by-updated"><?= icon('edit', 16) ?>آخر تحديث: <time datetime="<?= e(date('c', strtotime((string)$n['updated_at']))) ?>"><?= e(ar_date($n['updated_at'], true)) ?></time></span><?php endif; ?>
         <span class="by-item"><?= icon('clock', 16) ?><?= e(reading_time((string)$n['body'])) ?> د للقراءة</span>
         <span class="by-item"><?= icon('eye', 16) ?><?= e(number_format((int)$n['views'])) ?></span>
         <?php if (!$preview && comments_enabled('news')): ?><a class="by-item by-comments" href="#comments"><?= icon('message', 16) ?><?= e(number_format(comments_count('news', $id))) ?> تعليق</a><?php endif; ?>
@@ -121,6 +149,7 @@ require ext_partial('front_header.php');
 
     <div class="article-tools">
       <?= share_buttons($shareUrl, $shareText, 'مشاركة الخبر') ?>
+      <button class="print-btn" type="button" data-print title="طباعة المقال"><?= icon('printer', 16) ?><span>طباعة</span></button>
       <div class="font-tools" aria-label="حجم الخط">
         <button type="button" data-font-act="down" title="تصغير الخط">أ-</button>
         <button type="button" data-font-act="reset" title="الحجم الافتراضي">أ</button>
@@ -205,6 +234,7 @@ require ext_partial('front_header.php');
     };
     window.addEventListener('scroll',upd,{passive:true});upd();
   }
+  document.querySelectorAll('[data-print]').forEach(function(b){b.addEventListener('click',function(){window.print();});});
   if(body){
     var sz=18;
     try{var sv=parseInt(localStorage.getItem('newsroom_font')||'18',10);if(sv>=15&&sv<=24)sz=sv;}catch(e){}

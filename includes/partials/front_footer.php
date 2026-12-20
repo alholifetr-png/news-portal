@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -69,6 +69,20 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
   <?php do_action('front_footer_bottom'); ?>
 </footer>
 
+<button class="to-top" id="to-top" type="button" aria-label="العودة إلى أعلى الصفحة" title="العودة للأعلى" hidden><?= icon('arrow-up', 20) ?></button>
+<script>
+(function(){
+  var h=document.querySelector('.header'), t=document.getElementById('to-top'), tick=false;
+  function upd(){
+    tick=false; var y=window.pageYOffset||document.documentElement.scrollTop||0;
+    if(h)h.classList.toggle('is-scrolled',y>8);
+    if(t){var on=y>700; if(on&&t.hidden){t.hidden=false;requestAnimationFrame(function(){t.classList.add('is-on');});}else if(!on&&!t.hidden){t.classList.remove('is-on');setTimeout(function(){if(!t.classList.contains('is-on'))t.hidden=true;},220);}}
+  }
+  window.addEventListener('scroll',function(){if(!tick){tick=true;requestAnimationFrame(upd);}},{passive:true});
+  if(t)t.addEventListener('click',function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;window.scrollTo({top:0,behavior:r?'auto':'smooth'});});
+  upd();
+})();
+</script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
 <?php if (!empty($GLOBALS['__reader_js'])): ?><script src="<?= e(asset('js/reader.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__comments_js'])): ?><script src="<?= e(asset('js/comments.js')) ?>" defer></script><?php endif; ?>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -28,7 +28,13 @@ if (!$latestNews && $heroNews) {
     // عدد الأخبار قليل (أقل من أو يساوي أخبار الواجهة): نعرض أحدثها بدل ترك القسم فارغاً
     $latestNews = array_slice($heroNews, 0, 6);
 }
-$mostRead = cache_remember('home_most_read', 300, fn() => public_news(['order' => 'views', 'limit' => 5, 'since' => date('Y-m-d H:i:s', strtotime('-30 days'))]));
+$mostRead = cache_remember('home_most_read', 300, function () {
+    $r = public_news(['order' => 'views', 'limit' => 5, 'since' => date('Y-m-d H:i:s', strtotime('-30 days'))]);
+    if (count($r) < 3) { // موقع حديث الإطلاق: نوسّع النافذة الزمنية بدل ترك القسم فارغاً
+        $r = public_news(['order' => 'views', 'limit' => 5]);
+    }
+    return $r;
+});
 $photos = cache_remember('home_photos_8', 120, fn() => latest_photos(8));
 $videos = cache_remember('home_videos', 120, fn() => latest_videos(3));
 $tags = cache_remember('home_tags', 300, fn() => popular_tags(14));
@@ -70,8 +76,11 @@ ext_zone('home_top');
     <?= ad_slot('home_mid', 'ad-in-article') ?>
     <?php ext_zone('home_after_latest'); ?>
 
-    <?php foreach (array_slice($cats, 0, 4) as $c):
+    <?php foreach (array_slice($cats, 0, 6) as $c):
       $catItems = cache_remember('home_cat_' . $c['id'], 120, fn() => public_news(['category_id' => $c['id'], 'exclude' => $shownIds, 'limit' => 5]));
+      if (!$catItems) { // كل أخبار التصنيف ظاهرة أعلاه (موقع جديد): نعرض أحدثها بدل إخفاء القسم
+        $catItems = cache_remember('home_cat_all_' . $c['id'], 120, fn() => public_news(['category_id' => $c['id'], 'limit' => 5]));
+      }
       if (!$catItems) continue;
     ?>
       <section class="section">

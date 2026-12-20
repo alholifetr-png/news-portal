@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : staff/media.php
  *  Description : لوحة الفريق: مكتبة الصور
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

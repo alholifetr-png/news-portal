@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/extras.css
  *  Description : أنماط إضافية للموقع (التواصل، مواضع الإضافات)
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -33,3 +33,39 @@
 .ext-widget+.ext-widget{margin-top:16px}
 .ext-zone-debug{margin:6px auto;padding:7px 12px;border:2px dashed #c8a24a;border-radius:10px;background:rgba(200,162,74,.12);color:#6b5413;font:600 12.5px/1.5 system-ui,sans-serif;text-align:center}
 .ext-zone-debug span{direction:ltr;unicode-bidi:plaintext}
+
+/* ============================================================
+   v1.6.5: شارة العاجل، فلاتر البحث، زر الطباعة، زر العودة للأعلى، ظل الهيدر
+   ============================================================ */
+.badge-breaking{display:inline-flex;align-items:center;gap:7px;background:#c0392b;color:#fff;font:800 12px/1 var(--font-head);padding:6px 11px 6px 10px;border-radius:999px;box-shadow:0 4px 14px rgba(192,57,43,.45);letter-spacing:.2px;vertical-align:middle}
+.badge-breaking i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,.75);animation:np-pulse 1.5s infinite}
+.card-news-media .badge-breaking{position:absolute;top:12px;inset-inline-end:12px;z-index:2}
+.card-overlay-body .badge-breaking{margin-inline-start:6px}
+@keyframes np-pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.75)}70%{box-shadow:0 0 0 8px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+
+.header,.header[data-htheme]{transition:box-shadow .25s var(--ease)}
+.header.is-scrolled,.header[data-htheme].is-scrolled{box-shadow:0 14px 36px rgba(1,29,16,.38)}
+[data-theme="dark"] .header.is-scrolled,[data-theme="dark"] .header[data-htheme].is-scrolled{box-shadow:0 14px 36px rgba(0,0,0,.65)}
+
+.to-top{position:fixed;inset-block-end:22px;inset-inline-start:22px;z-index:70;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.35);cursor:pointer;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--gold-light),var(--gold));color:var(--g-950);box-shadow:0 10px 26px rgba(1,29,16,.34);
+  opacity:0;transform:translateY(14px) scale(.9);transition:opacity .22s var(--ease),transform .22s var(--ease),box-shadow .2s}
+.to-top.is-on{opacity:1;transform:none}
+.to-top:hover{box-shadow:0 14px 32px rgba(1,29,16,.45);transform:translateY(-3px)}
+@media (max-width:760px){.to-top{inset-block-end:16px;inset-inline-start:14px;width:42px;height:42px}}
+
+.print-btn{display:inline-flex;align-items:center;gap:7px;background:var(--g-50);border:1px solid var(--g-100);color:var(--ink);font:700 13px var(--font-head);padding:0 14px;height:38px;border-radius:999px;cursor:pointer;transition:.15s}
+.print-btn:hover{background:var(--g-600);color:#fff;border-color:var(--g-600)}
+.by-updated{color:var(--g-600);font-weight:600}[data-theme="dark"] .by-updated{color:#8be3b8}
+
+.search-filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:flex-start;margin:16px 0 4px}
+.search-filters label{display:inline-flex;align-items:center;gap:8px;color:#d6e8de;font-size:13.5px;font-weight:600}
+.search-filters label>span{display:inline-flex;align-items:center;gap:5px}
+.search-filters select{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer;max-width:70vw}
+.search-filters select option{color:#0d1f16;background:#fff}
+.search-filters select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.filter-reset{color:var(--gold-light);font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.btn-filter{background:var(--gold);border:0;border-radius:999px;padding:7px 16px;font:700 13.5px var(--font-head);cursor:pointer}
+
+@media (prefers-reduced-motion:reduce){.badge-breaking i{animation:none}.to-top{transition:none}}
+@media print{.to-top,.print-btn{display:none!important}}

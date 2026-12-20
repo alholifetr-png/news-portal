@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -180,6 +180,36 @@ function category_tag(array $n): string
     return '<span class="tag" style="--tag:' . e($color) . '">' . e($n['category_name']) . '</span>';
 }
 
+/** شارة «عاجل» النابضة: للأخبار المعلَّمة عاجلة والمنشورة خلال آخر 3 أيام (نفس نافذة الشريط العاجل). */
+function breaking_badge(array $n): string
+{
+    if (empty($n['is_breaking']) || empty($n['published_at']) || strtotime((string)$n['published_at']) < strtotime('-3 days')) {
+        return '';
+    }
+    return '<span class="badge-breaking" role="status"><i aria-hidden="true"></i>عاجل</span>';
+}
+
+/**
+ * بيانات BreadcrumbList المنظمة لمسار التصفح في نتائج البحث.
+ * $items: [[الاسم, الرابط]، ...] بالترتيب من الرئيسية إلى الصفحة الحالية.
+ */
+function breadcrumb_jsonld(array $items): array
+{
+    $list = [];
+    foreach (array_values($items) as $i => $it) {
+        $name = trim((string)($it[0] ?? ''));
+        if ($name === '') {
+            continue;
+        }
+        $row = ['@type' => 'ListItem', 'position' => count($list) + 1, 'name' => $name];
+        if (!empty($it[1])) {
+            $row['item'] = abs_url((string)$it[1]);
+        }
+        $list[] = $row;
+    }
+    return ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $list];
+}
+
 function news_meta(array $n, bool $views = true): string
 {
     $h = '<div class="meta"><span>' . icon('clock', 14) . e(time_ago($n['published_at'])) . '</span>';
@@ -198,7 +228,7 @@ function news_card_core(array $n, string $class = ''): string
 {
     return '<article class="card-news ' . e($class) . '">'
         . '<a class="card-news-media" href="' . e(news_url($n)) . '" tabindex="-1" aria-hidden="true">'
-        . cover_img($n, 'thumb', $n['title']) . category_tag($n) . '</a>'
+        . cover_img($n, 'thumb', $n['title']) . category_tag($n) . breaking_badge($n) . '</a>'
         . '<div class="card-news-body">'
         . '<h3><a href="' . e(news_url($n)) . '">' . e($n['title']) . '</a></h3>'
         . '<p class="excerpt">' . e(str_limit((string)($n['summary'] ?: $n['body']), 130)) . '</p>'
@@ -217,7 +247,7 @@ function news_overlay_core(array $n, string $class = '', string $size = 'thumb',
         . '<a class="card-overlay-link" href="' . e(news_url($n)) . '">'
         . cover_img($n, $size, $n['title'], '', $eager)
         . '<span class="card-overlay-shade"></span>'
-        . '<span class="card-overlay-body">' . category_tag($n)
+        . '<span class="card-overlay-body">' . category_tag($n) . breaking_badge($n)
         . '<h3>' . e($n['title']) . '</h3>'
         . '<span class="meta">' . icon('clock', 14) . e(time_ago($n['published_at'])) . '</span>'
         . '</span></a></article>';

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.6.4 (Hooks API 1)
+ *  Version     : 1.6.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -17,6 +17,11 @@ $title = isset($page_title) && $page_title !== '' ? $page_title . ' | ' . $siteN
 $desc = $meta_desc ?? (string)setting('site_description');
 $ogType = $meta_type ?? 'website';
 $ogImage = $meta_image ?? '';
+if ($ogImage === '') { // لا صورة غلاف: نستعمل شعار الموقع صورةً افتراضية للمشاركة
+    $ogImage = logo_src((string)setting('site_logo', '')) ?: logo_src((string)setting('site_logo_dark', ''));
+    $ogIsLogo = $ogImage !== '';
+}
+$ogIsLogo = $ogIsLogo ?? false;
 $nav_active = $nav_active ?? '';
 $ticker = [];
 if (setting('ticker_enabled') === '1') {
@@ -35,6 +40,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?></title>
 <meta name="description" content="<?= e(str_limit($desc, 200)) ?>">
+<?php if (!empty($meta_noindex)): ?><meta name="robots" content="noindex,follow"><?php endif; ?>
 <meta name="theme-color" content="<?= e($themeColor) ?>">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <link rel="icon" type="image/svg+xml" href="<?= e(url('favicon.svg')) ?>">
@@ -49,7 +55,13 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <meta property="og:locale" content="ar_AR">
 <meta name="twitter:title" content="<?= e($page_title ?? $siteName) ?>">
 <meta name="twitter:description" content="<?= e(str_limit($desc, 200)) ?>">
-<?php if ($ogImage): ?><meta property="og:image" content="<?= e(abs_url($ogImage)) ?>"><meta name="twitter:card" content="summary_large_image"><?php endif; ?>
+<?php if ($ogImage): ?><meta property="og:image" content="<?= e(abs_url($ogImage)) ?>"><meta name="twitter:card" content="<?= $ogIsLogo ? 'summary' : 'summary_large_image' ?>"><meta name="twitter:image" content="<?= e(abs_url($ogImage)) ?>"><?php endif; ?>
+<?php if ($ogType === 'article'): ?>
+<?php if (!empty($meta_published)): ?><meta property="article:published_time" content="<?= e(date('c', strtotime((string)$meta_published))) ?>"><?php endif; ?>
+<?php if (!empty($meta_modified)): ?><meta property="article:modified_time" content="<?= e(date('c', strtotime((string)$meta_modified))) ?>"><?php endif; ?>
+<?php if (!empty($meta_section)): ?><meta property="article:section" content="<?= e((string)$meta_section) ?>"><?php endif; ?>
+<?php foreach ((array)($meta_tags ?? []) as $__mt): ?><meta property="article:tag" content="<?= e((string)$__mt) ?>"><?php endforeach; ?>
+<?php endif; ?>
 <?php if (!empty($meta_canonical)): ?><link rel="canonical" href="<?= e(abs_url($meta_canonical)) ?>"><?php endif; ?>
 <?php if (!empty($preload_image)): ?><link rel="preload" as="image" href="<?= e($preload_image) ?>" fetchpriority="high"><?php endif; ?>
 <link rel="alternate" type="application/rss+xml" title="<?= e($siteName) ?>" href="<?= e(url('rss.php')) ?>">
