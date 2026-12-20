@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.6.5 (Hooks API 1)
+ *  Version     : 1.6.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -22,6 +22,81 @@ $seeAll = can('news.view_all');
 
 /* ---------- الإجراءات ---------- */
 $action = panel_post_action();
+
+/* ---------- الإجراءات الجماعية (آمنة: CSRF + صلاحية كل خبر على حدة + سقف 100 + تسجيل نشاط) ---------- */
+if ($action === 'bulk') {
+    $bulkAct = post_str('bulk_action');
+    $allowedBulk = ['publish', 'unpublish', 'archive', 'submit', 'delete', 'unfeature', 'unbreaking'];
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? [])), fn($x) => $x > 0)));
+    if (!in_array($bulkAct, $allowedBulk, true)) {
+        flash('error', 'اختر إجراءً جماعياً صحيحاً.');
+        panel_back('news.php');
+    }
+    if (!$ids) {
+        flash('error', 'حدّد خبراً واحداً على الأقل.');
+        panel_back('news.php');
+    }
+    if (count($ids) > 100) {
+        flash('error', 'الحد الأقصى 100 خبر في العملية الواحدة.');
+        panel_back('news.php');
+    }
+    $done = 0;
+    $skipped = 0;
+    foreach (db_all('SELECT * FROM news WHERE id IN (' . in_placeholders($ids) . ')', $ids) as $bn) {
+        $bid = (int)$bn['id'];
+        $isOwn = (int)$bn['author_id'] === $uid;
+        $ok = ($seeAll || $isOwn); // المراسل لا يمسّ إلا أخباره
+        $upd = null;
+        switch ($bulkAct) {
+            case 'publish':
+                $ok = $ok && can('news.publish') && $bn['status'] !== 'published';
+                $upd = ['status' => 'published', 'published_at' => ($bn['published_at'] && strtotime((string)$bn['published_at'])) ? $bn['published_at'] : now(), 'reject_note' => null];
+                break;
+            case 'unpublish':
+                $ok = $ok && can('news.publish') && $bn['status'] === 'published';
+                $upd = ['status' => 'draft'];
+                break;
+            case 'archive':
+                $ok = $ok && can('news.publish') && $bn['status'] !== 'archived';
+                $upd = ['status' => 'archived'];
+                break;
+            case 'submit':
+                $ok = $ok && $isOwn && $bn['status'] === 'draft';
+                $upd = ['status' => 'pending', 'reject_note' => null];
+                break;
+            case 'unfeature':
+                $ok = $ok && can('news.publish') && (int)$bn['is_featured'] === 1;
+                $upd = ['is_featured' => 0];
+                break;
+            case 'unbreaking':
+                $ok = $ok && can('news.publish') && (int)$bn['is_breaking'] === 1;
+                $upd = ['is_breaking' => 0];
+                break;
+            case 'delete':
+                $ok = $ok && can('news.delete', $bn);
+                break;
+        }
+        if (!$ok) {
+            $skipped++;
+            continue;
+        }
+        if ($bulkAct === 'delete') {
+            db_delete('news', 'id = ?', [$bid]);
+        } else {
+            db_update('news', $upd + ['updated_at' => now()], 'id = ?', [$bid]);
+        }
+        log_activity('news.bulk_' . $bulkAct, 'news', $bid, (string)$bn['title']);
+        $done++;
+    }
+    $bulkLbl = ['publish' => 'نشر', 'unpublish' => 'إلغاء نشر', 'archive' => 'أرشفة', 'submit' => 'إرسال للمراجعة', 'delete' => 'حذف', 'unfeature' => 'إلغاء تمييز', 'unbreaking' => 'إلغاء عاجل'][$bulkAct];
+    if ($done) {
+        flash('success', 'تم ' . $bulkLbl . ' ' . $done . ' خبر' . ($skipped ? ' (تخطّي ' . $skipped . ' لا ينطبق عليها الإجراء أو لا تملك صلاحيتها)' : '') . '.');
+    } else {
+        flash('warn', 'لم يُنفَّذ أي تغيير: الأخبار المحددة لا ينطبق عليها الإجراء أو لا تملك صلاحيتها.');
+    }
+    panel_back('news.php');
+}
+
 if ($action !== '') {
     $id = post_int('id');
     $n = db_row('SELECT * FROM news WHERE id = ?', [$id]);
@@ -171,14 +246,32 @@ panel_begin($seeAll ? 'إدارة الأخبار' : 'أخباري', 'news');
   <button class="btn btn-soft" type="submit">تصفية</button>
 </form>
 
+<form id="bulk-form" method="post" hidden><?= csrf_field() ?><?= back_field() ?><input type="hidden" name="action" value="bulk"></form>
+<?php
+$bulkOpts = [];
+if (can('news.publish')) {
+    $bulkOpts += ['publish' => 'نشر المحدد', 'unpublish' => 'إلغاء نشر المحدد', 'archive' => 'أرشفة المحدد', 'unfeature' => 'إلغاء التمييز', 'unbreaking' => 'إلغاء «عاجل»'];
+}
+$bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف المحدد نهائياً'];
+?>
+<div class="bulk-bar" id="bulk-bar" hidden>
+  <span class="bulk-count"><b id="bulk-n">0</b> محدد</span>
+  <select name="bulk_action" form="bulk-form" id="bulk-select" aria-label="الإجراء الجماعي">
+    <option value="">— اختر إجراءً —</option>
+    <?php foreach ($bulkOpts as $bk => $bl): ?><option value="<?= e($bk) ?>"><?= e($bl) ?></option><?php endforeach; ?>
+  </select>
+  <button class="btn btn-primary" type="submit" form="bulk-form" id="bulk-go" disabled>تنفيذ</button>
+  <button class="btn btn-ghost" type="button" id="bulk-clear">إلغاء التحديد</button>
+</div>
 <section class="panel-card flush">
 <?php if ($rows): ?>
   <div class="table-wrap">
   <table class="table">
-    <thead><tr><th>الخبر</th><th>التصنيف</th><?php if ($seeAll): ?><th>الكاتب</th><?php endif; ?><th>الحالة</th><th>المشاهدات</th><th>آخر تحديث</th><th class="t-end">إجراءات</th></tr></thead>
+    <thead><tr><th class="t-chk"><input type="checkbox" id="bulk-all" aria-label="تحديد الكل"></th><th>الخبر</th><th>التصنيف</th><?php if ($seeAll): ?><th>الكاتب</th><?php endif; ?><th>الحالة</th><th>المشاهدات</th><th>آخر تحديث</th><th class="t-end">إجراءات</th></tr></thead>
     <tbody>
     <?php foreach ($rows as $n): $ds = news_display_status($n); $own = (int)$n['author_id'] === $uid; ?>
       <tr>
+        <td class="t-chk"><input type="checkbox" class="bulk-cb" name="ids[]" value="<?= (int)$n['id'] ?>" form="bulk-form" aria-label="تحديد الخبر"></td>
         <td class="t-main">
           <div class="t-thumb"><?= cover_img($n, 'thumb', '') ?></div>
           <div>
@@ -229,3 +322,29 @@ panel_begin($seeAll ? 'إدارة الأخبار' : 'أخباري', 'news');
 <?php endif; ?>
 </section>
 <?php panel_end(); ?>
+<script>
+(function(){
+  var cbs=[].slice.call(document.querySelectorAll('.bulk-cb')), all=document.getElementById('bulk-all'),
+      bar=document.getElementById('bulk-bar'), n=document.getElementById('bulk-n'), sel=document.getElementById('bulk-select'),
+      go=document.getElementById('bulk-go'), form=document.getElementById('bulk-form');
+  if(!cbs.length||!bar)return;
+  var DEST={delete:'سيتم حذف الأخبار المحددة نهائياً ولا يمكن التراجع. متابعة؟',archive:'أرشفة الأخبار المحددة؟',unpublish:'ستعود الأخبار المحددة إلى المسودات ولن يراها الزوار. متابعة؟',publish:'نشر الأخبار المحددة الآن؟'};
+  function upd(){
+    var c=cbs.filter(function(x){return x.checked;}).length;
+    n.textContent=c; bar.hidden=c===0; go.disabled=!(c&&sel.value);
+    if(all){all.checked=c===cbs.length;all.indeterminate=c>0&&c<cbs.length;}
+    cbs.forEach(function(x){x.closest('tr').classList.toggle('is-sel',x.checked);});
+  }
+  cbs.forEach(function(x){x.addEventListener('change',upd);});
+  if(all)all.addEventListener('change',function(){cbs.forEach(function(x){x.checked=all.checked;});upd();});
+  sel.addEventListener('change',upd);
+  document.getElementById('bulk-clear').addEventListener('click',function(){cbs.forEach(function(x){x.checked=false;});sel.value='';upd();});
+  form.addEventListener('submit',function(e){
+    var c=cbs.filter(function(x){return x.checked;}).length;
+    if(!c||!sel.value){e.preventDefault();return;}
+    var m=DEST[sel.value];
+    if(m&&!confirm(c+' خبر: '+m)){e.preventDefault();}
+  });
+  upd();
+})();
+</script>

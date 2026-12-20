@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.6.5 (Hooks API 1)
+ *  Version     : 1.6.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -211,10 +211,13 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
     <div class="panel-card">
       <label class="lbl" for="title">عنوان الخبر</label>
       <input class="in in-title" id="title" name="title" type="text" value="<?= e($f['title']) ?>" maxlength="255" placeholder="اكتب عنواناً واضحاً وجذاباً" required>
+      <div class="seo-meter" data-meter="title" data-min="35" data-max="65" aria-live="polite"><i><b></b></i><span></span></div>
       <label class="lbl" for="summary">ملخص / مقدمة قصيرة <small>(يظهر في القوائم ومحركات البحث)</small></label>
       <textarea class="in" id="summary" name="summary" rows="3" maxlength="600" placeholder="سطران يلخّصان الخبر"><?= e($f['summary']) ?></textarea>
+      <div class="seo-meter" data-meter="summary" data-min="110" data-max="160" aria-live="polite"><i><b></b></i><span></span></div>
       <label class="lbl" for="body">نص الخبر <small id="autosave-status"></small></label>
       <textarea id="body" name="body" data-editor rows="16"><?= e($f['body']) ?></textarea>
+      <div class="edit-stats" id="edit-stats" aria-live="polite"><span><?= icon('clock', 14) ?> وقت القراءة: <b id="st-read">—</b></span><span>الكلمات: <b id="st-words">0</b></span><span>الحروف: <b id="st-chars">0</b></span><span class="edit-keys">اختصار الحفظ: <kbd>Ctrl</kbd>+<kbd>S</kbd></span></div>
     </div>
     <?php do_action('news_edit_main', $news ?? null); ?>
   </div>
@@ -238,7 +241,8 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
           <button class="btn btn-primary btn-block" type="submit" name="action" value="submit"><?= icon('send', 18) ?> إرسال للمراجعة</button>
         <?php endif; ?>
         <button class="btn btn-soft btn-block" type="submit" name="action" value="save"><?= icon('edit', 18) ?> حفظ <?= ($news['status'] ?? 'draft') === 'draft' ? 'كمسودة' : 'التعديلات' ?></button>
-        <?php if ($news): ?><a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="<?= e(news_url($news)) ?>"><?= icon('eye', 18) ?> معاينة</a><?php endif; ?>
+        <?php if ($news): ?><a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="<?= e(news_url($news)) ?>"><?= icon('eye', 18) ?> معاينة</a>
+        <button class="btn btn-ghost btn-block" type="button" id="copy-link" data-url="<?= e(abs_url(news_url($news))) ?>"><?= icon('copy', 18) ?> <span>نسخ رابط الخبر</span></button><?php endif; ?>
       </div>
     </div>
 
@@ -495,3 +499,46 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
 })();
 </script>
 <?php panel_end(); ?>
+
+<script>
+/* عدادات SEO ووقت القراءة واختصار Ctrl+S ونسخ الرابط */
+(function(){
+  var form=document.getElementById('news-form'); if(!form)return;
+  var title=document.getElementById('title'), sum=document.getElementById('summary'), body=document.getElementById('body');
+  function bodyHtml(){var ed=form.querySelector('.ed-area');return ed?ed.innerHTML:body.value;}
+  function plain(h){var d=document.createElement('div');d.innerHTML=h||'';return (d.textContent||'').replace(/\s+/g,' ').trim();}
+  function meter(el,val){
+    var min=+el.dataset.min,max=+el.dataset.max,n=(val||'').trim().length,bar=el.firstChild,txt=el.lastChild;
+    var st=n===0?'empty':(n<min?'short':(n>max?'long':'good'));
+    var msg={empty:'لم يُكتب بعد',short:'قصير — يُفضّل '+min+'–'+max+' حرفاً',good:'طول مناسب لمحركات البحث',long:'طويل — قد يُقتطع في نتائج البحث (الأفضل حتى '+max+')'}[st];
+    el.className='seo-meter is-'+st; bar.firstChild.style.width=Math.min(100,Math.round(n/max*100))+'%';
+    txt.textContent=n+' حرف · '+msg;
+  }
+  var mt=form.querySelector('[data-meter="title"]'), ms=form.querySelector('[data-meter="summary"]');
+  var rd=document.getElementById('st-read'), wd=document.getElementById('st-words'), ch=document.getElementById('st-chars');
+  function stats(){
+    var t=plain(bodyHtml()), words=t?t.split(/\s+/).length:0, mins=Math.max(1,Math.ceil(words/200));
+    if(wd)wd.textContent=words.toLocaleString('ar'); if(ch)ch.textContent=t.length.toLocaleString('ar');
+    if(rd)rd.textContent=words?mins+' د':'—';
+  }
+  function all(){ if(mt)meter(mt,title.value); if(ms)meter(ms,sum.value); stats(); }
+  form.addEventListener('input',all); form.addEventListener('keyup',all); setInterval(stats,2000); all();
+
+  /* Ctrl+S / Cmd+S = حفظ (مسودة/تعديلات) دون إرسال المتصفح لحفظ الصفحة */
+  document.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==='s'||e.key==='S'||e.key==='س')){
+      e.preventDefault();
+      var b=form.querySelector('button[name="action"][value="save"]')||form.querySelector('button[name="action"][type="submit"]');
+      if(b&&!b.disabled){b.classList.add('is-busy');b.click();}
+    }
+  });
+
+  var cp=document.getElementById('copy-link');
+  if(cp){cp.addEventListener('click',function(){
+    var u=cp.dataset.url, lab=cp.querySelector('span'), old=lab.textContent;
+    function ok(){lab.textContent='تم نسخ الرابط ✓';setTimeout(function(){lab.textContent=old;},1800);}
+    if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(u).then(ok,function(){prompt('انسخ الرابط:',u);});}
+    else{var t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok();}catch(x){prompt('انسخ الرابط:',u);}document.body.removeChild(t);}
+  });}
+})();
+</script>

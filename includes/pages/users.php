@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 1.6.5 (Hooks API 1)
+ *  Version     : 1.6.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -147,8 +147,23 @@ $roleFilter = get_str('role');
 if (!in_array($roleFilter, ['admin', 'editor', 'reporter', 'member'], true)) {
     $roleFilter = '';
 }
+$uq = mb_substr(get_str('q'), 0, 80);
+$uWhere = [];
+$uParams = [];
+if ($roleFilter !== '') {
+    $uWhere[] = 'u.role = ?';
+    $uParams[] = $roleFilter;
+}
+if ($uq !== '') {
+    $lk = '%' . like_escape($uq) . '%';
+    $uWhere[] = "(u.name LIKE ? ESCAPE '!' OR u.username LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!')";
+    array_push($uParams, $lk, $lk, $lk);
+}
+$uW = $uWhere ? ' WHERE ' . implode(' AND ', $uWhere) : '';
+$uTotal = (int)db_val('SELECT COUNT(*) FROM users u' . $uW, $uParams);
+$upg = paginate($uTotal, 20, get_int('page', 1));
 $users = db_all('SELECT u.*, (SELECT COUNT(*) FROM news n WHERE n.author_id = u.id) AS news_count, (SELECT COUNT(*) FROM comments c WHERE c.user_id = u.id) AS comments_count FROM users u'
-    . ($roleFilter !== '' ? ' WHERE u.role = ?' : '') . ' ORDER BY u.role = \'admin\' DESC, u.id ASC', $roleFilter !== '' ? [$roleFilter] : []);
+    . $uW . ' ORDER BY u.role = \'admin\' DESC, u.id ASC LIMIT 20 OFFSET ' . $upg['offset'], $uParams);
 $memberCount = (int)db_val("SELECT COUNT(*) FROM users WHERE role = 'member'");
 
 panel_begin('المستخدمون', 'users');
@@ -186,10 +201,17 @@ panel_begin('المستخدمون', 'users');
     <?php endforeach; ?>
   </div>
   <a class="btn btn-primary" href="<?= e(panel_url('users.php?new=1')) ?>"><?= icon('plus', 18) ?> مستخدم جديد</a></div>
+<form class="filters" method="get">
+  <?php if ($roleFilter !== ''): ?><input type="hidden" name="role" value="<?= e($roleFilter) ?>"><?php endif; ?>
+  <div class="input-ic"><?= icon('search', 18) ?><input type="search" name="q" value="<?= e($uq) ?>" placeholder="ابحث بالاسم أو اسم المستخدم أو البريد..." maxlength="80"></div>
+  <button class="btn btn-soft" type="submit">بحث</button>
+  <?php if ($uq !== ''): ?><a class="btn btn-ghost" href="<?= e(panel_url('users.php' . ($roleFilter !== '' ? '?role=' . $roleFilter : ''))) ?>">مسح</a><?php endif; ?>
+</form>
 <section class="panel-card flush">
   <div class="table-wrap"><table class="table">
     <thead><tr><th>المستخدم</th><th>الدور</th><th>الأخبار / التعليقات</th><th>آخر دخول</th><th>الحالة</th><th class="t-end">إجراءات</th></tr></thead>
     <tbody>
+    <?php if (!$users): ?><tr><td colspan="6"><div class="empty-p"><?= icon('users', 40) ?><p>لا يوجد مستخدمون مطابقون.</p></div></td></tr><?php endif; ?>
     <?php foreach ($users as $u): ?>
       <tr>
         <td class="t-main"><span class="avatar"><?= e(mb_substr((string)$u['name'], 0, 1)) ?></span><div><b><?= e($u['name']) ?></b><small class="t-sub" dir="ltr" style="text-align:right"><?= e($u['username']) ?> · <?= e($u['email']) ?></small></div></td>
@@ -200,7 +222,7 @@ panel_begin('المستخدمون', 'users');
         <td class="t-end"><div class="row-actions">
           <a class="ib" title="تعديل" href="<?= e(panel_url('users.php?edit=' . (int)$u['id'])) ?>"><?= icon('edit', 16) ?></a>
           <?php if ((int)$u['id'] !== $me): ?>
-          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
+          <form method="post" class="inline"><?= csrf_field() ?><?= back_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
             <button class="ib danger" type="submit" title="حذف" data-confirm="حذف المستخدم؟ إن كان له أخبار فسيتم تعطيله بدلاً من حذفه."><?= icon('trash', 16) ?></button></form>
           <?php endif; ?>
         </div></td>
@@ -208,6 +230,7 @@ panel_begin('المستخدمون', 'users');
     <?php endforeach; ?>
     </tbody>
   </table></div>
+  <div class="table-foot"><span><?= number_format($uTotal) ?> مستخدم</span><?= pagination($upg) ?></div>
 </section>
 <?php endif; ?>
 <?php panel_end(); ?>

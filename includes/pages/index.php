@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 1.6.5 (Hooks API 1)
+ *  Version     : 1.6.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -79,6 +79,30 @@ panel_begin('لوحة المعلومات', 'dashboard');
   </div>
   <a class="btn btn-gold" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a>
 </section>
+
+<?php if ($isAdmin): $health = admin_health_checks(); if ($health):
+  $lv = ['danger' => 0, 'warn' => 0, 'info' => 0]; foreach ($health as $h) { $lv[$h[0]]++; }
+  $lblMap = ['danger' => 'مهم', 'warn' => 'تنبيه', 'info' => 'تحسين'];
+  usort($health, fn($a, $b) => array_search($a[0], ['danger', 'warn', 'info']) <=> array_search($b[0], ['danger', 'warn', 'info']));
+?>
+<section class="panel-card health" aria-label="الأمان والجاهزية">
+  <details <?= $lv['danger'] || $lv['warn'] ? 'open' : '' ?>>
+    <summary class="health-head">
+      <span class="health-title"><?= icon('shield', 20) ?> الأمان والجاهزية</span>
+      <span class="health-counts">
+        <?php if ($lv['danger']): ?><em class="hc hc-danger"><?= (int)$lv['danger'] ?> مهم</em><?php endif; ?>
+        <?php if ($lv['warn']): ?><em class="hc hc-warn"><?= (int)$lv['warn'] ?> تنبيه</em><?php endif; ?>
+        <?php if ($lv['info']): ?><em class="hc hc-info"><?= (int)$lv['info'] ?> تحسين</em><?php endif; ?>
+      </span>
+    </summary>
+    <ul class="health-list">
+      <?php foreach ($health as [$lvl, $msg, $link]): ?>
+        <li class="health-item health-<?= e($lvl) ?>"><span class="health-ic"><?= icon($lvl === 'info' ? 'info' : 'alert', 17) ?></span><span class="health-msg"><b><?= e($lblMap[$lvl]) ?>:</b> <?= $msg /* نصوص ثابتة داخلية */ ?></span><?php if ($link): ?><a class="health-fix" href="<?= e($link) ?>">إصلاح</a><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ul>
+  </details>
+</section>
+<?php endif; endif; ?>
 
 <section class="stats">
   <?= stat_card('خبر منشور', $stats['published'], 'check', 'green', panel_url('news.php?status=published')) ?>

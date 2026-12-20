@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/panel.css
  *  Description : أنماط لوحات التحكم
- *  Version     : 1.6.5 (Hooks API 1)
+ *  Version     : 1.6.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -335,7 +335,7 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
 .tags-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .btn-sm{padding:6px 11px;font-size:12.5px;border-radius:9px}
 
-/* ---------- الشعار في اللوحة + معاينة الهيدر (v1.6.5) ---------- */
+/* ---------- الشعار في اللوحة + معاينة الهيدر (v1.6.6) ---------- */
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .side-brand .brand-logo-img{display:block;height:var(--logo-h,38px);width:auto;max-width:96px;object-fit:contain}
 .side-brand[data-logo="logo"] .brand-logo-img{max-width:216px}
@@ -387,3 +387,44 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
 .logo-spec{line-height:1.9;background:var(--g-50);border:1px dashed var(--line-strong);border-radius:10px;padding:8px 12px}
 .logo-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .logo-dim{font-size:13px;color:var(--muted);font-weight:600}.logo-dim.is-warn{color:var(--amber)}
+
+/* ---------- v1.6.6: الأمان والجاهزية، الإجراءات الجماعية، عدادات المحرر ---------- */
+.health{margin-bottom:18px;padding:0}
+.health details{padding:0}
+.health-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 18px;cursor:pointer;list-style:none}
+.health-head::-webkit-details-marker{display:none}
+.health-title{display:inline-flex;align-items:center;gap:9px;font:800 16px var(--font-head)}
+.health-counts{display:inline-flex;gap:7px;flex-wrap:wrap}
+.hc{font-style:normal;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px}
+.hc-danger{background:#fdeeee;color:#8a1f1f}.hc-warn{background:#fff4dc;color:#8a5a0a}.hc-info{background:var(--g-50);color:var(--g-700)}
+[data-theme="dark"] .hc-danger{background:rgba(192,57,43,.25);color:#f6a6a0}[data-theme="dark"] .hc-warn{background:rgba(200,162,74,.22);color:#f0d07e}[data-theme="dark"] .hc-info{color:#8be3b8}
+.health-list{border-top:1px solid var(--line);margin:0;padding:6px 10px 10px;display:grid;gap:6px}
+.health-item{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border-radius:11px;font-size:14px;line-height:1.7}
+.health-ic{flex:none;margin-top:3px}.health-msg{flex:1;min-width:0}.health-msg code{background:rgba(0,0,0,.06);padding:1px 6px;border-radius:5px;font-size:12.5px}
+.health-danger{background:#fdf1f1}.health-danger .health-ic{color:#c0392b}
+.health-warn{background:#fff8e8}.health-warn .health-ic{color:#b7791f}
+.health-info{background:var(--g-50)}.health-info .health-ic{color:var(--g-600)}
+[data-theme="dark"] .health-danger{background:rgba(192,57,43,.14)}[data-theme="dark"] .health-warn{background:rgba(200,162,74,.12)}[data-theme="dark"] .health-msg code{background:rgba(255,255,255,.1)}
+.health-fix{flex:none;align-self:center;font-weight:800;font-size:13px;color:var(--g-700);background:#fff;border:1px solid var(--line-strong);padding:4px 12px;border-radius:999px}
+.health-fix:hover{background:var(--g-600);color:#fff;border-color:var(--g-600)}
+[data-theme="dark"] .health-fix{background:var(--card);color:#8be3b8}
+
+.t-chk{width:38px;text-align:center}.t-chk input{width:17px;height:17px;accent-color:var(--g-600);cursor:pointer}
+tr.is-sel td{background:var(--g-50)}
+.bulk-bar{position:sticky;top:8px;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--g-800);color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:12px;box-shadow:var(--shadow-lg)}
+.bulk-bar[hidden]{display:none}
+.bulk-count{font-weight:700;margin-inline-end:6px}.bulk-count b{color:var(--gold-light);font-size:17px}
+.bulk-bar select{padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font:inherit;min-width:190px}
+.bulk-bar select option{color:#0d1f16}
+.bulk-bar .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}.bulk-bar .btn-ghost:hover{background:rgba(255,255,255,.14)}
+
+.seo-meter{display:flex;align-items:center;gap:10px;margin:7px 0 2px;font-size:12.5px;color:var(--muted)}
+.seo-meter i{flex:0 0 120px;display:block;height:6px;border-radius:4px;background:var(--line-strong);overflow:hidden}
+.seo-meter i b{display:block;height:100%;width:0;background:currentColor;border-radius:4px;transition:width .2s}
+.seo-meter.is-short{color:#b7791f}.seo-meter.is-long{color:#c0392b}.seo-meter.is-good{color:var(--g-600)}
+.seo-meter span{color:var(--muted)}
+.seo-meter.is-good span{color:var(--g-600);font-weight:600}
+.edit-stats{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:9px 14px;background:var(--g-50);border:1px solid var(--g-100);border-radius:11px;font-size:13px;color:var(--ink-2)}
+.edit-stats .i{margin-inline-end:3px}.edit-keys{margin-inline-start:auto;color:var(--muted)}
+kbd{font:700 11.5px var(--font-body);background:var(--card);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+.btn.is-busy{opacity:.65;pointer-events:none}

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.6.5 (Hooks API 1)
+ *  Version     : 1.6.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -205,6 +205,81 @@ function stat_card(string $label, $value, string $ic, string $tone = 'green', ?s
     return $href
         ? '<a class="stat stat-' . e($tone) . '" href="' . e($href) . '">' . $inner . '</a>'
         : '<div class="stat stat-' . e($tone) . '">' . $inner . '</div>';
+}
+
+/**
+ * فحوصات الأمان والجاهزية للمدير. تُرجع قائمة [المستوى, النص, رابط الإصلاح|null]
+ * المستوى: danger (يجب إصلاحه) · warn (يُنصح به) · info (تحسين).
+ */
+function admin_health_checks(): array
+{
+    $out = [];
+    $add = function (string $lvl, string $msg, ?string $link = null) use (&$out) {
+        $out[] = [$lvl, $msg, $link];
+    };
+    $settings = panel_url('settings.php');
+
+    // ---- أمان ----
+    if (is_file(APP_ROOT . '/install/index.php')) {
+        $add('danger', 'مجلد التنصيب <code dir="ltr">install/</code> ما زال موجوداً — احذفه من السيرفر بعد اكتمال التنصيب.');
+    }
+    if (cfg('debug', false) === true) {
+        $add('danger', 'وضع التصحيح (<code dir="ltr">debug</code>) مفعّل في <code dir="ltr">includes/config.php</code> وقد يكشف تفاصيل داخلية للزوار — عطّله في الإنتاج.');
+    }
+    $host = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+    if (!is_https() && !in_array($host, ['localhost', '127.0.0.1', '[::1]'], true)) {
+        $add('danger', 'الموقع يعمل دون HTTPS؛ كلمات المرور وجلسات الدخول تنتقل غير مشفّرة. فعّل شهادة SSL وحوّل الزيارات إليها.');
+    }
+    $cfgFile = APP_ROOT . '/includes/config.php';
+    if (is_file($cfgFile) && is_writable($cfgFile) && DIRECTORY_SEPARATOR === '/') {
+        $add('warn', 'ملف <code dir="ltr">includes/config.php</code> قابل للكتابة من الويب؛ الأفضل جعل صلاحيته 0640 أو 0444.');
+    }
+    if (db_driver() === 'sqlite') {
+        $sp = (string)(cfg('db', [])['sqlite_path'] ?? '');
+        if ($sp === '' || strpos(str_replace('\\', '/', (string)realpath($sp)), str_replace('\\', '/', (string)realpath(APP_ROOT))) === 0) {
+            $add('warn', 'قاعدة SQLite داخل مجلد الويب؛ انقلها خارجه واضبط <code dir="ltr">sqlite_path</code> في config.php.');
+        }
+    }
+    if (login_mode() === 'password') {
+        $add('info', 'فعّل «كلمة المرور + رمز تحقق على البريد» لحماية حسابات الفريق (بعد اختبار البريد).', $settings . '#smtp');
+    }
+    if (cfg('allow_unsigned_updates', false) === true) {
+        $add('danger', 'التحديث دون توقيع مسموح (<code dir="ltr">allow_unsigned_updates</code>) — أوقفه كي لا تُقبل حزم غير موقّعة.');
+    }
+    if (trim((string)setting('smtp_host', '')) !== '' && trim((string)setting('smtp_pass', '')) === '') {
+        $add('warn', 'خادم SMTP مضبوط دون كلمة مرور؛ قد يفشل إرسال رموز التحقق وروابط الاستعادة.', $settings . '#smtp');
+    }
+
+    // ---- جاهزية التشغيل ----
+    foreach (['uploads' => 'الرفوعات', 'cache' => 'الكاش'] as $d => $lbl) {
+        if (!is_dir(APP_ROOT . '/' . $d) || !is_writable(APP_ROOT . '/' . $d)) {
+            $add('danger', 'مجلد ' . $lbl . ' <code dir="ltr">' . $d . '/</code> غير قابل للكتابة؛ لن تعمل الرفوعات/التخزين المؤقت.');
+        }
+    }
+    foreach (['gd' => 'GD (معالجة الصور)', 'mbstring' => 'mbstring', 'fileinfo' => 'fileinfo'] as $ext => $lbl) {
+        if (!extension_loaded($ext)) {
+            $add('danger', 'إضافة PHP المطلوبة غير مفعّلة: ' . $lbl . '.');
+        }
+    }
+    if (PHP_VERSION_ID < 80200) {
+        $add('warn', 'إصدار PHP الحالي ' . PHP_VERSION . ' قديم؛ يُنصح بـ 8.2 فأحدث لأجل الأمان والأداء.');
+    }
+    if (trim((string)setting('site_url', '')) === '') {
+        $add('warn', 'لم يُضبط «رابط الموقع الكامل»؛ يلزم لروابط RSS والسايت ماب واستعادة كلمة المرور.', $settings);
+    }
+    if (trim((string)setting('site_description', '')) === '') {
+        $add('info', 'أضف «وصف الموقع» لتحسين ظهوره في محركات البحث.', $settings);
+    }
+    if (trim((string)setting('site_logo', '')) === '' && trim((string)setting('site_logo_dark', '')) === '') {
+        $add('info', 'لم يُرفع شعار للموقع؛ يُستعمل الشعار الافتراضي في الهيدر ومشاركات التواصل.', $settings . '#logo');
+    }
+    if ((int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published'") === 0) {
+        $add('info', 'لا توجد أخبار منشورة بعد — انشر أول خبر ليبدأ الموقع بالظهور.', panel_url('news_edit.php'));
+    }
+    if (setting('r2_enabled') !== '1') {
+        $add('info', 'لم تُفعَّل نسخة احتياطية خارجية (Cloudflare R2)؛ احتفظ بنسخ احتياطية دورية خارج السيرفر.', $settings . '#r2');
+    }
+    return apply_filters('admin_health_checks', $out);
 }
 
 function panel_post_action(): string
