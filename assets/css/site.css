@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/site.css
  *  Description : أنماط الموقع العام
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -634,4 +634,92 @@ html[data-theme="dark"] .theme-ic-moon{display:none}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .ticker-move{animation:none}
 }
+/* ---------- الشعار وخيارات الهيدر (v1.6.3) ---------- */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.brand-logo-img{display:block;height:var(--logo-h,44px);width:auto;max-width:min(300px,100%);object-fit:contain}
+.brand-crest .brand-crest-svg{width:var(--logo-h,44px);height:var(--logo-h,44px)}
+.logo-pair{display:grid;place-items:center}
+.logo-pair .logo-alt{display:none}
+.brand{min-width:0}
+
+/* خلفية الشعار */
+.brand-crest.bd-card,.brand-crest.bd-glass{padding:6px 12px;border-radius:14px}
+.brand-crest.bd-card{background:#fff;filter:none;box-shadow:0 4px 16px rgba(0,0,0,.18),inset 0 0 0 1px rgba(1,50,28,.07)}
+.brand-crest.bd-glass{background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.05));border:1px solid rgba(236,208,124,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.22)}
+
+/* ألوان الهيدر عبر متغيّرات (أخضر افتراضياً) */
+.header{
+  --h-fg:#fff;--h-fg2:#c2e2cf;
+  --h-sbg:rgba(255,255,255,.11);--h-sbd:rgba(255,255,255,.2);--h-sfg:#fff;--h-sph:#c0decb;
+  --h-sfbg:#fff;--h-sffg:#0d1f16;--h-sfph:#799185;
+  --h-bbg:rgba(255,255,255,.08);--h-bbd:rgba(255,255,255,.12);--h-bfg:#fff;
+}
+.header .brand,.header .brand-text strong{color:var(--h-fg)}
+.header .brand-text small{color:var(--h-fg2)}
+.header .search{background:var(--h-sbg);border-color:var(--h-sbd)}
+.header .search input{color:var(--h-sfg)}.header .search input::placeholder{color:var(--h-sph)}
+.header .search:focus-within{background:var(--h-sfbg);border-color:var(--h-sfbg)}
+.header .search:focus-within input{color:var(--h-sffg)}.header .search:focus-within input::placeholder{color:var(--h-sfph)}
+.header .icon-btn{background:var(--h-bbg);border-color:var(--h-bbd);color:var(--h-bfg)}
+[data-theme="dark"] .header{--h-sfbg:#0b2117;--h-sffg:var(--ink)}
+[data-theme="dark"] .header .search:focus-within{border-color:var(--gold)}
+
+/* نمط «داكن أنيق» */
+.header[data-htheme="dark"]{background:radial-gradient(900px 240px at 85% 0%,rgba(200,162,74,.12),transparent 65%),linear-gradient(180deg,#0b1712,#03100a)}
+
+/* نمط «فاتح/أبيض» (يتحول إلى داكن تلقائياً في الوضع الليلي) */
+.header[data-htheme="light"]{
+  background:#fff;box-shadow:0 8px 26px rgba(1,29,16,.12);
+  --h-fg:var(--g-800);--h-fg2:var(--muted);
+  --h-sbg:var(--g-50);--h-sbd:var(--line-strong);--h-sfg:var(--ink);--h-sph:var(--muted);
+  --h-sfbg:#fff;--h-sffg:#0d1f16;--h-sfph:#799185;
+  --h-bbg:var(--g-50);--h-bbd:var(--line-strong);--h-bfg:var(--g-700);
+}
+.header[data-htheme="light"] .brand-crest{filter:drop-shadow(0 3px 8px rgba(1,29,16,.14))}
+.header[data-htheme="light"] .search{backdrop-filter:none}
+.header[data-htheme="light"] .search:focus-within{border-color:var(--gold);box-shadow:0 8px 24px rgba(1,29,16,.12)}
+.header[data-htheme="light"] .brand-crest.bd-glass{background:var(--g-50);border-color:var(--gold);box-shadow:0 3px 12px rgba(1,29,16,.1)}
+.header[data-htheme="light"] .nav{background:linear-gradient(180deg,var(--g-700),var(--g-900))}
+[data-theme="dark"] .header[data-htheme="light"]{
+  background:radial-gradient(900px 240px at 85% 0%,rgba(9,138,76,.22),transparent 65%),linear-gradient(180deg,var(--g-800),var(--g-950));
+  box-shadow:0 10px 30px rgba(0,0,0,.45);
+  --h-fg:#fff;--h-fg2:#c2e2cf;--h-sbg:rgba(255,255,255,.11);--h-sbd:rgba(255,255,255,.2);--h-sfg:#fff;--h-sph:#c0decb;
+  --h-sfbg:#0b2117;--h-sffg:var(--ink);--h-bbg:rgba(255,255,255,.08);--h-bbd:rgba(255,255,255,.12);--h-bfg:#fff;
+}
+[data-theme="dark"] .header[data-htheme="light"] .brand-crest{filter:drop-shadow(0 6px 14px rgba(0,0,0,.32))}
+[data-theme="dark"] .header[data-htheme="light"] .brand-crest.bd-glass{background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.05));border-color:rgba(236,208,124,.6)}
+
+/* الشعار البديل: يُعرض على كل خلفية داكنة بلا وميض (يُبدَّل بـ CSS فقط) */
+.header:not([data-htheme="light"]) .logo-pair .logo-main,
+[data-theme="dark"] .header .logo-pair .logo-main{display:none}
+.header:not([data-htheme="light"]) .logo-pair .logo-alt,
+[data-theme="dark"] .header .logo-pair .logo-alt{display:block}
+
+/* تخطيط «صحفي متوسّط» */
+.header[data-hlayout="center"] .header-in{flex-direction:column;align-items:center;gap:10px;padding-block:16px 12px;position:relative}
+.header[data-hlayout="center"] .brand{order:1;margin:0 auto;flex-direction:column;justify-content:center;gap:6px;text-align:center}
+.header[data-hlayout="center"] .brand-text{align-items:center;text-align:center}
+.header[data-hlayout="center"] .search{order:2;margin:0 auto;width:min(520px,100%)}
+.header[data-hlayout="center"] .nav-toggle{position:absolute;inset-block-start:14px;inset-inline-start:14px;z-index:2}
+.header[data-hlayout="center"] .nav-in{justify-content:flex-start}
+.header[data-hlayout="center"] .nav-in>:first-child{margin-inline-start:auto}
+.header[data-hlayout="center"] .nav-in>:last-child{margin-inline-end:auto}
+
+/* الذيل */
+.footer .brand-crest .brand-logo-img{max-width:min(260px,100%)}
+.footer .brand[data-logo="logo"]{display:inline-flex}
+
+@media (max-width:760px){
+  .header .brand-logo-img{height:var(--logo-h-m,var(--logo-h,44px));max-width:calc(100vw - 104px)}
+  .header .brand-crest .brand-crest-svg{width:var(--logo-h-m,44px);height:var(--logo-h-m,44px)}
+  .header .brand{flex:0 1 auto;min-width:0}
+  .header[data-hlayout="center"] .header-in{flex-wrap:nowrap;flex-direction:column;padding-block:14px 10px}
+  .header[data-hlayout="center"] .brand{margin-inline-end:auto;max-width:calc(100% - 112px)}
+  .header[data-hlayout="center"] .brand-logo-img{max-width:calc(100vw - 140px)}
+  .header[data-hlayout="center"] .brand-text small{display:none}
+  .header[data-hlayout="center"] .search{width:100%;flex-basis:auto}
+  .header[data-hlayout="center"] .nav-in>:first-child,.header[data-hlayout="center"] .nav-in>:last-child{margin-inline:0}
+  .brand-crest.bd-card,.brand-crest.bd-glass{padding:4px 9px;border-radius:12px}
+}
+
 @media print{.topbar,.header,.ticker,.footer,.article-tools,.layout-side,.ad-slot,.read-progress{display:none!important}.layout{display:block}}

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -18,9 +18,9 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 <footer class="footer">
   <div class="container footer-grid">
     <div class="footer-about">
-      <a class="brand brand-light" href="<?= e(url('')) ?>">
-        <span class="brand-crest"><?= site_logo_html(40) ?></span>
-        <span class="brand-text"><strong><?= e(setting('site_name')) ?></strong></span>
+      <a class="brand brand-light" href="<?= e(url('')) ?>" data-logo="<?= e(logo_opt('logo_display')) ?>">
+        <?= site_logo_wrap('footer') ?>
+        <span class="<?= brand_text_class() ?>"><strong><?= e(setting('site_name')) ?></strong></span>
       </a>
       <?php if (trim((string)setting('footer_about')) !== ''): ?><p><?= e(setting('footer_about')) ?></p><?php endif; ?>
     </div>

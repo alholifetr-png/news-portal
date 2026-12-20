@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -144,6 +144,12 @@ function settings_defaults(): array
         'primary_color'     => '#006838',
         'accent_color'      => '#c8a24a',
         'site_logo'         => '',
+        'site_logo_dark'    => '',
+        'logo_display'      => 'both',
+        'logo_size'         => 'md',
+        'logo_backdrop'     => 'none',
+        'header_theme'      => 'green',
+        'header_layout'     => 'row',
         'footer_about'      => '',
         'footer_text'       => '',
         'contact_email'     => '',

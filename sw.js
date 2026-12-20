@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : sw.js
  *  Description : Service Worker (تخزين مؤقت للأصول)
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -101,12 +101,12 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
   </div>
 </div>
 
-<header class="header">
+<header class="header" data-htheme="<?= e(logo_opt('header_theme')) ?>" data-hlayout="<?= e(logo_opt('header_layout')) ?>" data-logo="<?= e(logo_opt('logo_display')) ?>">
   <div class="container header-in">
     <button class="icon-btn nav-toggle" type="button" aria-label="القائمة" aria-expanded="false" data-nav-toggle><?= icon('menu', 24) ?></button>
     <a class="brand" href="<?= e(url('')) ?>" aria-label="<?= e($siteName) ?>">
-      <span class="brand-crest"><?= site_logo_html(44) ?></span>
-      <span class="brand-text">
+      <?= site_logo_wrap('header') ?>
+      <span class="<?= brand_text_class() ?>">
         <strong><?= e($siteName) ?></strong>
         <small><?= e(setting('site_tagline')) ?></small>
       </span>

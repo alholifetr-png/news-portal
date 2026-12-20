@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -17,6 +17,7 @@ if (!defined('PANEL')) {
 }
 require_once dirname(__DIR__) . '/bootstrap.php';
 require_once APP_ROOT . '/includes/demo.php';
+require_once APP_ROOT . '/includes/upload.php';
 $user = require_panel(PANEL);
 if ($user['role'] !== 'admin') {
     deny();
@@ -55,9 +56,35 @@ if ($action === 'save') {
     $aCol = post_str('accent_color', '#c8a24a');
     set_setting('primary_color', preg_match('/^#[0-9a-fA-F]{6}$/', $pCol) ? $pCol : '#006838');
     set_setting('accent_color', preg_match('/^#[0-9a-fA-F]{6}$/', $aCol) ? $aCol : '#c8a24a');
-    $logo = ltrim(post_str('site_logo'), '/');
-    $logoOk = $logo === '' || preg_match('~^https?://~i', $logo) || (strpos($logo, '..') === false && preg_match('/^[A-Za-z0-9_.\-\/]+\.(png|jpe?g|webp|svg|gif)$/i', $logo));
-    set_setting('site_logo', $logoOk ? mb_substr($logo, 0, 255) : '');
+    /* ---------- الشعار (رفع مباشر أو رابط/مسار) + الشعار البديل للخلفية الداكنة ---------- */
+    $logoErrors = [];
+    foreach (['site_logo' => 'logo_file', 'site_logo_dark' => 'logo_dark_file'] as $lk => $fk) {
+        $val = ltrim(post_str($lk), '/');
+        if (isset($_POST['remove_' . $lk])) {
+            $val = '';
+        }
+        if (!preg_match('~^https?://~i', $val) && !($val === '' || (strpos($val, '..') === false && preg_match('~^(r2:)?[A-Za-z0-9_.\-/]+\.(png|jpe?g|webp|svg|gif)$~i', $val)))) {
+            $val = '';
+        }
+        $f = $_FILES[$fk] ?? null;
+        if (is_array($f) && (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $up = save_uploaded_image($f); // يحفظ الشفافية (WEBP/PNG/GIF) ويرفع إلى R2 تلقائياً إن كان مفعّلاً
+                if (!empty($up['thumb'])) {
+                    delete_upload((string)$up['thumb']); // المصغّرة غير لازمة للشعار
+                }
+                $p = (string)$up['path'];
+                $val = is_r2_path($p) ? $p : 'uploads/' . ltrim($p, '/');
+            } catch (Throwable $ex) {
+                $logoErrors[] = ($lk === 'site_logo' ? 'الشعار' : 'الشعار البديل') . ': ' . $ex->getMessage();
+            }
+        }
+        set_setting($lk, mb_substr($val, 0, 255));
+    }
+    foreach (logo_choices() as $ck => $allowed) {
+        $cv = post_str($ck, $allowed[0]);
+        set_setting($ck, in_array($cv, $allowed, true) ? $cv : $allowed[0]);
+    }
 
     foreach (array_keys($socialFields) as $s) {
         $v = post_str('social_' . $s);
@@ -167,6 +194,9 @@ if ($action === 'save') {
 
     log_activity('settings.update', 'settings', null, 'تحديث إعدادات الموقع');
     flash('success', 'تم حفظ الإعدادات.');
+    foreach ($logoErrors as $le) {
+        flash('error', $le);
+    }
     if ($r2Errors) {
         flash('error', 'لم يُفعَّل ربط Cloudflare R2: ' . implode(' ', $r2Errors));
     } elseif ($r2Want) {
@@ -251,7 +281,7 @@ $hasDemo = trim((string)setting('demo_ids', '')) !== '';
 $S = fn(string $k) => (string)setting($k, '');
 panel_begin('إعدادات الموقع', 'settings');
 ?>
-<form method="post" class="settings" autocomplete="off">
+<form method="post" class="settings" autocomplete="off" enctype="multipart/form-data">
   <?= csrf_field() ?><input type="hidden" name="action" value="save">
 
   <section class="panel-card">
@@ -264,8 +294,22 @@ panel_begin('إعدادات الموقع', 'settings');
     </div>
   </section>
 
-  <section class="panel-card">
-    <div class="card-head"><h3>الألوان والشعار</h3></div>
+  <section class="panel-card" id="logo">
+    <div class="card-head"><h3>الألوان والشعار وترويسة الموقع</h3></div>
+
+    <div class="lp" id="lp" data-htheme="<?= e(logo_opt('header_theme')) ?>" data-hlayout="<?= e(logo_opt('header_layout')) ?>" data-logo="<?= e(logo_opt('logo_display')) ?>" data-night="0" aria-label="معاينة حية للهيدر">
+      <div class="lp-bar">
+        <span class="lp-brand">
+          <span class="lp-crest" id="lp-crest"></span>
+          <span class="lp-text" id="lp-text"><strong id="lp-name"><?= e($S('site_name')) ?></strong><small id="lp-tag"><?= e($S('site_tagline')) ?></small></span>
+        </span>
+        <span class="lp-search"><i></i><b></b></span>
+      </div>
+      <div class="lp-nav"><span>الرئيسية</span><span>محليات</span><span>اقتصاد</span><span>رياضة</span></div>
+    </div>
+    <template id="lp-default-crest"><?= brand_crest_svg(54) ?></template>
+    <label class="chk chk-inline lp-night"><input type="checkbox" id="lp-night"><span>معاينة الوضع الليلي <small>(كما يظهر للزائر عند تفعيل الوضع الليلي)</small></span></label>
+
     <div class="form-grid">
       <div>
         <label class="lbl">اللون الأساسي</label>
@@ -275,9 +319,67 @@ panel_begin('إعدادات الموقع', 'settings');
         <label class="lbl">لون التمييز (الذهبي)</label>
         <input class="in in-color" type="color" name="accent_color" value="<?= e($S('accent_color') ?: '#c8a24a') ?>">
       </div>
-      <div class="span-2">
-        <label class="lbl">رابط الشعار <small>(اختياري — رابط كامل أو مسار مثل uploads/images/logo.png؛ اتركه فارغاً لاستخدام الشعار الافتراضي)</small></label>
-        <input class="in" dir="ltr" name="site_logo" value="<?= e($S('site_logo')) ?>" placeholder="https://example.com/logo.png">
+
+      <div class="span-2 logo-field" data-logo-field="site_logo">
+        <label class="lbl">الشعار <small>(PNG / WEBP / JPG / GIF — تُحفظ الشفافية، ويُرفع إلى R2 تلقائياً إن كان مفعّلاً)</small></label>
+        <div class="logo-row">
+          <input class="in" type="file" name="logo_file" accept="image/png,image/webp,image/jpeg,image/gif" data-logo-file>
+          <?php if ($S('site_logo') !== ''): ?><label class="chk chk-inline"><input type="checkbox" name="remove_site_logo" value="1" data-logo-remove><span>إزالة الشعار</span></label><?php endif; ?>
+        </div>
+        <input class="in" dir="ltr" name="site_logo" value="<?= e($S('site_logo')) ?>" placeholder="أو رابط/مسار: https://example.com/logo.png أو uploads/images/logo.png" data-logo-url>
+        <p class="hint">اتركه فارغاً لاستخدام الشعار الافتراضي.</p>
+      </div>
+
+      <div class="span-2 logo-field" data-logo-field="site_logo_dark">
+        <label class="lbl">شعار بديل للخلفية الداكنة <small>(اختياري — نسخة فاتحة/بيضاء من الشعار تُعرض تلقائياً على الهيدر الداكن والذيل ولوحة التحكم والوضع الليلي)</small></label>
+        <div class="logo-row">
+          <input class="in" type="file" name="logo_dark_file" accept="image/png,image/webp,image/jpeg,image/gif" data-logo-file>
+          <?php if ($S('site_logo_dark') !== ''): ?><label class="chk chk-inline"><input type="checkbox" name="remove_site_logo_dark" value="1" data-logo-remove><span>إزالة الشعار البديل</span></label><?php endif; ?>
+        </div>
+        <input class="in" dir="ltr" name="site_logo_dark" value="<?= e($S('site_logo_dark')) ?>" placeholder="https://example.com/logo-light.png" data-logo-url>
+      </div>
+
+      <div>
+        <label class="lbl">طريقة عرض الشعار <small>(logo_display)</small></label>
+        <select class="in" name="logo_display" data-lp="logo">
+          <?php foreach (['both' => 'الشعار + اسم الموقع والوصف', 'logo' => 'الشعار فقط (للشعارات العريضة التي تضم الاسم)', 'text' => 'النص فقط'] as $v => $l): ?>
+            <option value="<?= e($v) ?>" <?= logo_opt('logo_display') === $v ? 'selected' : '' ?>><?= e($l) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <p class="hint">في «الشعار فقط» يبقى اسم الموقع مقروءاً للقارئات الشاشة ومحركات البحث.</p>
+      </div>
+      <div>
+        <label class="lbl">حجم الشعار <small>(logo_size)</small></label>
+        <select class="in" name="logo_size" data-lp="size">
+          <?php foreach (['sm' => 'صغير (42px)', 'md' => 'متوسط (54px)', 'lg' => 'كبير (66px)', 'xl' => 'كبير جداً (78px)'] as $v => $l): ?>
+            <option value="<?= e($v) ?>" <?= logo_opt('logo_size') === $v ? 'selected' : '' ?>><?= e($l) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <p class="hint">يتدرّج الحجم تلقائياً على الجوال.</p>
+      </div>
+      <div>
+        <label class="lbl">وضوح خلفية الشعار <small>(logo_backdrop)</small></label>
+        <select class="in" name="logo_backdrop" data-lp="backdrop">
+          <?php foreach (['none' => 'شفاف', 'card' => 'بطاقة بيضاء ناعمة (للشعارات الداكنة والملوّنة)', 'glass' => 'إطار زجاجي بلمسة ذهبية'] as $v => $l): ?>
+            <option value="<?= e($v) ?>" <?= logo_opt('logo_backdrop') === $v ? 'selected' : '' ?>><?= e($l) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">نمط خلفية الهيدر <small>(header_theme)</small></label>
+        <select class="in" name="header_theme" data-lp="theme">
+          <?php foreach (['green' => 'الهوية الخضراء', 'light' => 'خلفية فاتحة/بيضاء (تتحول تلقائياً في الوضع الليلي)', 'dark' => 'داكن أنيق'] as $v => $l): ?>
+            <option value="<?= e($v) ?>" <?= logo_opt('header_theme') === $v ? 'selected' : '' ?>><?= e($l) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">تخطيط الهيدر <small>(header_layout)</small></label>
+        <select class="in" name="header_layout" data-lp="layout">
+          <?php foreach (['row' => 'أفقي (الشعار يميناً والبحث يساراً)', 'center' => 'صحفي متوسّط (الشعار متوسّط وبارز في الأعلى)'] as $v => $l): ?>
+            <option value="<?= e($v) ?>" <?= logo_opt('header_layout') === $v ? 'selected' : '' ?>><?= e($l) ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
     </div>
     <p class="hint">لتعديلات أعمق أنشئ الملف <code dir="ltr">assets/css/custom.css</code> وسيُحمّل تلقائياً بعد باقي الأنماط ولا يُمس عند التحديثات.</p>
@@ -436,6 +538,49 @@ panel_begin('إعدادات الموقع', 'settings');
 
   <div class="btn-row" style="margin-bottom:22px"><button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
 </form>
+<script>
+(function(){
+  var lp=document.getElementById('lp'); if(!lp)return;
+  var form=lp.closest('form'), crest=document.getElementById('lp-crest');
+  var tpl=document.getElementById('lp-default-crest');
+  var HM={sm:42,md:54,lg:66,xl:78};
+  var base=<?= json_encode(rtrim(url(''), '/'), JSON_UNESCAPED_SLASHES) ?>;
+  var blobs={};
+  function src(field){
+    var box=form.querySelector('[data-logo-field="'+field+'"]');
+    if(!box)return '';
+    if(box.querySelector('[data-logo-remove]:checked'))return '';
+    var f=box.querySelector('[data-logo-file]');
+    if(f&&f.files&&f.files[0]){ if(blobs[field]&&blobs[field].f!==f.files[0]){URL.revokeObjectURL(blobs[field].u);blobs[field]=null;} if(!blobs[field])blobs[field]={f:f.files[0],u:URL.createObjectURL(f.files[0])}; return blobs[field].u; }
+    var v=(box.querySelector('[data-logo-url]').value||'').trim();
+    if(!v)return '';
+    if(/^https?:\/\//i.test(v))return v;
+    if(/^r2:/i.test(v))return '';
+    return base+'/'+v.replace(/^\/+/,'');
+  }
+  function val(n){var e=form.querySelector('[data-lp="'+n+'"]');return e?e.value:'';}
+  function render(){
+    var theme=val('theme'), night=document.getElementById('lp-night').checked, bd=val('backdrop'), size=val('size');
+    var h=HM[size]||54;
+    lp.dataset.htheme=theme; lp.dataset.hlayout=val('layout'); lp.dataset.logo=val('logo'); lp.dataset.night=night?'1':'0';
+    var dark=theme!=='light'||night;
+    var main=src('site_logo'), alt=src('site_logo_dark');
+    var use=(bd==='card')?(main||alt):(dark&&alt?alt:(main||alt));
+    crest.className='lp-crest'+(bd!=='none'?' bd-'+bd:'');
+    crest.style.setProperty('--logo-h',h+'px');
+    crest.innerHTML='';
+    if(val('logo')==='text'){crest.hidden=true;return;}
+    crest.hidden=false;
+    if(use){var im=document.createElement('img');im.src=use;im.alt='';crest.appendChild(im);}
+    else if(tpl){crest.appendChild(tpl.content.cloneNode(true));}
+    var nm=form.querySelector('[name="site_name"]'),tg=form.querySelector('[name="site_tagline"]');
+    document.getElementById('lp-name').textContent=nm?nm.value:'';
+    document.getElementById('lp-tag').textContent=tg?tg.value:'';
+  }
+  form.addEventListener('input',render); form.addEventListener('change',render);
+  render();
+})();
+</script>
 
 <?php if (r2_has_credentials()): ?>
 <section class="panel-card" id="r2tools">

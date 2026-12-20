@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -13,14 +13,102 @@
 declare(strict_types=1);
 defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 
-function site_logo_html(int $size = 44): string
+/* ---------- الشعار وخيارات الهيدر ---------- */
+
+/** القيم المسموحة لكل خيار (الأولى هي الافتراضية). */
+function logo_choices(): array
 {
-    $logo = trim((string)setting('site_logo', ''));
-    if ($logo !== '') {
-        $src = preg_match('~^https?://~i', $logo) ? $logo : url($logo);
-        return '<img class="brand-logo-img" src="' . e($src) . '" alt="' . e((string)setting('site_name')) . '" style="height:' . $size . 'px;width:auto;max-width:180px;object-fit:contain">';
+    return [
+        'logo_display'  => ['both', 'logo', 'text'],
+        'logo_size'     => ['md', 'sm', 'lg', 'xl'],
+        'logo_backdrop' => ['none', 'card', 'glass'],
+        'header_theme'  => ['green', 'light', 'dark'],
+        'header_layout' => ['row', 'center'],
+    ];
+}
+
+function logo_opt(string $key): string
+{
+    $allowed = logo_choices()[$key] ?? [''];
+    $v = (string)setting($key, $allowed[0]);
+    return in_array($v, $allowed, true) ? $v : $allowed[0];
+}
+
+/** ارتفاع الشعار بالبكسل حسب «حجم الشعار»: صغير 42 · متوسط 54 · كبير 66 · كبير جداً 78. */
+function logo_height(): int
+{
+    return ['sm' => 42, 'md' => 54, 'lg' => 66, 'xl' => 78][logo_opt('logo_size')];
+}
+
+/** يحوّل قيمة محفوظة (رابط كامل / مسار نسبي / r2:) إلى رابط صالح للعرض. */
+function logo_src(string $v): string
+{
+    $v = trim($v);
+    if ($v === '') {
+        return '';
     }
-    return brand_crest_svg($size);
+    if (preg_match('~^https?://~i', $v)) {
+        return $v;
+    }
+    if (strncmp($v, 'r2:', 3) === 0) {
+        return upload_url($v);
+    }
+    return url($v);
+}
+
+/**
+ * وسم صورة الشعار فقط (دون غلاف).
+ * $ctx: header (فاتح/غامق حسب نمط الهيدر والوضع الليلي بلا وميض) | footer | panel (خلفيات داكنة دائماً).
+ */
+function site_logo_html(int $size = 44, string $ctx = 'header'): string
+{
+    $main = logo_src((string)setting('site_logo', ''));
+    $alt  = logo_src((string)setting('site_logo_dark', ''));
+    if ($main === '' && $alt === '') {
+        return brand_crest_svg($size);
+    }
+    $name = e((string)setting('site_name'));
+    $attr = $ctx === 'header' ? ' decoding="sync" fetchpriority="high"' : ' loading="lazy" decoding="async"';
+    $img = static fn(string $src, string $cls): string => '<img class="brand-logo-img ' . $cls . '" src="' . e($src) . '" alt="' . $name . '"' . $attr . '>';
+
+    if ($main === '') {
+        $main = $alt;
+    }
+    $card = logo_opt('logo_backdrop') === 'card'; // البطاقة البيضاء تتطلب الشعار الداكن/الملوّن دائماً
+    if ($alt === '' || $card) {
+        return $img($main, 'logo-main');
+    }
+    if ($ctx !== 'header') {
+        return $img($alt, 'logo-alt-only'); // الذيل واللوحة داكنان دائماً
+    }
+    return '<span class="logo-pair">' . $img($main, 'logo-main') . $img($alt, 'logo-alt') . '</span>';
+}
+
+/**
+ * غلاف الشعار الكامل (يحمل الحجم والخلفية) لاستعماله في الهيدر والذيل ولوحة التحكم.
+ * $ctx: header | footer | panel
+ */
+function site_logo_wrap(string $ctx = 'header'): string
+{
+    if (logo_opt('logo_display') === 'text') {
+        return '';
+    }
+    $h = logo_height();
+    if ($ctx === 'footer') {
+        $h = min(64, (int)round($h * 0.85));
+    } elseif ($ctx === 'panel') {
+        $h = max(34, min(52, (int)round($h * 0.7)));
+    }
+    $hm = max(34, (int)round($h * 0.78));
+    $bd = logo_opt('logo_backdrop');
+    $cls = 'brand-crest' . ($bd !== 'none' ? ' bd-' . $bd : '');
+    return '<span class="' . $cls . '" style="--logo-h:' . $h . 'px;--logo-h-m:' . $hm . 'px">' . site_logo_html($h, $ctx) . '</span>';
+}
+
+/** صنف يجعل اسم الموقع مقروءاً للقارئات الشاشة فقط عند وضع «الشعار فقط». */
+function brand_text_class(): string
+{
+    return logo_opt('logo_display') === 'logo' ? 'brand-text sr-only' : 'brand-text';
 }
 
 function hex_mix(string $hex, string $targetHex, float $weight): string

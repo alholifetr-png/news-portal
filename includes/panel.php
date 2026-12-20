@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.6.2 (Hooks API 1)
+ *  Version     : 1.6.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -86,9 +86,9 @@ function panel_begin(string $title, string $active = ''): void
 <body class="panel panel-<?= e(PANEL) ?>">
 <div class="shell">
   <aside class="side" id="side">
-    <div class="side-brand">
-      <span class="brand-crest"><?= site_logo_html(38) ?></span>
-      <div><strong><?= e(setting('site_name')) ?></strong><small><?= e($panelName) ?> · v<?= e(APP_VERSION) ?></small></div>
+    <div class="side-brand" data-logo="<?= e(logo_opt('logo_display')) ?>">
+      <?= site_logo_wrap('panel') ?>
+      <div class="<?= logo_opt('logo_display') === 'logo' ? 'sr-only' : '' ?>"><strong><?= e(setting('site_name')) ?></strong><small><?= e($panelName) ?> · v<?= e(APP_VERSION) ?></small></div>
     </div>
     <nav class="side-nav" aria-label="القائمة">
       <?php $lastG = ''; foreach ($menu as [$file, $key, $label, $ic, $badge, $g]): ?>
