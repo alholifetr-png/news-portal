@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/albums.php
  *  Description : صفحة ألبومات الصور
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

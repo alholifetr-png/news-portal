@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -84,6 +84,7 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 })();
 </script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+<?php if (!empty($GLOBALS['__ai_js'])): ?><script src="<?= e(asset('js/ai.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__reader_js'])): ?><script src="<?= e(asset('js/reader.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__comments_js'])): ?><script src="<?= e(asset('js/comments.js')) ?>" defer></script><?php endif; ?>
 <?= ext_footer_html() ?>

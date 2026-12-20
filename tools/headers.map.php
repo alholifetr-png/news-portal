@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/headers.map.php
  *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -76,6 +76,7 @@ return [
 
     // الواجهات البرمجية
     'api/upload.php' => 'API رفع الصور والملفات',
+    'api/ai.php'     => 'API الذكاء الاصطناعي (تلخيص وترجمة الأخبار)',
     'api/media.php'  => 'API مكتبة الوسائط',
     'api/cron_backup.php' => 'نسخة احتياطية تلقائية إلى Cloudflare R2 عبر الكرون (CLI أو رابط بمفتاح سري)',
 
@@ -101,6 +102,7 @@ return [
     'includes/members.php'         => 'الأعضاء: التسجيل بالبريد، تأكيد البريد، قالب صفحات الحساب',
     'includes/google.php'          => 'تسجيل الدخول/التسجيل بحساب جوجل (OAuth 2.0)',
     'includes/comments.php'        => 'التعليقات والردود على الأخبار والصور والفيديو + الموافقة',
+    'includes/ai.php'              => 'الذكاء الاصطناعي: تلخيص وترجمة الأخبار عبر Claude',
     'includes/cache.php'           => 'التخزين المؤقت',
     'includes/icons.php'           => 'مكتبة الأيقونات SVG',
     'includes/demo.php'            => 'المحتوى التجريبي',
@@ -137,6 +139,7 @@ return [
     'assets/css/login.css'  => 'أنماط صفحات الدخول',
     'assets/js/site.js'     => 'سكربت الموقع العام',
     'assets/css/reader.css' => 'تنسيق القارئ الصوتي للأخبار',
+    'assets/js/ai.js'     => 'أزرار التلخيص والترجمة بالذكاء الاصطناعي (القارئ والمحرر)',
     'assets/js/reader.js' => 'القارئ الصوتي للأخبار (Web Speech API)',
     'assets/js/comments.js' => 'محرر ردود الأعضاء + الرد المتداخل',
     'assets/js/panel.js'    => 'سكربت لوحات التحكم',

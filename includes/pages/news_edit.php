@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -223,6 +223,22 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   </div>
 
   <aside class="editor-side">
+    <?php if (ai_enabled()): ?>
+    <div class="panel-card ai-editor" id="ai-editor" data-endpoint="<?= e(url('api/ai.php')) ?>">
+      <div class="side-title"><?= icon('sparkles', 16) ?> مساعد الذكاء الاصطناعي</div>
+      <button class="btn btn-soft btn-block" type="button" data-ai="summary"><?= icon('sparkles', 17) ?> <span>لخّص النص في خانة الملخص</span></button>
+      <label class="lbl" for="ai-lang">ترجمة النص إلى</label>
+      <select class="in" id="ai-lang"><?php foreach (ai_enabled_langs() as $lc => $lv): ?><option value="<?= e($lc) ?>" data-dir="<?= e($lv[2]) ?>"><?= e($lv[0]) ?> — <?= e($lv[1]) ?></option><?php endforeach; ?></select>
+      <button class="btn btn-soft btn-block" type="button" data-ai="translate" style="margin-top:8px"><?= icon('globe', 17) ?> <span>ترجم العنوان والنص</span></button>
+      <div class="ai-result" hidden>
+        <textarea class="in" rows="9" readonly></textarea>
+        <button class="btn btn-ghost btn-block" type="button" data-ai="copy" style="margin-top:6px"><?= icon('copy', 16) ?> <span>نسخ الترجمة</span></button>
+      </div>
+      <p class="hint">المخرجات مسودة آلية؛ راجعها قبل النشر.</p>
+    </div>
+    <script src="<?= e(asset('js/ai.js')) ?>" defer></script>
+    <?php endif; ?>
+
     <div class="panel-card">
       <div class="side-title">الحالة والنشر</div>
       <p class="state-line">الحالة الحالية: <?= status_badge($curStatus) ?></p>

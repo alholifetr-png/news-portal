@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -108,6 +108,34 @@ if ($action === 'save') {
         set_setting('smtp_pass', '');
     }
 
+    /* ---------- الذكاء الاصطناعي (Claude) ---------- */
+    set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
+    $aiProv = post_str('ai_provider');
+    set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'groq');
+    foreach (['ai_groq_key' => 'groq', 'ai_api_key' => 'anthropic'] as $kName => $kProv) {
+        $kNew = trim((string)($_POST[$kName] ?? ''));
+        if (isset($_POST[$kName . '_remove'])) {
+            set_setting($kName, '');
+        } elseif ($kNew !== '' && preg_match('/^[A-Za-z0-9_\-]{20,300}$/', $kNew)) { // يبقى المفتاح القديم إن تُرك الحقل فارغاً
+            set_setting($kName, $kNew);
+        } elseif ($kNew !== '') {
+            flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
+        }
+    }
+    $mG = post_str('ai_model_groq');
+    set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'llama-3.3-70b-versatile');
+    $mA = post_str('ai_model');
+    set_setting('ai_model', isset(AI_MODELS_BY_PROVIDER['anthropic'][$mA]) ? $mA : 'claude-haiku-5-5');
+    set_setting('ai_reader_summary', isset($_POST['ai_reader_summary']) ? '1' : '0');
+    set_setting('ai_reader_translate', isset($_POST['ai_reader_translate']) ? '1' : '0');
+    $aiLangs = array_values(array_filter((array)($_POST['ai_langs'] ?? []), fn($c) => is_string($c) && isset(ai_languages()[$c])));
+    set_setting('ai_langs', implode(',', $aiLangs ?: ['en']));
+    set_setting('ai_daily_limit', (string)min(100000, max(10, post_int('ai_daily_limit', 300))));
+    set_setting('ai_ip_limit', (string)min(200, max(3, post_int('ai_ip_limit', 12))));
+    if (ai_enabled() && !is_dir(ai_dir())) {
+        @mkdir(ai_dir(), 0755, true);
+    }
+
     set_setting('tts_enabled', isset($_POST['tts_enabled']) ? '1' : '0');
     set_setting('members_register', isset($_POST['members_register']) ? '1' : '0');
     set_setting('members_verify_email', isset($_POST['members_verify_email']) ? '1' : '0');
@@ -205,6 +233,19 @@ if ($action === 'save') {
         }
     }
     redirect(panel_url('settings.php'));
+}
+if ($action === 'ai_test') {
+    if (ai_api_key() === '') {
+        flash('error', 'احفظ مفتاح API أولاً ثم اختبر الاتصال.');
+    } else {
+        try {
+            $r = ai_call('أجب بكلمة واحدة فقط.', 'قل: جاهز', 20);
+            flash('success', 'نجح الاتصال بـ ' . (AI_PROVIDERS[ai_provider()] ? explode(' — ', AI_PROVIDERS[ai_provider()])[0] : '') . ' (' . ai_model() . ') — الرد: ' . mb_substr($r, 0, 40));
+        } catch (RuntimeException $ex) {
+            flash('error', 'فشل الاختبار: ' . $ex->getMessage());
+        }
+    }
+    redirect(panel_url('settings.php') . '#ai');
 }
 if ($action === 'r2_test') {
     foreach (r2_test() as [$t, $m]) {
@@ -432,6 +473,46 @@ panel_begin('إعدادات الموقع', 'settings');
     </div>
   </section>
 
+  <section class="panel-card" id="ai">
+    <div class="card-head"><h3>الذكاء الاصطناعي — تلخيص وترجمة الأخبار</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين في محرر الخبر)</small></span></label></div>
+      <div class="span-2">
+        <label class="lbl">مزوّد الخدمة</label>
+        <select class="in" name="ai_provider" id="ai-provider">
+          <?php foreach (AI_PROVIDERS as $pk => $pl): ?><option value="<?= e($pk) ?>" <?= ai_provider() === $pk ? 'selected' : '' ?>><?= e($pl) ?></option><?php endforeach; ?>
+        </select>
+      </div>
+      <?php foreach (['groq' => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'], 'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...']] as $pv => [$kName, $mName, $kLbl, $kHelp, $kPh]): ?>
+      <div data-ai-prov="<?= e($pv) ?>">
+        <label class="lbl"><?= e($kLbl) ?> <?= $S($kName) !== '' ? '<small>(محفوظ ينتهي بـ <bdi dir="ltr">…' . e(substr($S($kName), -4)) . '</bdi> — اتركه فارغاً للإبقاء عليه)</small>' : '<small>(من <bdi dir="ltr">' . e($kHelp) . '</bdi>)</small>' ?></label>
+        <input class="in" dir="ltr" type="password" name="<?= e($kName) ?>" autocomplete="new-password" placeholder="<?= e($kPh) ?>">
+        <?php if ($S($kName) !== ''): ?><label class="chk chk-inline"><input type="checkbox" name="<?= e($kName) ?>_remove" value="1"><span>حذف المفتاح المحفوظ</span></label><?php endif; ?>
+      </div>
+      <div data-ai-prov="<?= e($pv) ?>">
+        <label class="lbl">النموذج</label>
+        <select class="in" name="<?= e($mName) ?>">
+          <?php foreach (AI_MODELS_BY_PROVIDER[$pv] as $mk => $ml): ?><option value="<?= e($mk) ?>" <?= ai_model($pv) === $mk ? 'selected' : '' ?>><?= e($ml) ?></option><?php endforeach; ?>
+        </select>
+      </div>
+      <?php endforeach; ?>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="ai_reader_summary" value="1" <?= $S('ai_reader_summary') !== '0' ? 'checked' : '' ?>><span>زر «لخّص» في صفحة الخبر للقراء</span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="ai_reader_translate" value="1" <?= $S('ai_reader_translate') !== '0' ? 'checked' : '' ?>><span>زر «ترجم» في صفحة الخبر للقراء</span></label></div>
+      <div class="span-2">
+        <label class="lbl">لغات الترجمة المتاحة</label>
+        <div class="lang-checks">
+          <?php $enLangs = ai_enabled_langs(); foreach (ai_languages() as $lc => $lv): ?>
+            <label class="chk chk-inline"><input type="checkbox" name="ai_langs[]" value="<?= e($lc) ?>" <?= isset($enLangs[$lc]) ? 'checked' : '' ?>><span><?= e($lv[0]) ?> <small dir="ltr">(<?= e($lv[1]) ?>)</small></span></label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <div><label class="lbl">حد الطلبات لكل زائر في الساعة <small>(النتائج المخزَّنة لا تُحتسب)</small></label><input class="in" type="number" min="3" max="200" name="ai_ip_limit" value="<?= e($S('ai_ip_limit') ?: '12') ?>"></div>
+      <div><label class="lbl">الحد اليومي الإجمالي لاستدعاءات الخدمة <small>(حماية من تجاوز التكلفة)</small></label><input class="in" type="number" min="10" max="100000" name="ai_daily_limit" value="<?= e($S('ai_daily_limit') ?: '300') ?>"></div>
+    </div>
+    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. Groq له خطة مجانية بحدود استعمال (راجع صفحة الحدود في console.groq.com)، وAnthropic مدفوع حسب الاستعمال. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر. المفتاح يبقى على السيرفر ولا يظهر للزوار.</p>
+    <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
+  </section>
+
   <section class="panel-card" id="reader">
     <div class="card-head"><h3>القارئ الصوتي للأخبار</h3></div>
     <div class="form-grid">
@@ -547,6 +628,8 @@ panel_begin('إعدادات الموقع', 'settings');
 
   <div class="btn-row" style="margin-bottom:22px"><button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
 </form>
+<script>(function(){var s=document.getElementById('ai-provider');if(!s)return;function u(){document.querySelectorAll('[data-ai-prov]').forEach(function(d){d.hidden=d.getAttribute('data-ai-prov')!==s.value;});}s.addEventListener('change',u);u();})();</script>
+<form id="ai-test-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test"></form>
 <script>
 (function(){
   var lp=document.getElementById('lp'); if(!lp)return;

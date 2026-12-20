@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -156,6 +156,23 @@ require ext_partial('front_header.php');
         <button type="button" data-font-act="up" title="تكبير الخط">أ+</button>
       </div>
     </div>
+
+    <?php if (!$preview && ai_enabled() && (setting('ai_reader_summary', '1') === '1' || setting('ai_reader_translate', '1') === '1')): $GLOBALS['__ai_js'] = true; $aiLangs = ai_enabled_langs(); ?>
+    <div class="ai-tools" id="ai-tools" data-id="<?= (int)$id ?>" data-endpoint="<?= e(url('api/ai.php')) ?>">
+      <div class="ai-bar">
+        <?php if (setting('ai_reader_summary', '1') === '1'): ?><button class="ai-btn" type="button" data-ai="summary"><?= icon('sparkles', 17) ?><span>لخّص بالذكاء الاصطناعي</span></button><?php endif; ?>
+        <?php if (setting('ai_reader_translate', '1') === '1'): ?>
+          <span class="ai-tr"><button class="ai-btn" type="button" data-ai="translate"><?= icon('globe', 17) ?><span>ترجم الخبر</span></button>
+          <select name="lang" aria-label="لغة الترجمة"><?php foreach ($aiLangs as $lc => $lv): ?><option value="<?= e($lc) ?>" data-dir="<?= e($lv[2]) ?>"><?= e($lv[1]) ?> — <?= e($lv[0]) ?></option><?php endforeach; ?></select></span>
+        <?php endif; ?>
+      </div>
+      <div class="ai-out" hidden>
+        <div class="ai-head"><strong></strong><button type="button" class="ai-x" data-ai="close" aria-label="إغلاق">&times;</button></div>
+        <div class="ai-body"></div>
+        <p class="ai-note"></p>
+      </div>
+    </div>
+    <?php endif; ?>
 
     <?php if (setting('tts_enabled', '1') === '1'): $GLOBALS['__reader_js'] = true; ?>
     <div class="tts" id="tts" data-state="idle" data-title="<?= e($n['title']) ?>" data-summary="<?= e((string)$n['summary']) ?>" role="group" aria-label="القارئ الصوتي">

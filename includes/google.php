@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/google.php
  *  Description : تسجيل الدخول/التسجيل بحساب جوجل (OAuth 2.0)
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

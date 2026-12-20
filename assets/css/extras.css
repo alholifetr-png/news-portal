@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/extras.css
  *  Description : أنماط إضافية للموقع (التواصل، مواضع الإضافات)
- *  Version     : 1.6.6 (Hooks API 1)
+ *  Version     : 1.6.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@
 .ext-zone-debug span{direction:ltr;unicode-bidi:plaintext}
 
 /* ============================================================
-   v1.6.6: شارة العاجل، فلاتر البحث، زر الطباعة، زر العودة للأعلى، ظل الهيدر
+   v1.6.8: شارة العاجل، فلاتر البحث، زر الطباعة، زر العودة للأعلى، ظل الهيدر
    ============================================================ */
 .badge-breaking{display:inline-flex;align-items:center;gap:7px;background:#c0392b;color:#fff;font:800 12px/1 var(--font-head);padding:6px 11px 6px 10px;border-radius:999px;box-shadow:0 4px 14px rgba(192,57,43,.45);letter-spacing:.2px;vertical-align:middle}
 .badge-breaking i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,.75);animation:np-pulse 1.5s infinite}
@@ -69,3 +69,23 @@
 
 @media (prefers-reduced-motion:reduce){.badge-breaking i{animation:none}.to-top{transition:none}}
 @media print{.to-top,.print-btn{display:none!important}}
+
+/* ---------- التلخيص والترجمة بالذكاء الاصطناعي ---------- */
+.ai-tools{margin:0 0 18px}
+.ai-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ai-tr{display:inline-flex;gap:0;align-items:stretch}
+.ai-btn{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:800 13.5px var(--font-head);color:var(--g-950);padding:0 16px;height:40px;border-radius:999px;
+  background:linear-gradient(135deg,var(--gold-light),var(--gold));box-shadow:0 4px 14px rgba(150,114,34,.28);transition:transform .15s var(--ease),box-shadow .15s}
+.ai-btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(150,114,34,.35)}
+.ai-btn:disabled{opacity:.7;cursor:progress;transform:none}
+.ai-tr .ai-btn{border-start-end-radius:0;border-end-end-radius:0}
+.ai-tr select{height:40px;border:1px solid var(--gold);border-inline-start:0;border-start-start-radius:0;border-end-start-radius:0;border-start-end-radius:999px;border-end-end-radius:999px;background:var(--card);color:var(--ink);font:600 13px var(--font-body);padding:0 12px;max-width:210px}
+.ai-out{margin-top:12px;border:1px solid var(--gold);border-radius:16px;background:linear-gradient(180deg,rgba(200,162,74,.10),transparent 60%),var(--card);padding:16px 18px;box-shadow:var(--shadow-xs)}
+.ai-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.ai-head strong{font:800 15px var(--font-head);color:var(--gold-dark)}[data-theme="dark"] .ai-head strong{color:var(--gold-light)}
+.ai-x{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--muted)}
+.ai-body p{margin:0 0 9px;line-height:1.95;font-size:16px}.ai-body h4{font:800 17px var(--font-head);margin:0 0 10px}
+.ai-body .ai-err{color:#c0392b;font-weight:700}
+.ai-out[dir="ltr"]{text-align:left}
+.ai-note{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+@media print{.ai-tools{display:none!important}}
