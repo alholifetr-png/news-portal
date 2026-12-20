@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upload.php
  *  Description : رفع الصور والفيديو ومعالجتها
- *  Version     : 1.6.1 (Hooks API 1)
+ *  Version     : 1.6.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -168,6 +168,10 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
     $title = trim((string)pathinfo($originalName, PATHINFO_FILENAME));
     $title = mb_substr(preg_replace('/[_\-]+/', ' ', $title) ?? '', 0, 150);
 
+    // رفع اختياري إلى Cloudflare R2 (عند الفشل يبقى الملف محلياً دون تعطيل الرفع)
+    $full = r2_offload($full, $storedMime);
+    $thumbRel = r2_offload($thumbRel);
+
     return [
         'path' => $full, 'thumb' => $thumbRel, 'width' => $w, 'height' => $h,
         'size' => $size, 'mime' => $storedMime, 'title' => $title,
@@ -235,12 +239,17 @@ function save_uploaded_video(array $f): array
         throw new RuntimeException('تعذّر حفظ الفيديو على السيرفر.');
     }
     @chmod($dest, 0644);
-    return ['path' => $rel, 'size' => (int)filesize($dest), 'mime' => $mime];
+    $size = (int)filesize($dest);
+    return ['path' => r2_offload($rel, $mime), 'size' => $size, 'mime' => $mime];
 }
 
 function delete_upload(?string $rel): void
 {
     if (!$rel) {
+        return;
+    }
+    if (is_r2_path($rel)) { // ملف على Cloudflare R2
+        r2_delete_rel(r2_strip($rel));
         return;
     }
     $base = realpath(uploads_dir());

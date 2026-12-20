@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/updates.php
  *  Description : صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات
- *  Version     : 1.6.1 (Hooks API 1)
+ *  Version     : 1.6.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -113,6 +113,15 @@ if ($action === 'backup_now') {
     try {
         $name = updater_create_backup();
         flash('success', 'تم إنشاء نسخة احتياطية كاملة بنجاح: ' . $name);
+        if (r2_backup_on()) {
+            $st = r2_backup_status();
+            if (!empty($st['ok']) && ($st['name'] ?? '') === $name) {
+                flash('success', 'ورُفعت نسخة منها إلى Cloudflare R2.');
+                r2_backup_local_cleanup($name);
+            } else {
+                flash('warn', 'النسخة المحلية جاهزة لكن رفعها إلى R2 فشل: ' . (string)($st['error'] ?? 'سبب غير معروف'));
+            }
+        }
     } catch (Throwable $e) {
         flash('error', $e->getMessage());
     }
@@ -153,6 +162,46 @@ if ($action === 'restore_backup') {
     redirect(panel_url('updates.php'));
 }
 
+/* ---------- النسخ الاحتياطية على Cloudflare R2 ---------- */
+if (strncmp($action, 'r2_', 3) === 0) {
+    $name = basename(post_str('name'));
+    if (!r2_backup_on() || !r2_valid_backup_name($name)) {
+        flash('error', 'النسخ الاحتياطي إلى R2 غير مفعّل أو اسم النسخة غير صالح.');
+        redirect(panel_url('updates.php'));
+    }
+    try {
+        if ($action === 'r2_download_backup') {
+            log_activity('system.update', 'system', null, 'تنزيل نسخة احتياطية من R2: ' . $name);
+            redirect(r2_presign_get(r2_conf()['backup_bucket'], r2_backup_folder() . $name, 300, $name));
+        }
+        if ($action === 'r2_restore_backup') {
+            $path = r2_backup_fetch($name);
+            updater_restore_from_zip($path);
+            cache_flush();
+            log_activity('system.update', 'system', null, 'استعادة نسخة احتياطية من R2: ' . $name);
+            flash('success', 'تم استرجاع النسخة الاحتياطية من R2 بالكامل بنجاح.');
+        }
+        if ($action === 'r2_delete_backup') {
+            r2_delete(r2_conf()['backup_bucket'], r2_backup_folder() . $name);
+            flash('success', 'تم حذف النسخة من R2.');
+        }
+        if ($action === 'r2_push_backup') {
+            $path = updater_backups_dir() . '/' . $name;
+            if (!is_file($path)) {
+                throw new RuntimeException('النسخة المحلية غير موجودة.');
+            }
+            if (!r2_backup_push($path, $name)) {
+                $st = r2_backup_status();
+                throw new RuntimeException((string)($st['error'] ?? 'فشل الرفع إلى R2.'));
+            }
+            flash('success', 'تم رفع النسخة إلى R2.');
+        }
+    } catch (Throwable $e) {
+        flash('error', ($action === 'r2_restore_backup' ? 'فشل الاسترجاع: ' : '') . $e->getMessage());
+    }
+    redirect(panel_url('updates.php'));
+}
+
 if ($action === 'delete_backup') {
     $name = basename(post_str('name'));
     $path = updater_backups_dir() . '/' . $name;
@@ -165,6 +214,16 @@ if ($action === 'delete_backup') {
 
 $info = $checkInfo ?? updater_check(false);
 $backups = updater_list_backups();
+$r2Backups = [];
+$r2BackupError = '';
+if (r2_backup_on()) {
+    try {
+        $r2Backups = r2_backup_list();
+    } catch (Throwable $e) {
+        $r2BackupError = $e->getMessage();
+    }
+}
+$r2Names = array_column($r2Backups, 'name');
 $repo = updater_repo();
 $hasTok = trim((string)setting('github_token', '')) !== '';
 $hasValidPubKey = updater_pubkey_bytes() !== null;
@@ -281,7 +340,7 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
     <tbody>
     <?php foreach ($backups as $b): ?>
       <tr>
-        <td dir="ltr" style="text-align:right"><b><?= e($b['name']) ?></b></td>
+        <td dir="ltr" style="text-align:right"><b><?= e($b['name']) ?></b><?php if (in_array($b['name'], $r2Names, true)): ?> <span class="badge b-green">R2</span><?php endif; ?></td>
         <td><?= e(format_bytes($b['size'])) ?></td>
         <td class="nowrap"><?= e($b['date']) ?></td>
         <td class="t-end"><div class="row-actions">
@@ -289,6 +348,10 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
             <button class="ib" type="submit" title="تنزيل"><?= icon('download', 16) ?></button></form>
           <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="restore_backup"><input type="hidden" name="name" value="<?= e($b['name']) ?>">
             <button class="ib ok" type="submit" title="استرجاع" data-confirm="استرجاع الملفات وقاعدة البيانات من هذه النسخة؟"><?= icon('undo', 16) ?></button></form>
+          <?php if (r2_backup_on() && !$r2BackupError && !in_array($b['name'], $r2Names, true)): ?>
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="r2_push_backup"><input type="hidden" name="name" value="<?= e($b['name']) ?>">
+            <button class="ib" type="submit" title="رفع إلى R2"><?= icon('upload', 16) ?></button></form>
+          <?php endif; ?>
           <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="delete_backup"><input type="hidden" name="name" value="<?= e($b['name']) ?>">
             <button class="ib danger" type="submit" title="حذف" data-confirm="حذف هذه النسخة الاحتياطية؟"><?= icon('trash', 16) ?></button></form>
         </div></td>
@@ -298,4 +361,35 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
     </tbody>
   </table></div>
 </section>
+<?php if (r2_backup_on()): ?>
+<section class="panel-card flush" id="r2backups">
+  <div style="padding:20px 24px 12px">
+    <div class="card-head" style="margin:0"><h3>النسخ الاحتياطية على Cloudflare R2</h3><span class="badge b-green"><?= count($r2Backups) ?> نسخة · تُحفظ آخر <?= (int)r2_conf()['backup_keep'] ?></span></div>
+  </div>
+  <?php if ($r2BackupError): ?>
+    <div class="flash flash-error" style="margin:0 24px 14px"><?= icon('alert', 18) ?><span><?= e($r2BackupError) ?></span></div>
+  <?php endif; ?>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>اسم النسخة</th><th>الحجم</th><th>التاريخ</th><th class="t-end">إجراءات</th></tr></thead>
+    <tbody>
+    <?php foreach ($r2Backups as $b): ?>
+      <tr>
+        <td dir="ltr" style="text-align:right"><b><?= e($b['name']) ?></b></td>
+        <td><?= e(format_bytes((int)$b['size'])) ?></td>
+        <td class="nowrap"><?= e(date('Y-m-d H:i:s', (int)$b['time'])) ?></td>
+        <td class="t-end"><div class="row-actions">
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="r2_download_backup"><input type="hidden" name="name" value="<?= e($b['name']) ?>">
+            <button class="ib" type="submit" title="تنزيل"><?= icon('download', 16) ?></button></form>
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="r2_restore_backup"><input type="hidden" name="name" value="<?= e($b['name']) ?>">
+            <button class="ib ok" type="submit" title="استرجاع" data-confirm="تنزيل هذه النسخة من R2 واسترجاع الملفات وقاعدة البيانات منها؟"><?= icon('undo', 16) ?></button></form>
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="r2_delete_backup"><input type="hidden" name="name" value="<?= e($b['name']) ?>">
+            <button class="ib danger" type="submit" title="حذف من R2" data-confirm="حذف هذه النسخة من R2 نهائياً؟"><?= icon('trash', 16) ?></button></form>
+        </div></td>
+      </tr>
+    <?php endforeach; ?>
+    <?php if (!$r2Backups && !$r2BackupError): ?><tr><td colspan="4" class="muted-center">لا توجد نسخ على R2 بعد. أي نسخة جديدة (يدوية أو قبل التحديث أو تلقائية) تُرفع إليها.</td></tr><?php endif; ?>
+    </tbody>
+  </table></div>
+</section>
+<?php endif; ?>
 <?php panel_end(); ?>

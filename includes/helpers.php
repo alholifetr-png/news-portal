@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.6.1 (Hooks API 1)
+ *  Version     : 1.6.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -66,7 +66,14 @@ function asset(string $path): string
 
 function upload_url(?string $rel): string
 {
-    return $rel ? url('uploads/' . ltrim($rel, '/')) : '';
+    if (!$rel) {
+        return '';
+    }
+    // ملف محفوظ على Cloudflare R2 (مسار يبدأ بـ r2:) → الرابط العام للحاوية
+    if (strncmp($rel, 'r2:', 3) === 0) {
+        return function_exists('r2_public_url_for') ? r2_public_url_for($rel) : '';
+    }
+    return url('uploads/' . ltrim($rel, '/'));
 }
 
 /** يختزل «رابط الموقع» إلى المخطط والمضيف والمنفذ فقط؛ المسار الفرعي يضيفه url() (يمنع تكرار /news/news). */

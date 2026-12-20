@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/updater.php
  *  Description : التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات
- *  Version     : 1.6.1 (Hooks API 1)
+ *  Version     : 1.6.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -522,6 +522,9 @@ function updater_create_backup(): string
     $zip->close();
     @chmod($zipPath, 0640);
 
+    // نسخة إضافية على Cloudflare R2 إن فُعّل (فشل الرفع السحابي لا يُفشل النسخة المحلية)
+    r2_backup_push($zipPath, $name);
+
     return $name;
 }
 
@@ -743,6 +746,7 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
             } catch (Throwable $e) {
             }
         }
+        r2_backup_local_cleanup($backupName); // بعد نجاح التحديث فقط (النسخة المحلية لازمة للاسترجاع التلقائي قبل ذلك)
         return ['backup' => $backupName, 'files_updated' => $count, 'preserved_dir' => $preservedDir, 'preserved_files' => $modified];
     } catch (Throwable $e) {
         if ($preservedDir !== null) {
