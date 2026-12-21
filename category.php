@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : category.php
  *  Description : صفحة التصنيف
- *  Version     : 1.6.9 (Hooks API 1)
+ *  Version     : 1.7.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -27,6 +27,7 @@ $items = $total ? public_news(['category_id' => $id, 'limit' => $perPage, 'offse
 $page_title = $cat['name'];
 $meta_desc = $cat['description'] ?: 'أحدث أخبار ' . $cat['name'];
 $meta_canonical = category_url($cat);
+$meta_rss = abs_url(url('rss.php') . '?cat=' . $id);
 $nav_active = 'cat:' . $id;
 
 require ext_partial('front_header.php');
@@ -37,6 +38,7 @@ require ext_partial('front_header.php');
     <h1><?= e($cat['name']) ?></h1>
     <?php if ($cat['description']): ?><p><?= e($cat['description']) ?></p><?php endif; ?>
     <span class="count-pill"><?= number_format($total) ?> خبر</span>
+    <a class="count-pill rss-pill" href="<?= e(url('rss.php') . '?cat=' . $id) ?>"><?= icon('rss', 14) ?> اشتراك RSS</a>
   </div>
 </div>
 

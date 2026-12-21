@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.6.9 (Hooks API 1)
+ *  Version     : 1.7.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -111,6 +111,29 @@ if ($action !== '') {
     $t = (string)$n['title'];
 
     switch ($action) {
+        case 'duplicate':
+            if (!can('news.create')) {
+                deny();
+            }
+            $copy = $n;
+            unset($copy['id']);
+            $copy['title'] = 'نسخة من ' . $t;
+            $copy['slug'] = unique_slug('news', 'slug', (string)$copy['title']);
+            $copy['status'] = 'draft';
+            $copy['is_featured'] = 0;
+            $copy['is_breaking'] = 0;
+            $copy['views'] = 0;
+            $copy['reject_note'] = null;
+            $copy['published_at'] = null;
+            $copy['author_id'] = $uid;
+            $copy['created_at'] = $copy['updated_at'] = now();
+            $newId = db_insert('news', $copy);
+            foreach (db_all('SELECT tag_id FROM news_tags WHERE news_id = ?', [$id]) as $tg) {
+                db_insert('news_tags', ['news_id' => $newId, 'tag_id' => (int)$tg['tag_id']]);
+            }
+            log_activity('news.create', 'news', $newId, 'تكرار: ' . $t);
+            flash('success', 'تم إنشاء نسخة مسودة من الخبر.');
+            redirect(panel_url('news_edit.php?id=' . $newId));
         case 'delete':
             if (!can('news.delete', $n)) {
                 deny();
@@ -307,6 +330,7 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
                 }
                 if ($n['status'] !== 'archived') { $postBtn('archive', 'أرشفة', 'archive', '', 'أرشفة هذا الخبر؟'); }
             }
+            if (can('news.create')) { $postBtn('duplicate', 'تكرار كمسودة', 'copy'); }
             if (can('news.delete', $n)) { $postBtn('delete', 'حذف', 'trash', 'danger', 'حذف الخبر نهائياً؟ لا يمكن التراجع.'); }
             ?>
           </div>

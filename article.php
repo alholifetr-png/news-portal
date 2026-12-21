@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.6.9 (Hooks API 1)
+ *  Version     : 1.7.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -149,6 +149,7 @@ require ext_partial('front_header.php');
 
     <div class="article-tools">
       <?= share_buttons($shareUrl, $shareText, 'مشاركة الخبر') ?>
+      <?php if (!$preview): ?><button class="print-btn save-btn" type="button" data-save="<?= (int)$id ?>" aria-pressed="false" title="حفظ للقراءة لاحقاً"><?= icon('bookmark', 16) ?><span>حفظ</span></button><?php endif; ?>
       <button class="print-btn" type="button" data-print title="طباعة المقال"><?= icon('printer', 16) ?><span>طباعة</span></button>
       <div class="font-tools" aria-label="حجم الخط">
         <button type="button" data-font-act="down" title="تصغير الخط">أ-</button>
@@ -251,6 +252,18 @@ require ext_partial('front_header.php');
     };
     window.addEventListener('scroll',upd,{passive:true});upd();
   }
+  document.querySelectorAll('[data-save]').forEach(function(b){
+    var K='newsroom_saved', id=+b.getAttribute('data-save'), ids=[];
+    try{ids=JSON.parse(localStorage.getItem(K)||'[]');}catch(e){}
+    var paint=function(){var on=ids.indexOf(id)>-1;b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('is-on',on);b.querySelector('span').textContent=on?'محفوظ':'حفظ';};
+    paint();
+    b.addEventListener('click',function(){
+      var i=ids.indexOf(id); if(i>-1)ids.splice(i,1); else ids.unshift(id);
+      ids=ids.slice(0,30);
+      try{localStorage.setItem(K,JSON.stringify(ids));}catch(e){}
+      paint();
+    });
+  });
   document.querySelectorAll('[data-print]').forEach(function(b){b.addEventListener('click',function(){window.print();});});
   if(body){
     var sz=18;

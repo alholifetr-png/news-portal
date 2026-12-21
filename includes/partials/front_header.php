@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.6.9 (Hooks API 1)
+ *  Version     : 1.7.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -65,6 +65,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <?php if (!empty($meta_canonical)): ?><link rel="canonical" href="<?= e(abs_url($meta_canonical)) ?>"><?php endif; ?>
 <?php if (!empty($preload_image)): ?><link rel="preload" as="image" href="<?= e($preload_image) ?>" fetchpriority="high"><?php endif; ?>
 <link rel="alternate" type="application/rss+xml" title="<?= e($siteName) ?>" href="<?= e(url('rss.php')) ?>">
+<?php if (!empty($meta_rss)): ?><link rel="alternate" type="application/rss+xml" title="<?= e((string)($page_title ?? $siteName)) ?>" href="<?= e((string)$meta_rss) ?>"><?php endif; ?>
 <link rel="sitemap" type="application/xml" title="Sitemap" href="<?= e(url('sitemap.php')) ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
@@ -104,6 +105,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
         <a class="topbar-link topbar-user" href="<?= e(url('login.php' . $__nq)) ?>" rel="nofollow"><?= icon('user', 15) ?><span>دخول</span></a>
         <?php if (members_register_enabled()): ?><a class="topbar-link topbar-user topbar-cta" href="<?= e(url('register.php' . $__nq)) ?>" rel="nofollow"><span>إنشاء حساب</span></a><?php endif; ?>
       <?php endif; ?>
+      <a class="topbar-link" href="<?= e(url('saved.php')) ?>"><?= icon('bookmark', 15) ?><span>المحفوظات</span></a>
       <a class="topbar-link" href="<?= e(url('rss.php')) ?>"><?= icon('rss', 15) ?><span>RSS</span></a>
       <button class="theme-toggle" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي / النهاري" aria-pressed="false">
         <span class="theme-ic-moon"><?= icon('moon', 15) ?></span>
