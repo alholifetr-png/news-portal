@@ -5,13 +5,17 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/theme_boot.php
  *  Description : تهيئة الوضع الليلي قبل الرسم
- *  Version     : 1.6.8 (Hooks API 1)
+ *  Version     : 1.6.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
-?>
+$__nmOn = !function_exists('night_mode_enabled') || night_mode_enabled((string)($themeScope ?? 'site'));
+if (!$__nmOn): // الوضع الليلي موقوف من لوحة التحكم: نفرض النهاري ونخفي زر التبديل ?>
+<script>document.documentElement.removeAttribute('data-theme');</script>
+<style>[data-theme-toggle]{display:none!important}</style>
+<?php return; endif; ?>
 <script>
 (function(){
   try{if(localStorage.getItem('newsroom_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/updates.php
  *  Description : صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات
- *  Version     : 1.6.8 (Hooks API 1)
+ *  Version     : 1.6.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

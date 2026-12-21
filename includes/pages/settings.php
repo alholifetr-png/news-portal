@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.6.8 (Hooks API 1)
+ *  Version     : 1.6.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -109,6 +109,8 @@ if ($action === 'save') {
     }
 
     /* ---------- الذكاء الاصطناعي (Claude) ---------- */
+    set_setting('night_mode_site', isset($_POST['night_mode_site']) ? '1' : '0');
+    set_setting('night_mode_panel', isset($_POST['night_mode_panel']) ? '1' : '0');
     set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
     $aiProv = post_str('ai_provider');
     set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'groq');
@@ -365,6 +367,9 @@ panel_begin('إعدادات الموقع', 'settings');
         <label class="lbl">لون التمييز (الذهبي)</label>
         <input class="in in-color" type="color" name="accent_color" value="<?= e($S('accent_color') ?: '#c8a24a') ?>">
       </div>
+
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="night_mode_site" value="1" <?= night_mode_enabled('site') ? 'checked' : '' ?>><span><strong>الوضع الليلي في الموقع العام</strong> <small>(عند الإيقاف يختفي زر التبديل ويُعرض الموقع بالوضع النهاري للجميع)</small></span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="night_mode_panel" value="1" <?= night_mode_enabled('panel') ? 'checked' : '' ?>><span><strong>الوضع الليلي في لوحة التحكم</strong> <small>(عند الإيقاف تُعرض لوحات الإدارة بالوضع النهاري فقط)</small></span></label></div>
 
       <div class="span-2 logo-field" data-logo-field="site_logo">
         <label class="lbl">الشعار <small>(PNG / WEBP / JPG / GIF — تُحفظ الشفافية، ويُرفع إلى R2 تلقائياً إن كان مفعّلاً)</small></label>

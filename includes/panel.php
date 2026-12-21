@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.6.8 (Hooks API 1)
+ *  Version     : 1.6.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -76,7 +76,7 @@ function panel_begin(string $title, string $active = ''): void
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <meta name="base-url" content="<?= e(url('')) ?>">
 <link rel="icon" type="image/svg+xml" href="<?= e(url('favicon.svg')) ?>">
-<?php require APP_ROOT . '/includes/partials/theme_boot.php'; ?>
+<?php $themeScope = 'panel'; require APP_ROOT . '/includes/partials/theme_boot.php'; ?>
 <title><?= e($title) ?> | <?= e($panelName) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">

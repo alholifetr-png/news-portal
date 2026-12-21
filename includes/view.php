@@ -5,13 +5,30 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.6.8 (Hooks API 1)
+ *  Version     : 1.6.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
+
+/**
+ * هل الوضع الليلي مسموح؟ scope: site (الموقع العام وصفحات الدخول) | panel (لوحات التحكم).
+ * أي قيمة أخرى (مثل التنصيب) تبقى مفعّلة دائماً.
+ */
+function night_mode_enabled(string $scope = 'site'): bool
+{
+    $key = ['site' => 'night_mode_site', 'panel' => 'night_mode_panel'][$scope] ?? null;
+    if ($key === null) {
+        return true;
+    }
+    try {
+        return setting($key, '1') !== '0';
+    } catch (Throwable $e) {
+        return true;
+    }
+}
 
 /* ---------- الشعار وخيارات الهيدر ---------- */
 
