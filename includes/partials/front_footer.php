@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -58,6 +58,18 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
       <?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php if (newsletter_enabled()): ?>
+    <div class="footer-news">
+      <h3>النشرة البريدية</h3>
+      <p><?= e(setting('newsletter_intro')) ?></p>
+      <form class="nl-form" method="post" action="<?= e(url('subscribe.php')) ?>">
+        <?= csrf_field() ?>
+        <input class="nl-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <input type="email" name="email" required placeholder="بريدك الإلكتروني" dir="ltr" aria-label="البريد الإلكتروني" autocomplete="email">
+        <button type="submit">اشتراك</button>
+      </form>
+    </div>
+    <?php endif; ?>
     <?php do_action('front_footer_columns'); ?>
   </div>
   <div class="footer-bottom">
@@ -87,6 +99,7 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 <?php if (!empty($GLOBALS['__ai_js'])): ?><script src="<?= e(asset('js/ai.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__reader_js'])): ?><script src="<?= e(asset('js/reader.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__comments_js'])): ?><script src="<?= e(asset('js/comments.js')) ?>" defer></script><?php endif; ?>
+<?php if (setting('breaking_alerts', '1') === '1' && empty($GLOBALS['__no_alerts'])): ?><script>window.__breaking={url:<?= json_encode(url('api/breaking.php'), JSON_UNESCAPED_SLASHES) ?>,poll:<?= (int)setting('breaking_poll', '60') ?>};</script><script src="<?= e(asset('js/alerts.js')) ?>" defer></script><?php endif; ?>
 <?= ext_footer_html() ?>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register(<?= json_for_script(url('sw.js')) ?>).catch(function(){});});}</script>
 </body>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,6 +41,9 @@ function panel_menu(): array
         $updBadge = (function_exists('updater_has_available') && updater_has_available()) ? 1 : 0;
         $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'admin'];
         $m[] = ['users.php', 'users', 'المستخدمون', 'users', 0, 'admin'];
+        if (newsletter_enabled()) {
+            $m[] = ['subscribers.php', 'subscribers', 'مشتركو النشرة', 'mail', 0, 'admin'];
+        }
         $m[] = ['activity.php', 'activity', 'سجل النشاط', 'activity', 0, 'admin'];
         $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'admin'];
         $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'admin'];
@@ -97,6 +100,13 @@ function panel_begin(string $title, string $active = ''): void
           <?= icon($ic, 19) ?><span><?= e($label) ?></span>
           <?php if ($badge): ?><em class="badge-count"><?= (int)$badge ?></em><?php endif; ?>
         </a>
+        <?php if ($key === 'settings' && $active === 'settings'): $__st = get_str('tab', 'general'); ?>
+          <div class="side-sub">
+            <?php foreach (settings_tabs() as $__k => [$__l, $__i]): ?>
+              <a class="side-sublink<?= $__k === $__st ? ' is-active' : '' ?>" href="<?= e(panel_url('settings.php') . ($__k === 'general' ? '' : '?tab=' . $__k)) ?>"><?= e($__l) ?></a>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
       <?php endforeach; ?>
     </nav>
     <div class="side-foot">
@@ -289,6 +299,23 @@ function panel_post_action(): string
     }
     csrf_guard();
     return post_str('action');
+}
+
+/** أقسام صفحة الإعدادات: المفتاح => [العنوان، الأيقونة]. تظهر كقائمة فرعية تحت «إعدادات الموقع». */
+function settings_tabs(): array
+{
+    return (array)apply_filters('settings_tabs', [
+        'general'    => ['عام', 'settings'],
+        'appearance' => ['الشعار والمظهر', 'image'],
+        'social'     => ['التواصل الاجتماعي', 'globe'],
+        'ai'         => ['الذكاء الاصطناعي والصوت', 'sparkles'],
+        'members'    => ['الأعضاء والبريد والأمان', 'users'],
+        'newsletter' => ['النشرة البريدية', 'send'],
+        'alerts'     => ['تنبيهات العاجل', 'bolt'],
+        'ads'        => ['الإعلانات', 'star'],
+        'storage'    => ['التخزين السحابي', 'download'],
+        'maintenance' => ['الصيانة والنسخ', 'archive'],
+    ]);
 }
 
 function panel_back(string $fallback): never

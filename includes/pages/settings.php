@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -42,6 +42,14 @@ $adSlots = [
     'ad_article_mid' => 'إعلان وسط المقال (بعد الفقرة الثانية)',
     'ad_sidebar'     => 'إعلان الشريط الجانبي (Sidebar)',
 ];
+
+$settingsTabs = settings_tabs();
+$tab = get_str('tab', 'general');
+if (!isset($settingsTabs[$tab])) {
+    $tab = 'general';
+}
+$tabUrl = panel_url('settings.php') . ($tab === 'general' ? '' : '?tab=' . $tab);
+$stHide = fn(string $g): string => $g === $tab ? '' : ' hidden';
 
 $action = panel_post_action();
 if ($action === 'save') {
@@ -111,6 +119,11 @@ if ($action === 'save') {
     /* ---------- الذكاء الاصطناعي (Claude) ---------- */
     set_setting('night_mode_site', isset($_POST['night_mode_site']) ? '1' : '0');
     set_setting('night_mode_panel', isset($_POST['night_mode_panel']) ? '1' : '0');
+    set_setting('newsletter_enabled', isset($_POST['newsletter_enabled']) ? '1' : '0');
+    set_setting('newsletter_intro', mb_substr(post_str('newsletter_intro'), 0, 200));
+    set_setting('newsletter_batch', (string)max(5, min(100, (int)post_str('newsletter_batch', '40'))));
+    set_setting('breaking_alerts', isset($_POST['breaking_alerts']) ? '1' : '0');
+    set_setting('breaking_poll', (string)max(30, min(600, (int)post_str('breaking_poll', '60'))));
     set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
     $aiProv = post_str('ai_provider');
     set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'groq');
@@ -234,7 +247,7 @@ if ($action === 'save') {
             flash($t, $m);
         }
     }
-    redirect(panel_url('settings.php'));
+    redirect($tabUrl);
 }
 if ($action === 'ai_test') {
     if (ai_api_key() === '') {
@@ -247,18 +260,18 @@ if ($action === 'ai_test') {
             flash('error', 'فشل الاختبار: ' . $ex->getMessage());
         }
     }
-    redirect(panel_url('settings.php') . '#ai');
+    redirect($tabUrl . '#ai');
 }
 if ($action === 'r2_test') {
     foreach (r2_test() as [$t, $m]) {
         flash($t, $m);
     }
-    redirect(panel_url('settings.php') . '#r2');
+    redirect($tabUrl . '#r2');
 }
 if ($action === 'r2_regen_key') {
     r2_cron_key(true);
     flash('success', 'تم إنشاء مفتاح كرون جديد (المفتاح القديم لم يعد يعمل).');
-    redirect(panel_url('settings.php') . '#r2');
+    redirect($tabUrl . '#r2');
 }
 if ($action === 'r2_migrate') { // دفعة نقل واحدة (تُستدعى متكررة من المتصفح)
     $res = r2_migrate_batch(['t' => post_int('t'), 'last' => post_int('last')]);
@@ -271,17 +284,17 @@ if ($action === 'r2_migrate') { // دفعة نقل واحدة (تُستدعى م
 if ($action === 'test_email') {
     $ok = send_site_email((string)$user['email'], 'اختبار إرسال البريد - ' . setting('site_name'), "مرحباً {$user['name']},\n\nهذه رسالة تجريبية للتأكد من عمل إرسال رموز الدخول بنجاح.\n");
     flash($ok ? 'success' : 'error', $ok ? 'أُرسلت رسالة تجريبية إلى بريدك (' . $user['email'] . ').' : 'فشل إرسال البريد. تأكد من إعدادات SMTP أو خدمة البريد في السيرفر.');
-    redirect(panel_url('settings.php'));
+    redirect($tabUrl);
 }
 if ($action === 'flush_cache') {
     cache_flush();
     flash('success', 'تم تفريغ ذاكرة التخزين المؤقت (الكاش) بنجاح.');
-    redirect(panel_url('settings.php'));
+    redirect($tabUrl);
 }
 if ($action === 'prune_logs') {
     $n = db_delete('activity_log', 'created_at < ?', [date('Y-m-d H:i:s', strtotime('-90 days'))]);
     flash('success', "تم حذف {$n} سجل نشاط أقدم من 90 يوماً.");
-    redirect(panel_url('settings.php'));
+    redirect($tabUrl);
 }
 if ($action === 'backup_db') {
     log_activity('db.backup', 'settings', null, 'تنزيل نسخة احتياطية من قاعدة البيانات');
@@ -317,17 +330,22 @@ if ($action === 'delete_demo') {
     $n = delete_demo_content();
     log_activity('demo.delete', 'settings', null, 'حذف المحتوى التجريبي');
     flash('success', $n ? 'تم حذف المحتوى التجريبي.' : 'لا يوجد محتوى تجريبي لحذفه.');
-    redirect(panel_url('settings.php'));
+    redirect($tabUrl);
 }
 
 $hasDemo = trim((string)setting('demo_ids', '')) !== '';
 $S = fn(string $k) => (string)setting($k, '');
-panel_begin('إعدادات الموقع', 'settings');
+panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settings');
 ?>
+<nav class="stabs" aria-label="أقسام الإعدادات">
+<?php foreach ($settingsTabs as $tk => [$tl, $ti]): ?>
+  <a class="stab<?= $tk === $tab ? ' is-active' : '' ?>" href="<?= e(panel_url('settings.php') . ($tk === 'general' ? '' : '?tab=' . $tk)) ?>"><?= icon($ti, 16) ?><span><?= e($tl) ?></span></a>
+<?php endforeach; ?>
+</nav>
 <form method="post" class="settings" autocomplete="off" enctype="multipart/form-data">
   <?= csrf_field() ?><input type="hidden" name="action" value="save">
 
-  <section class="panel-card">
+  <section class="panel-card" data-stab="general"<?= $stHide('general') ?>>
     <div class="card-head"><h3>الهوية والعناوين</h3></div>
     <div class="form-grid">
       <div><label class="lbl">اسم الموقع</label><input class="in" name="site_name" value="<?= e($S('site_name')) ?>" maxlength="120"></div>
@@ -337,7 +355,7 @@ panel_begin('إعدادات الموقع', 'settings');
     </div>
   </section>
 
-  <section class="panel-card" id="logo">
+  <section class="panel-card" id="logo" data-stab="appearance"<?= $stHide('appearance') ?>>
     <div class="card-head"><h3>الألوان والشعار وترويسة الموقع</h3></div>
 
     <div class="lp" id="lp" data-htheme="<?= e(logo_opt('header_theme')) ?>" data-hlayout="<?= e(logo_opt('header_layout')) ?>" data-logo="<?= e(logo_opt('logo_display')) ?>" data-night="0" aria-label="معاينة حية للهيدر">
@@ -440,7 +458,7 @@ panel_begin('إعدادات الموقع', 'settings');
     <p class="hint">لتعديلات أعمق أنشئ الملف <code dir="ltr">assets/css/custom.css</code> وسيُحمّل تلقائياً بعد باقي الأنماط ولا يُمس عند التحديثات.</p>
   </section>
 
-  <section class="panel-card">
+  <section class="panel-card" data-stab="social"<?= $stHide('social') ?>>
     <div class="card-head"><h3>حسابات التواصل الاجتماعي (تظهر في التذييل والشريط العلوي)</h3></div>
     <div class="form-grid">
       <?php foreach ($socialFields as $k => $l): ?>
@@ -451,7 +469,7 @@ panel_begin('إعدادات الموقع', 'settings');
     <p class="hint">اترك أي حقل فارغاً لإخفاء أيقونته من الموقع.</p>
   </section>
 
-  <section class="panel-card">
+  <section class="panel-card" data-stab="general"<?= $stHide('general') ?>>
     <div class="card-head"><h3>التذييل والإشعارات</h3></div>
     <div class="form-grid">
       <div class="span-2"><label class="lbl">نبذة التذييل</label><textarea class="in" name="footer_about" rows="2" maxlength="400"><?= e($S('footer_about')) ?></textarea></div>
@@ -460,7 +478,7 @@ panel_begin('إعدادات الموقع', 'settings');
     </div>
   </section>
 
-  <section class="panel-card">
+  <section class="panel-card" data-stab="members"<?= $stHide('members') ?>>
     <div class="card-head"><h3>التحقق بخطوتين وإعدادات البريد (SMTP)</h3></div>
     <div class="form-grid">
       <div>
@@ -478,7 +496,26 @@ panel_begin('إعدادات الموقع', 'settings');
     </div>
   </section>
 
-  <section class="panel-card" id="ai">
+  <section class="panel-card" id="newsletter" data-stab="newsletter"<?= $stHide('newsletter') ?>>
+    <div class="card-head"><h3>النشرة البريدية</h3><a class="btn btn-soft" href="<?= e(panel_url('subscribers.php')) ?>">إدارة المشتركين وإرسال الحملات</a></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="newsletter_enabled" value="1" <?= $S('newsletter_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل النشرة البريدية</strong> <small>(نموذج اشتراك في التذييل، مع تأكيد بالبريد وإلغاء بنقرة)</small></span></label></div>
+      <div class="span-2"><label class="lbl">نص دعوة الاشتراك</label><input class="in" name="newsletter_intro" maxlength="200" value="<?= e($S('newsletter_intro')) ?>"></div>
+      <div><label class="lbl">عدد الرسائل في الدفعة الواحدة</label><input class="in" type="number" min="5" max="100" name="newsletter_batch" value="<?= e($S('newsletter_batch')) ?>"></div>
+    </div>
+    <p class="hint">يحتاج الإرسال إلى بريد يعمل: اضبط SMTP من قسم «الأعضاء والبريد والأمان» ثم جرّب «إرسال رسالة تجريبية» من قسم الصيانة قبل أول حملة.</p>
+  </section>
+
+  <section class="panel-card" id="alerts" data-stab="alerts"<?= $stHide('alerts') ?>>
+    <div class="card-head"><h3>تنبيهات الأخبار العاجلة</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="breaking_alerts" value="1" <?= $S('breaking_alerts') !== '0' ? 'checked' : '' ?>><span><strong>تنبيه الزوار بالخبر العاجل الجديد</strong> <small>(شريط منبثق أثناء تصفحهم، مع إشعار المتصفح إن وافقوا)</small></span></label></div>
+      <div><label class="lbl">فاصل التحقق (ثانية)</label><input class="in" type="number" min="30" max="600" name="breaking_poll" value="<?= e($S('breaking_poll')) ?>"></div>
+    </div>
+    <p class="hint">يظهر التنبيه للزوار الذين يفتحون الموقع فقط (لا يصل لمن أغلق المتصفح)، ويُعتمد فيه آخر خبر منشور ومعلَّم «عاجل» خلال 6 ساعات. فاصل أقل = حمل أكثر على السيرفر.</p>
+  </section>
+
+  <section class="panel-card" id="ai" data-stab="ai"<?= $stHide('ai') ?>>
     <div class="card-head"><h3>الذكاء الاصطناعي — تلخيص وترجمة الأخبار</h3></div>
     <div class="form-grid">
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين في محرر الخبر)</small></span></label></div>
@@ -518,14 +555,14 @@ panel_begin('إعدادات الموقع', 'settings');
     <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
   </section>
 
-  <section class="panel-card" id="reader">
+  <section class="panel-card" id="reader" data-stab="ai"<?= $stHide('ai') ?>>
     <div class="card-head"><h3>القارئ الصوتي للأخبار</h3></div>
     <div class="form-grid">
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="tts_enabled" value="1" <?= $S('tts_enabled') === '1' ? 'checked' : '' ?>><span><strong>إظهار زر «استمع للخبر» في صفحة الخبر</strong> <small>(يقرأ الخبر بصوت المتصفح؛ جودة الصوت العربي تعتمد على جهاز الزائر)</small></span></label></div>
     </div>
   </section>
 
-  <section class="panel-card" id="members">
+  <section class="panel-card" id="members" data-stab="members"<?= $stHide('members') ?>>
     <div class="card-head"><h3>الأعضاء والتعليقات</h3></div>
     <div class="form-grid">
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="members_register" value="1" <?= $S('members_register') === '1' ? 'checked' : '' ?>><span><strong>السماح بتسجيل الأعضاء الجدد بالبريد الإلكتروني</strong> <small>(صفحة register.php)</small></span></label></div>
@@ -549,7 +586,7 @@ panel_begin('إعدادات الموقع', 'settings');
     <p class="hint">تعليقات المدير والمحرر تُنشر دائماً مباشرة. تراجع التعليقات من «التعليقات» في القائمة الجانبية (يظهر عدد المعلّق منها).</p>
   </section>
 
-  <section class="panel-card">
+  <section class="panel-card" data-stab="ads"<?= $stHide('ads') ?>>
     <div class="card-head"><h3>المساحات الإعلانية</h3></div>
     <label class="chk" style="margin-bottom:16px"><input type="checkbox" name="ads_enabled" value="1" <?= $S('ads_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل نظام الإعلانات العام في الموقع</strong></span></label>
     <div class="form-grid">
@@ -562,7 +599,7 @@ panel_begin('إعدادات الموقع', 'settings');
     </div>
   </section>
 
-  <section class="panel-card" id="r2">
+  <section class="panel-card" id="r2" data-stab="storage"<?= $stHide('storage') ?>>
     <div class="card-head"><h3>التخزين السحابي — Cloudflare R2 <small style="font-weight:400">(اختياري)</small></h3></div>
     <p class="hint" style="margin-bottom:12px">عند التفعيل تُرفع الصور والفيديو الجديدة إلى Cloudflare R2 بدلاً من سيرفر الموقع، وتُحفظ النسخ الاحتياطية الكاملة هناك أيضاً. اتركه معطّلاً وسيعمل الموقع بالتخزين المحلي كما هو.</p>
     <?php if (is_array(cfg('r2')) && cfg('r2')): ?>
@@ -620,7 +657,7 @@ panel_begin('إعدادات الموقع', 'settings');
     </details>
   </section>
 
-  <section class="panel-card">
+  <section class="panel-card" data-stab="general"<?= $stHide('general') ?>>
     <div class="card-head"><h3>العرض والرفع</h3></div>
     <div class="form-grid">
       <div><label class="lbl">عدد الأخبار في الصفحة</label><input class="in" type="number" min="6" max="48" name="per_page" value="<?= e($S('per_page')) ?>"></div>
@@ -708,7 +745,7 @@ panel_begin('إعدادات الموقع', 'settings');
 </script>
 
 <?php if (r2_has_credentials()): ?>
-<section class="panel-card" id="r2tools">
+<section class="panel-card" id="r2tools" data-stab="storage"<?= $stHide('storage') ?>>
   <div class="card-head"><h3>أدوات Cloudflare R2</h3><span class="badge <?= r2_media_on() || r2_backup_on() ? 'b-green' : '' ?>"><?= r2_media_on() || r2_backup_on() ? 'مفعّل' : 'غير مفعّل' ?></span></div>
   <?php
     $r2Err = json_decode((string)setting('r2_last_error', ''), true);
@@ -787,7 +824,7 @@ panel_begin('إعدادات الموقع', 'settings');
 })();
 </script>
 
-<section class="panel-card">
+<section class="panel-card" data-stab="maintenance"<?= $stHide('maintenance') ?>>
   <div class="card-head"><h3>الصيانة والنسخ الاحتياطي واختبار الخدمات</h3></div>
   <p class="hint" style="margin-bottom:14px">روابط خرائط الموقع لمحركات البحث: <code dir="ltr"><?= e(abs_url(url('sitemap.php'))) ?></code> و <code dir="ltr"><?= e(abs_url(url('sitemap.php?type=news'))) ?></code></p>
   <div class="btn-row">
@@ -799,7 +836,7 @@ panel_begin('إعدادات الموقع', 'settings');
 </section>
 
 <?php if ($hasDemo): ?>
-<section class="panel-card danger-zone">
+<section class="panel-card danger-zone" data-stab="maintenance"<?= $stHide('maintenance') ?>>
   <div class="card-head"><h3>المحتوى التجريبي</h3></div>
   <p>أُضيف محتوى تجريبي أثناء التثبيت (أخبار وصور وألبومات). احذفه قبل الإطلاق الفعلي للموقع.</p>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="delete_demo">

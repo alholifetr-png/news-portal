@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 11) {
+    if ($ver >= 12) {
         return;
     }
     try {
@@ -197,7 +197,17 @@ function maybe_upgrade_schema(): void
             // الصور المستعملة كغلاف فقط (وليست في ألبوم ولا داخل أي خبر) تبقى كما هي: لا نخمّن
         }
 
-        set_setting('schema_version', '11');
+        if ($ver < 12) {
+            // النشرة البريدية + مشاهدات كل خبر يومياً (v1.7.1)
+            $pdo->exec("CREATE TABLE IF NOT EXISTS subscribers (id {$pk}, email VARCHAR(190) NOT NULL UNIQUE, token VARCHAR(40) NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'pending', ip VARCHAR(45) NULL, last_campaign INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, confirmed_at DATETIME NULL){$eng}");
+            $pdo->exec("CREATE TABLE IF NOT EXISTS news_views_daily (stat_date DATE NOT NULL, news_id INT NOT NULL, views INT NOT NULL DEFAULT 0, PRIMARY KEY (stat_date, news_id)){$eng}");
+            try {
+                $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS idx_sub_token ON subscribers (token)" : "CREATE INDEX idx_sub_token ON subscribers (token)");
+            } catch (Throwable $e) {
+            }
+        }
+
+        set_setting('schema_version', '12');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

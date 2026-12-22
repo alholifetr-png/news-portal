@@ -3,7 +3,7 @@
 -- --------------------------------------------------------------
 -- File        : database/schema.sql
 -- Description : هيكل قاعدة بيانات MySQL/MariaDB
--- Version     : 1.7.0 (Hooks API 1)
+-- Version     : 1.7.1 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
@@ -580,6 +580,31 @@ ALTER TABLE `videos`
 --
 ALTER TABLE `video_albums`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- بنية الجدول `subscribers` و `news_views_daily` (v1.7.1)
+--
+
+CREATE TABLE `subscribers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `email` varchar(190) NOT NULL,
+  `token` varchar(40) NOT NULL,
+  `status` varchar(10) NOT NULL DEFAULT 'pending',
+  `ip` varchar(45) DEFAULT NULL,
+  `last_campaign` int(11) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL,
+  `confirmed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `email` (`email`),
+  KEY `idx_sub_token` (`token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `news_views_daily` (
+  `stat_date` date NOT NULL,
+  `news_id` int(11) NOT NULL,
+  `views` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`stat_date`,`news_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;

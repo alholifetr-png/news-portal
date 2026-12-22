@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -182,10 +182,23 @@ function news_revisions(int $newsId): array
     return db_all('SELECT r.*, u.name AS uname FROM news_revisions r LEFT JOIN users u ON u.id = r.user_id WHERE r.news_id = ? ORDER BY r.id DESC LIMIT 10', [$newsId]);
 }
 
-function track_daily_view(): void
+function track_daily_view(int $newsId = 0): void
 {
     try {
         $d = date('Y-m-d');
+        if ($newsId > 0 && (int)setting('schema_version', '1') >= 12) {
+            try {
+                if (db_driver() === 'sqlite') {
+                    dbq('INSERT INTO news_views_daily (stat_date, news_id, views) VALUES (?, ?, 1) ON CONFLICT(stat_date, news_id) DO UPDATE SET views = views + 1', [$d, $newsId]);
+                } else {
+                    dbq('INSERT INTO news_views_daily (stat_date, news_id, views) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE views = views + 1', [$d, $newsId]);
+                }
+                if (random_int(1, 200) === 1) {
+                    db_delete('news_views_daily', 'stat_date < ?', [date('Y-m-d', strtotime('-60 day'))]);
+                }
+            } catch (Throwable $e) {
+            }
+        }
         if (db_driver() === 'sqlite') {
             dbq('INSERT INTO daily_stats (stat_date, views) VALUES (?, 1) ON CONFLICT(stat_date) DO UPDATE SET views = views + 1', [$d]);
         } else {

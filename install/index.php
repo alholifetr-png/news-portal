@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -61,7 +61,7 @@ $done = false;
 function install_tables(): array
 {
     return ['activity_log', 'albums', 'categories', 'comments', 'daily_stats', 'email_verifications', 'login_attempts', 'login_codes', 'media', 'news',
-        'news_revisions', 'news_tags', 'password_resets', 'settings', 'tags', 'users', 'videos', 'video_albums'];
+        'news_revisions', 'news_tags', 'news_views_daily', 'password_resets', 'settings', 'subscribers', 'tags', 'users', 'videos', 'video_albums'];
 }
 
 /** تنفيذ ملف SQL جملة بجملة (كل جملة تنتهي بـ ; في نهاية سطر). */
@@ -223,7 +223,7 @@ if (!$installed && !$blocking && is_post()) {
                 $settings = [
                     'site_name'      => $f['site_name'],
                     'site_url'       => $siteUrl,
-                    'schema_version' => '11',
+                    'schema_version' => '12',
                     'has_fulltext'   => ($sqlite || !$fulltext) ? '0' : '1',
                     'login_mode'     => 'password',
                 ];

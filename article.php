@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -42,7 +42,7 @@ if (empty($n['published_at'])) {
 
 if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl|spider|slurp/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''))) {
     dbq('UPDATE news SET views = views + 1 WHERE id = ?', [$id]);
-    track_daily_view();
+    track_daily_view($id);
     $_SESSION['viewed_news'][$id] = 1;
     do_action('article_viewed', $id);
     $n['views'] = (int)$n['views'] + 1;

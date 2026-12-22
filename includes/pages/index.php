@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 1.7.0 (Hooks API 1)
+ *  Version     : 1.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -68,6 +68,14 @@ if ($isAdmin) {
 }
 $maxView = max(1, max($viewDays));
 
+$weekTop = [];
+if ($isAdmin && (int)setting('schema_version', '1') >= 12) {
+    try {
+        $weekTop = db_all('SELECT n.id, n.title, SUM(v.views) AS wv FROM news_views_daily v JOIN news n ON n.id = v.news_id WHERE v.stat_date >= ? GROUP BY n.id, n.title ORDER BY wv DESC LIMIT 8', [date('Y-m-d', strtotime('-6 day'))]);
+    } catch (Throwable $e) {
+        $weekTop = [];
+    }
+}
 $activity = $isAdmin ? db_all('SELECT a.*, u.name AS uname FROM activity_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8') : [];
 
 panel_begin('لوحة المعلومات', 'dashboard');
@@ -143,6 +151,21 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php endif; ?>
   </section>
 </div>
+
+<?php if ($isAdmin): $wmax = max(1, (int)($weekTop[0]['wv'] ?? 1)); ?>
+<section class="panel-card">
+  <div class="card-head"><h3>الأكثر قراءة خلال 7 أيام</h3></div>
+  <?php if ($weekTop): ?>
+    <ol class="week-top">
+      <?php foreach ($weekTop as $i => $w): ?>
+        <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$w['id'])) ?>"><span class="wt-n"><?= $i + 1 ?></span><span class="wt-t"><?= e($w['title']) ?></span><span class="wt-b"><i style="width:<?= (int)round((int)$w['wv'] / $wmax * 100) ?>%"></i></span><b><?= e(number_format((int)$w['wv'])) ?></b></a></li>
+      <?php endforeach; ?>
+    </ol>
+  <?php else: ?>
+    <p class="muted-center">ستظهر هنا الأخبار الأكثر قراءة بعد تسجيل المشاهدات (تبدأ من هذا الإصدار).</p>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <div class="grid-2">
   <section class="panel-card">

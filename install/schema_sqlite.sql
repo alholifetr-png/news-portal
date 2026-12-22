@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : install/schema_sqlite.sql
 -- Description : هيكل قاعدة بيانات SQLite
--- Version     : 1.7.0 (Hooks API 1)
+-- Version     : 1.7.1 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — SQLite schema (schema_version 11) — بنية فقط بدون بيانات
+-- News Portal — SQLite schema (schema_version 12) — بنية فقط بدون بيانات
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NULL, action VARCHAR(60) NOT NULL, entity VARCHAR(40) NULL, entity_id INT NULL, details VARCHAR(500) NULL, ip VARCHAR(45) NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_activity_created ON activity_log (created_at);
 CREATE INDEX idx_activity_user ON activity_log (user_id);
@@ -59,3 +59,7 @@ CREATE TABLE videos (id INTEGER PRIMARY KEY AUTOINCREMENT, title VARCHAR(190) NO
 CREATE INDEX idx_videos_status ON videos (status, published_at);
 CREATE INDEX idx_vid_album ON videos (album_id);
 CREATE TABLE video_albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(160) NOT NULL, slug VARCHAR(180) NOT NULL, description TEXT NULL, cover_thumb VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL);
+
+CREATE TABLE subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email VARCHAR(190) NOT NULL UNIQUE, token VARCHAR(40) NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'pending', ip VARCHAR(45) NULL, last_campaign INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, confirmed_at DATETIME NULL);
+CREATE INDEX idx_sub_token ON subscribers (token);
+CREATE TABLE news_views_daily (stat_date DATE NOT NULL, news_id INT NOT NULL, views INT NOT NULL DEFAULT 0, PRIMARY KEY (stat_date, news_id));
