@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -125,17 +125,34 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
         <small><?= e(setting('site_tagline')) ?></small>
       </span>
     </a>
-    <form class="search" action="<?= e(url('search.php')) ?>" method="get" role="search">
+    <form class="search" action="<?= e(url('search.php')) ?>" method="get" role="search"<?= setting('live_search', '1') === '1' ? ' data-live="' . e(url('api/search.php')) . '"' : '' ?>>
       <input type="search" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="ابحث في الأخبار..." aria-label="بحث" maxlength="80">
       <button type="submit" aria-label="بحث"><?= icon('search', 20) ?></button>
     </form>
   </div>
+  <?php
+    $__cats = nav_categories();
+    $__after = (int)setting('nav_more_after', '7');
+    $__inline = ($__after > 0 && count($__cats) > $__after + 1) ? array_slice($__cats, 0, $__after) : $__cats;
+    $__more = array_slice($__cats, count($__inline));
+  ?>
   <nav class="nav" id="site-nav" aria-label="القائمة الرئيسية">
-    <div class="container nav-in">
+    <div class="drawer-head"><span><?= e($siteName) ?></span><button type="button" class="drawer-close" data-nav-close aria-label="إغلاق القائمة"><?= icon('close', 22) ?></button></div>
+    <div class="container nav-in<?= $__more ? ' has-more' : '' ?>">
       <a class="nav-link <?= $nav_active === 'home' ? 'is-active' : '' ?>" href="<?= e(url('')) ?>">الرئيسية</a>
-      <?php foreach (nav_categories() as $c): $cu = category_url($c); ?>
+      <?php foreach ($__inline as $c): $cu = category_url($c); ?>
         <a class="nav-link <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
       <?php endforeach; ?>
+      <?php if ($__more): $__moreActive = in_array($nav_active, array_map(fn($c) => 'cat:' . $c['id'], $__more), true); ?>
+        <div class="nav-more<?= $__moreActive ? ' has-active' : '' ?>">
+          <button class="nav-link nav-more-btn" type="button" aria-haspopup="true" aria-expanded="false" data-more-toggle>المزيد <?= icon('chevron-down', 14) ?></button>
+          <div class="nav-more-menu" role="menu">
+            <?php foreach ($__more as $c): $cu = category_url($c); ?>
+              <a role="menuitem" class="nav-link <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      <?php endif; ?>
       <a class="nav-link <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>"><?= icon('image', 17) ?> الصور</a>
       <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
       <?php foreach (ext_front_nav_items() as $__ni): ?>
@@ -143,12 +160,19 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
       <?php endforeach; ?>
     </div>
   </nav>
+  <div class="drawer-backdrop" data-nav-close hidden></div>
 </header>
 
-<?php if ($ticker): ?>
-<div class="ticker" role="region" aria-label="الأخبار العاجلة">
+<?php if ($ticker && setting('ticker_style', 'scroll') !== 'off'): $__rot = setting('ticker_style', 'scroll') === 'rotate'; ?>
+<div class="ticker<?= $__rot ? ' ticker-rot' : '' ?>" role="region" aria-label="الأخبار العاجلة">
   <div class="container ticker-in">
     <span class="ticker-label"><?= icon('bolt', 16) ?> عاجل</span>
+    <?php if ($__rot): ?>
+    <div class="ticker-track rot" data-rot>
+      <?php foreach ($ticker as $k => $t): ?><a class="rot-item<?= $k ? '' : ' is-on' ?>" href="<?= e(news_url($t)) ?>"<?= $k ? ' tabindex="-1" aria-hidden="true"' : '' ?>><?= e($t['title']) ?></a><?php endforeach; ?>
+    </div>
+    <div class="rot-ctl"><button type="button" data-rot-prev aria-label="السابق"><?= icon('chevron-right', 16) ?></button><button type="button" data-rot-next aria-label="التالي"><?= icon('chevron-left', 16) ?></button></div>
+    <?php else: ?>
     <div class="ticker-track">
       <div class="ticker-move">
         <?php for ($k = 0; $k < 2; $k++): foreach ($ticker as $t): ?>
@@ -156,6 +180,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
         <?php endforeach; endfor; ?>
       </div>
     </div>
+    <?php endif; ?>
   </div>
 </div>
 <?php endif; ?>

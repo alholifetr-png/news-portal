@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -24,6 +24,35 @@ $seeAll = can('news.view_all');
 $action = panel_post_action();
 
 /* ---------- الإجراءات الجماعية (آمنة: CSRF + صلاحية كل خبر على حدة + سقف 100 + تسجيل نشاط) ---------- */
+if ($action === 'quick') {
+    $qid = post_int('id');
+    $qn = db_row('SELECT * FROM news WHERE id = ?', [$qid]);
+    if (!$qn || !can('news.edit', $qn)) {
+        deny();
+    }
+    $qt = mb_substr(post_str('title'), 0, 255);
+    if (mb_strlen($qt) < 5) {
+        flash('error', 'العنوان قصير جداً (5 أحرف على الأقل).');
+        panel_back('news.php');
+    }
+    $qc = post_int('category_id');
+    $upd = ['title' => $qt, 'category_id' => ($qc && category_by_id($qc)) ? $qc : null, 'updated_at' => now()];
+    $qs = trim(post_str('slug'));
+    $upd['slug'] = slugify($qs !== '' ? $qs : $qt);
+    if (can('news.publish')) {
+        $upd['is_featured'] = isset($_POST['is_featured']) ? 1 : 0;
+        $upd['is_breaking'] = isset($_POST['is_breaking']) ? 1 : 0;
+    }
+    if ($qn['title'] !== $qt) {
+        save_news_revision($qn, $uid);
+    }
+    db_update('news', $upd, 'id = ?', [$qid]);
+    cache_flush();
+    log_activity('news.update', 'news', $qid, 'تعديل سريع: ' . $qt);
+    flash('success', 'تم حفظ التعديل السريع.');
+    panel_back('news.php');
+}
+
 if ($action === 'bulk') {
     $bulkAct = post_str('bulk_action');
     $allowedBulk = ['publish', 'unpublish', 'archive', 'submit', 'delete', 'unfeature', 'unbreaking'];
@@ -313,7 +342,8 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
         <td class="nowrap"><?= e(time_ago($n['updated_at'])) ?></td>
         <td class="t-end">
           <div class="row-actions">
-            <?php if (can('news.edit', $n)): ?><a class="ib" title="تعديل" href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><?= icon('edit', 17) ?></a><?php endif; ?>
+            <?php if (can('news.edit', $n)): ?><a class="ib" title="تعديل" href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><?= icon('edit', 17) ?></a>
+            <button class="ib" type="button" title="تعديل سريع" data-quick="<?= e(json_encode(['id' => (int)$n['id'], 'title' => (string)$n['title'], 'cat' => (int)$n['category_id'], 'slug' => (string)$n['slug'], 'feat' => (int)$n['is_featured'], 'brk' => (int)$n['is_breaking']], JSON_UNESCAPED_UNICODE)) ?>"><?= icon('bolt', 17) ?></button><?php endif; ?>
             <a class="ib" title="معاينة" target="_blank" rel="noopener" href="<?= e(news_url($n)) ?>"><?= icon('eye', 17) ?></a>
             <?php $postBtn = function (string $act, string $title, string $ic, string $cls = '', string $confirm = '') use ($n) {
                 echo '<form method="post" class="inline">' . csrf_field() . back_field() . '<input type="hidden" name="id" value="' . (int)$n['id'] . '"><input type="hidden" name="action" value="' . e($act) . '">'
@@ -345,6 +375,21 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
   <div class="empty-p"><?= icon('news', 44) ?><p>لا توجد أخبار مطابقة.</p><a class="btn btn-primary" href="<?= e(panel_url('news_edit.php')) ?>">اكتب خبراً جديداً</a></div>
 <?php endif; ?>
 </section>
+<div class="qmodal" id="quick-modal" hidden>
+  <div class="qcard" role="dialog" aria-modal="true" aria-label="تعديل سريع">
+    <div class="qhead"><strong>تعديل سريع</strong><button class="ib" type="button" data-quick-close aria-label="إغلاق"><?= icon('close', 18) ?></button></div>
+    <form method="post"><?= csrf_field() ?><?= back_field() ?><input type="hidden" name="action" value="quick"><input type="hidden" name="id" value="0">
+      <label class="lbl" for="q-title">العنوان</label><input class="in" id="q-title" name="title" maxlength="255" required>
+      <label class="lbl" for="q-cat">التصنيف</label>
+      <select class="in" id="q-cat" name="category_id"><option value="0">— بلا تصنيف —</option><?php foreach ($cats as $qc): ?><option value="<?= (int)$qc['id'] ?>"><?= e($qc['name']) ?></option><?php endforeach; ?></select>
+      <label class="lbl" for="q-slug">الرابط (Slug)</label><input class="in" id="q-slug" name="slug" dir="ltr" maxlength="120">
+      <?php if (can('news.publish')): ?>
+      <div class="qchk"><label class="chk"><input type="checkbox" name="is_featured" value="1"><span>مميّز</span></label><label class="chk"><input type="checkbox" name="is_breaking" value="1"><span>عاجل</span></label></div>
+      <?php endif; ?>
+      <div class="btn-row"><button class="btn btn-primary" type="submit">حفظ</button><button class="btn btn-ghost" type="button" data-quick-close>إلغاء</button></div>
+    </form>
+  </div>
+</div>
 <?php panel_end(); ?>
 <script>
 (function(){

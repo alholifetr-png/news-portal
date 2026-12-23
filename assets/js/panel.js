@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -206,11 +206,11 @@
 
   /* ---------- المحرر النصي ---------- */
   var dirty = false;
-  function markDirty() { dirty = true; }
+  function markDirty() { dirty = true; document.dispatchEvent(new Event('np:dirty')); }
   var form = $('#news-form');
   if (form) {
     form.addEventListener('input', markDirty);
-    form.addEventListener('submit', function () { dirty = false; });
+    form.addEventListener('submit', function () { dirty = false; document.dispatchEvent(new Event('np:clean')); });
     window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
 
@@ -295,4 +295,149 @@
     if (f) f.addEventListener('submit', function () { ta.value = area.innerHTML; });
     dirty = false;
   });
+
+  /* ---------- أدوات المحرر: تركيز، معاينة حية، Slug، مؤشر التغييرات ---------- */
+  (function () {
+    var tools = $('#editor-tools'), nf = $('#news-form');
+    if (!tools || !nf) return;
+    var chip = $('#dirty-chip');
+    document.addEventListener('np:dirty', function () { if (chip) chip.hidden = false; });
+    document.addEventListener('np:clean', function () { if (chip) chip.hidden = true; });
+    /* Slug */
+    var row = $('#slug-row'), slug = $('#slug'), title = $('#title');
+    if (row && slug && title) {
+      var locked = row.getAttribute('data-locked') === '1', touched = false;
+      var make = function (t) {
+        return t.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+      };
+      var paint = function () { slug.readOnly = locked; row.classList.toggle('is-locked', locked); };
+      paint();
+      title.addEventListener('input', function () { if (!locked && !touched) slug.value = make(title.value); });
+      slug.addEventListener('input', function () { touched = true; });
+      row.querySelector('[data-slug-lock]').addEventListener('click', function () { locked = !locked; paint(); if (!locked) slug.focus(); });
+      row.querySelector('[data-slug-regen]').addEventListener('click', function () { slug.value = make(title.value); touched = false; markDirty(); });
+    }
+    /* وضع التركيز */
+    var KF = 'np_focus_mode';
+    var fbar = null;
+    var buildBar = function () {
+      fbar = document.createElement('div'); fbar.className = 'focus-bar';
+      Array.prototype.forEach.call(nf.querySelectorAll('button[name="action"][type="submit"]'), function (ob) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = ob.className.replace('btn-block', '').trim();
+        b.innerHTML = ob.innerHTML;
+        b.addEventListener('click', function () { if (nf.requestSubmit) nf.requestSubmit(ob); else ob.click(); });
+        fbar.appendChild(b);
+      });
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-ghost'; x.textContent = 'خروج من التركيز (Esc)';
+      x.addEventListener('click', function () { setFocus(false); }); fbar.appendChild(x);
+      document.body.appendChild(fbar);
+    };
+    var setFocus = function (on) {
+      if (on && !fbar) buildBar();
+      document.body.classList.toggle('focus-mode', on);
+      try { localStorage.setItem(KF, on ? '1' : '0'); } catch (e) {}
+    };
+    try { if (localStorage.getItem(KF) === '1') setFocus(true); } catch (e) {}
+    tools.querySelector('[data-ed-focus]').addEventListener('click', function () { setFocus(!document.body.classList.contains('focus-mode')); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.body.classList.contains('focus-mode') && !document.body.classList.contains('pal-open')) setFocus(false);
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'F' || e.key === 'f' || e.key === 'ب')) { e.preventDefault(); setFocus(!document.body.classList.contains('focus-mode')); }
+    });
+    /* المعاينة الحية */
+    var pane = null, frame = null, timer = null;
+    var cssBase = document.querySelector('meta[name="site-assets"]');
+    var assetUrl = cssBase ? cssBase.getAttribute('content') : '';
+    var render = function () {
+      if (!frame) return;
+      var bodyHtml = (document.querySelector('.ed-area') || {}).innerHTML || (document.getElementById('body') || {}).value || '';
+      var coverImg = document.querySelector('#cover-box img');
+      var cat = document.querySelector('select[name=category_id]');
+      var catTxt = cat && cat.value !== '0' && cat.selectedIndex > -1 ? cat.options[cat.selectedIndex].text : '';
+      var esc = function (t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+      var doc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<link rel="stylesheet" href="' + assetUrl + 'css/site.css"><link rel="stylesheet" href="' + assetUrl + 'css/extras.css">' +
+        '<style>body{background:var(--bg,#f5f8f6);padding:14px}.article{max-width:760px;margin:auto}</style></head><body class="site"><article class="article">' +
+        '<header class="article-head">' + (catTxt ? '<span class="cat-tag">' + esc(catTxt) + '</span>' : '') +
+        '<h1>' + (esc(title.value) || 'عنوان الخبر') + '</h1>' + (nf.summary.value ? '<p class="lead">' + esc(nf.summary.value) + '</p>' : '') + '</header>' +
+        (coverImg ? '<figure class="article-cover"><img src="' + coverImg.src + '" alt=""></figure>' : '') +
+        '<div class="article-body">' + bodyHtml + '</div></article></body></html>';
+      frame.srcdoc = doc;
+    };
+    tools.querySelector('[data-ed-preview]').addEventListener('click', function () {
+      var on = !document.body.classList.contains('live-prev');
+      document.body.classList.toggle('live-prev', on);
+      if (on && !pane) {
+        pane = document.createElement('aside'); pane.className = 'live-pane';
+        pane.innerHTML = '<div class="lp-head"><strong>المعاينة الحية</strong><span>تتحدّث أثناء الكتابة</span></div><iframe sandbox="" title="معاينة الخبر"></iframe>';
+        nf.appendChild(pane); frame = pane.querySelector('iframe');
+        ['input', 'change'].forEach(function (ev) { nf.addEventListener(ev, function () { if (document.body.classList.contains('live-prev')) { clearTimeout(timer); timer = setTimeout(render, 450); } }); });
+      }
+      if (on) render();
+    });
+  })();
+
+  /* ---------- التعديل السريع في جدول الأخبار ---------- */
+  (function () {
+    var m = $('#quick-modal'); if (!m) return;
+    var f = m.querySelector('form');
+    var close = function () { m.hidden = true; document.body.classList.remove('pal-open'); };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-quick]');
+      if (b) {
+        var d = JSON.parse(b.getAttribute('data-quick'));
+        f.id.value = d.id; f.title.value = d.title; f.category_id.value = d.cat || 0; f.slug.value = d.slug || '';
+        if (f.is_featured) f.is_featured.checked = !!d.feat; if (f.is_breaking) f.is_breaking.checked = !!d.brk;
+        m.hidden = false; document.body.classList.add('pal-open'); f.title.focus(); return;
+      }
+      if (e.target.closest('[data-quick-close]') || e.target === m) close();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) close(); });
+  })();
+
+  /* ---------- لوحة الأوامر Ctrl+K ---------- */
+  (function () {
+    var items = [];
+    $$('.side-link, .side-sublink').forEach(function (a) {
+      var t = (a.textContent || '').replace(/\d+\s*$/, '').trim(); if (t && a.href) items.push({ t: t, u: a.href, k: 'انتقال' });
+    });
+    var extra = window.__palette || [];
+    extra.forEach(function (x) { items.push(x); });
+    var box = null, inp = null, list = null, sel = 0, shown = [];
+    var norm = function (s) { return (s || '').toLowerCase().replace(/[\u064B-\u065F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); };
+    function draw() {
+      var q = norm(inp.value.trim());
+      shown = items.filter(function (i) { return !q || norm(i.t).indexOf(q) > -1; }).slice(0, 12);
+      var qq = inp.value.trim();
+      if (qq.length > 1) shown.push({ t: 'ابحث في الأخبار عن «' + qq + '»', u: (window.__newsUrl || '') + '?q=' + encodeURIComponent(qq), k: 'بحث' });
+      sel = Math.min(sel, Math.max(0, shown.length - 1));
+      list.innerHTML = '';
+      shown.forEach(function (i, n) {
+        var a = document.createElement('a'); a.href = i.u; a.className = 'pal-i' + (n === sel ? ' is-on' : '');
+        var s = document.createElement('span'); s.textContent = i.t; var k = document.createElement('small'); k.textContent = i.k || '';
+        a.appendChild(s); a.appendChild(k); list.appendChild(a);
+      });
+      if (!shown.length) list.innerHTML = '<div class="pal-empty">لا نتائج</div>';
+    }
+    function open() {
+      if (!box) {
+        box = document.createElement('div'); box.className = 'pal'; box.hidden = true;
+        box.innerHTML = '<div class="pal-card" role="dialog" aria-modal="true" aria-label="لوحة الأوامر"><input type="text" class="pal-in" placeholder="اكتب للانتقال أو البحث... (Esc للإغلاق)" aria-label="بحث سريع"><div class="pal-list"></div></div>';
+        document.body.appendChild(box); inp = box.querySelector('input'); list = box.querySelector('.pal-list');
+        inp.addEventListener('input', function () { sel = 0; draw(); });
+        box.addEventListener('click', function (e) { if (e.target === box) hide(); });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % Math.max(1, shown.length); draw(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + shown.length) % Math.max(1, shown.length); draw(); }
+          else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); location.href = shown[sel].u; }
+        });
+      }
+      box.hidden = false; document.body.classList.add('pal-open'); inp.value = ''; sel = 0; draw(); inp.focus();
+    }
+    function hide() { box.hidden = true; document.body.classList.remove('pal-open'); }
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K' || e.key === 'ل')) { e.preventDefault(); box && !box.hidden ? hide() : open(); }
+      else if (e.key === 'Escape' && box && !box.hidden) hide();
+    });
+    var btn = $('[data-palette-open]'); if (btn) btn.addEventListener('click', open);
+  })();
 })();

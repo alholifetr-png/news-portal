@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -73,6 +73,7 @@ function panel_begin(string $title, string $active = ''): void
     ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<meta name="site-assets" content="<?= e(abs_url(url('assets/'))) ?>">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
@@ -120,6 +121,7 @@ function panel_begin(string $title, string $active = ''): void
       <button class="burger" type="button" aria-label="القائمة" data-side-open><?= icon('menu', 24) ?></button>
       <h1><?= e($title) ?></h1>
       <div class="top-user">
+        <button class="pal-btn" type="button" data-palette-open title="بحث وانتقال سريع (Ctrl+K)"><?= icon('search', 16) ?><kbd>Ctrl K</kbd></button>
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي / النهاري" aria-pressed="false">
           <span class="theme-ic-moon"><?= icon('moon', 18) ?></span>
           <span class="theme-ic-sun"><?= icon('sun', 18) ?></span>
@@ -192,6 +194,11 @@ function panel_end(): void
   </div>
 </dialog>
 
+<script>window.__newsUrl=<?= json_for_script(panel_url('news.php')) ?>;window.__palette=<?= json_for_script(array_values(array_filter([
+    can('news.create') ? ['t' => 'خبر جديد', 'u' => panel_url('news_edit.php'), 'k' => 'إجراء'] : null,
+    ['t' => 'عرض الموقع', 'u' => url(''), 'k' => 'إجراء'],
+    ['t' => 'ملفي الشخصي', 'u' => panel_url('profile.php'), 'k' => 'انتقال'],
+]))) ?>;</script>
 <script src="<?= e(asset('js/panel.js')) ?>" defer></script>
 <?= ext_footer_html() ?>
 </body>
@@ -307,6 +314,7 @@ function settings_tabs(): array
     return (array)apply_filters('settings_tabs', [
         'general'    => ['عام', 'settings'],
         'appearance' => ['الشعار والمظهر', 'image'],
+        'home'       => ['الصفحة الرئيسية', 'grid'],
         'social'     => ['التواصل الاجتماعي', 'globe'],
         'ai'         => ['الذكاء الاصطناعي والصوت', 'sparkles'],
         'members'    => ['الأعضاء والبريد والأمان', 'users'],

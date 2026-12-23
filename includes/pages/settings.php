@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -119,6 +119,26 @@ if ($action === 'save') {
     /* ---------- الذكاء الاصطناعي (Claude) ---------- */
     set_setting('night_mode_site', isset($_POST['night_mode_site']) ? '1' : '0');
     set_setting('night_mode_panel', isset($_POST['night_mode_panel']) ? '1' : '0');
+    /* ---------- مخصّص الصفحة الرئيسية ---------- */
+    if (isset($_POST['hs_present'])) {
+        $rows = [];
+        $tplKeys = array_keys(home_templates());
+        foreach (array_filter(all_categories(), fn($c) => empty($c['link_url'])) as $c) {
+            $cid = (int)$c['id'];
+            $t = (string)($_POST['hs_tpl'][$cid] ?? 'split');
+            $rows[] = ['c' => $cid, 't' => in_array($t, $tplKeys, true) ? $t : 'split', 's' => isset($_POST['hs_show'][$cid]) ? 1 : 0, 'o' => (int)($_POST['hs_order'][$cid] ?? 99)];
+        }
+        usort($rows, fn($a, $b) => $a['o'] <=> $b['o']);
+        set_setting('home_sections', json_encode(array_map(fn($r) => ['c' => $r['c'], 't' => $r['t'], 's' => $r['s']], $rows), JSON_UNESCAPED_UNICODE));
+        set_setting('home_show_authors', isset($_POST['home_show_authors']) ? '1' : '0');
+        set_setting('home_show_opinion', isset($_POST['home_show_opinion']) ? '1' : '0');
+        set_setting('home_opinion_cat', (string)max(0, (int)($_POST['home_opinion_cat'] ?? 0)));
+        set_setting('nav_more_after', (string)max(0, min(30, (int)post_str('nav_more_after', '7'))));
+        $ts = (string)($_POST['ticker_style'] ?? 'scroll');
+        set_setting('ticker_style', in_array($ts, ['scroll', 'rotate', 'off'], true) ? $ts : 'scroll');
+        set_setting('live_search', isset($_POST['live_search']) ? '1' : '0');
+        cache_flush();
+    }
     set_setting('newsletter_enabled', isset($_POST['newsletter_enabled']) ? '1' : '0');
     set_setting('newsletter_intro', mb_substr(post_str('newsletter_intro'), 0, 200));
     set_setting('newsletter_batch', (string)max(5, min(100, (int)post_str('newsletter_batch', '40'))));
@@ -493,6 +513,51 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div><label class="lbl">منفذ SMTP <small>(587 لـ TLS أو 465 لـ SSL)</small></label><input class="in" dir="ltr" type="number" name="smtp_port" value="<?= e($S('smtp_port') ?: '587') ?>"></div>
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>
       <div><label class="lbl">كلمة مرور SMTP <?= $S('smtp_pass') !== '' ? '<small>(محفوظة — اتركها فارغة للإبقاء عليها)</small>' : '' ?></label><input class="in" dir="ltr" type="password" name="smtp_pass" autocomplete="new-password"></div>
+    </div>
+  </section>
+
+  <section class="panel-card" id="homecfg" data-stab="home"<?= $stHide('home') ?>>
+    <div class="card-head"><h3>أقسام التصنيفات في الرئيسية</h3></div>
+    <input type="hidden" name="hs_present" value="1">
+    <p class="hint" style="margin-bottom:12px">اختر التصنيفات التي تظهر في الرئيسية، وقالب عرض كل قسم، وترتيبه (الرقم الأصغر يظهر أولاً). إن لم تحفظ أي تخصيص فسيُعرض أول 6 تصنيفات بقوالب متنوعة تلقائياً.</p>
+    <?php
+      $hcfg = json_decode((string)setting('home_sections', ''), true);
+      $hmap = [];
+      if (is_array($hcfg)) { foreach ($hcfg as $i => $r) { $hmap[(int)$r['c']] = ['t' => $r['t'], 's' => (int)$r['s'], 'o' => $i + 1]; } }
+      $hcats = array_values(array_filter(all_categories(), fn($c) => empty($c['link_url'])));
+      $hrot = ['split', 'grid', 'featured', 'list', 'split', 'compact'];
+      usort($hcats, fn($a, $b) => ($hmap[(int)$a['id']]['o'] ?? 999 + (int)$a['sort_order']) <=> ($hmap[(int)$b['id']]['o'] ?? 999 + (int)$b['sort_order']));
+    ?>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>إظهار</th><th>التصنيف</th><th>القالب</th><th>الترتيب</th></tr></thead>
+      <tbody>
+      <?php foreach ($hcats as $hi => $hc): $hid = (int)$hc['id'];
+        $hs = $hmap ? ($hmap[$hid]['s'] ?? 0) : ($hi < 6 ? 1 : 0);
+        $ht = $hmap[$hid]['t'] ?? $hrot[$hi % count($hrot)];
+        $ho = $hmap[$hid]['o'] ?? ($hi + 1); ?>
+        <tr>
+          <td><input type="checkbox" name="hs_show[<?= $hid ?>]" value="1" <?= $hs ? 'checked' : '' ?> aria-label="إظهار <?= e($hc['name']) ?>"></td>
+          <td><strong><?= e($hc['name']) ?></strong></td>
+          <td><select class="in" name="hs_tpl[<?= $hid ?>]"><?php foreach (home_templates() as $tk => $tl): ?><option value="<?= e($tk) ?>" <?= $ht === $tk ? 'selected' : '' ?>><?= e($tl) ?></option><?php endforeach; ?></select></td>
+          <td><input class="in" type="number" min="1" max="99" name="hs_order[<?= $hid ?>]" value="<?= (int)$ho ?>" style="width:80px"></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel-card" data-stab="home"<?= $stHide('home') ?>>
+    <div class="card-head"><h3>الكتّاب والآراء والتنقل والبحث</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="home_show_authors" value="1" <?= $S('home_show_authors') !== '0' ? 'checked' : '' ?>><span><strong>شريط كتّاب الموقع</strong> <small>(أكثر الكتّاب نشراً، يظهر عند وجود كاتبين فأكثر)</small></span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="home_show_opinion" value="1" <?= $S('home_show_opinion') !== '0' ? 'checked' : '' ?>><span><strong>قسم الآراء والمقالات</strong></span></label></div>
+      <div><label class="lbl">تصنيف الآراء والمقالات</label>
+        <select class="in" name="home_opinion_cat"><option value="0">— بلا (القسم مخفي) —</option><?php foreach ($hcats as $hc): ?><option value="<?= (int)$hc['id'] ?>" <?= (int)$S('home_opinion_cat') === (int)$hc['id'] ? 'selected' : '' ?>><?= e($hc['name']) ?></option><?php endforeach; ?></select></div>
+      <div><label class="lbl">عدد التصنيفات الظاهرة في القائمة قبل «المزيد»</label><input class="in" type="number" min="0" max="30" name="nav_more_after" value="<?= e($S('nav_more_after')) ?>"><small class="hint">0 = إظهار الكل بلا قائمة «المزيد».</small></div>
+      <div><label class="lbl">شريط الأخبار العاجلة</label>
+        <select class="in" name="ticker_style"><?php foreach (['scroll' => 'متحرك (شريط متدفق)', 'rotate' => 'متبدّل (خبر واحد بأسهم)', 'off' => 'مخفي'] as $tk => $tl): ?><option value="<?= $tk ?>" <?= $S('ticker_style') === $tk ? 'selected' : '' ?>><?= e($tl) ?></option><?php endforeach; ?></select>
+        <small class="hint">يظهر الشريط فقط إذا كان «الشريط العاجل» مفعّلاً في الإعدادات العامة.</small></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="live_search" value="1" <?= $S('live_search') !== '0' ? 'checked' : '' ?>><span><strong>البحث الفوري</strong> <small>(نتائج منسدلة أثناء الكتابة في ترويسة الموقع)</small></span></label></div>
     </div>
   </section>
 

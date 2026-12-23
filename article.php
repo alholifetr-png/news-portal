@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -53,6 +53,12 @@ $video = !empty($n['video_id']) ? db_row("SELECT * FROM videos WHERE id = ? AND 
 $albumPhotos = !empty($n['album_id']) ? db_all('SELECT * FROM media WHERE album_id = ? ORDER BY id ASC LIMIT 30', [(int)$n['album_id']]) : [];
 $tags = news_tags($id);
 $related = $preview ? [] : related_news($n, 3);
+$prevNews = $nextNews = null;
+if (!$preview) {
+    $pn = fn(string $cmp, string $ord) => db_row(news_list_sql() . " WHERE n.status = 'published' AND n.published_at <= ? AND n.id <> ? AND (n.published_at {$cmp} ? OR (n.published_at = ? AND n.id {$cmp} ?)) ORDER BY n.published_at {$ord}, n.id {$ord} LIMIT 1", [now(), $id, $n['published_at'], $n['published_at'], $id]);
+    $prevNews = $pn('<', 'DESC');
+    $nextNews = $pn('>', 'ASC');
+}
 $mostRead = cache_remember('most_read_side', 300, fn() => public_news(['order' => 'views', 'limit' => 5, 'since' => date('Y-m-d H:i:s', strtotime('-30 days'))]));
 $mostRead = array_values(array_filter($mostRead, fn($r) => (int)$r['id'] !== $id));
 
@@ -147,6 +153,7 @@ require ext_partial('front_header.php');
       <figure class="article-cover"><?= cover_img($n, 'full', $n['title'], '', true) ?></figure>
     <?php endif; ?>
 
+    <div class="article-dock">
     <div class="article-tools">
       <?= share_buttons($shareUrl, $shareText, 'مشاركة الخبر') ?>
       <?php if (!$preview): ?><button class="print-btn save-btn" type="button" data-save="<?= (int)$id ?>" aria-pressed="false" title="حفظ للقراءة لاحقاً"><?= icon('bookmark', 16) ?><span>حفظ</span></button><?php endif; ?>
@@ -187,6 +194,7 @@ require ext_partial('front_header.php');
       <i class="tts-bar" data-tts="bar"></i>
     </div>
     <?php endif; ?>
+    </div>
 
     <?= ad_slot('article_top') ?>
 
@@ -217,6 +225,13 @@ require ext_partial('front_header.php');
 
     <?php if ($n['source']): ?><p class="source">المصدر: <strong><?= e($n['source']) ?></strong></p><?php endif; ?>
 
+    <?php if ($prevNews || $nextNews): ?>
+    <nav class="pn-nav" aria-label="التنقل بين الأخبار">
+      <?php if ($prevNews): ?><a class="pn pn-prev" href="<?= e(news_url($prevNews)) ?>" rel="prev"><small><?= icon('chevron-right', 14) ?> الخبر السابق</small><strong><?= e($prevNews['title']) ?></strong></a><?php else: ?><span></span><?php endif; ?>
+      <?php if ($nextNews): ?><a class="pn pn-next" href="<?= e(news_url($nextNews)) ?>" rel="next"><small>الخبر التالي <?= icon('chevron-left', 14) ?></small><strong><?= e($nextNews['title']) ?></strong></a><?php endif; ?>
+    </nav>
+    <?php endif; ?>
+
     <?= author_card($n) ?>
     <?php if (!$preview): ?><?= comments_section('news', $id, 'التعليقات والردود') ?><?php endif; ?>
     <?php do_action('article_after', $n); ?>
@@ -225,12 +240,10 @@ require ext_partial('front_header.php');
   <aside class="layout-side">
     <?php do_action('article_sidebar_top', $n); ?>
     <?= ad_slot('sidebar') ?>
-    <?php if ($mostRead): ?>
-    <div class="widget">
-      <?= section_head('الأكثر قراءة') ?>
-      <div class="rank-list"><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
-    </div>
-    <?php endif; ?>
+    <?= sidebar_tabs([
+        ['id' => 'read', 'label' => 'الأكثر قراءة', 'html' => rank_rows($mostRead)],
+        ['id' => 'cmt', 'label' => 'الأكثر تعليقاً', 'html' => rank_rows(array_values(array_filter(most_commented_news(6), fn($r) => (int)$r['id'] !== $id)))],
+    ]) ?>
   </aside>
 </div>
 
@@ -241,6 +254,7 @@ require ext_partial('front_header.php');
 </section>
 <?php endif; ?>
 
+<?php $GLOBALS['__lightbox_js'] = true; ?>
 <script>
 (function(){
   var body=document.getElementById('article-body'), bar=document.getElementById('read-progress-bar');

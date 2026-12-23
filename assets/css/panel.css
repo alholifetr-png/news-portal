@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/panel.css
  *  Description : أنماط لوحات التحكم
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -132,7 +132,7 @@ form.inline{display:inline}
 .welcome::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 2px,transparent 2px 26px)}
 .welcome>*{position:relative}.welcome h2{color:#fff;font-size:25px;font-weight:900}.welcome p{color:#c0ded0;margin-top:4px;font-size:15px}
 
-.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:22px}.stats-3{grid-template-columns:repeat(3,1fr)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;margin-bottom:22px}.stats-3{grid-template-columns:repeat(3,1fr)}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:17px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);transition:all .24s var(--ease);position:relative;overflow:hidden}
 a.stat:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);border-color:var(--line-strong)}
 .stat-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--g-50);color:var(--g-600)}
@@ -296,7 +296,8 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
 .pf-title{font-size:13.5px;color:var(--ink);font-weight:600;margin-top:3px}.pf-meta{font-size:12.5px;color:var(--muted)}.pf-meta strong{color:var(--ink-2)}.pf-meta a{color:var(--g-600);font-weight:600}[data-theme="dark"] .pf-meta a{color:var(--gold-light)}.pf-meta a:hover{text-decoration:underline}
 .pf-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pf-btn{padding:8px 14px;font-size:13px;border-radius:10px}
 
-@media (max-width:1280px){.stats{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1100px){.stats:has(>:nth-child(7)){grid-template-columns:repeat(4,1fr)}.stats:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)}.stats:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}}
+@media (max-width:1099px){.stats:has(>:nth-child(6)){grid-template-columns:repeat(3,1fr)}}
 @media (max-width:1024px){.editor-grid,.grid-side,.grid-2{grid-template-columns:1fr}.editor-side{position:static}}
 @media (max-width:900px){
   .shell{grid-template-columns:1fr}
@@ -306,7 +307,7 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
   .burger{display:grid}.topbar-p{padding:0 14px}.content{padding:18px 14px 50px}.user-info{display:none}.user-chip{padding:4px}
   .panel-footer{margin:auto 14px 18px;padding:16px}
 }
-@media (max-width:640px){.stats,.stats-3{grid-template-columns:repeat(2,1fr)}.form-grid{grid-template-columns:1fr}.welcome{flex-direction:column;align-items:flex-start}.return-row{flex-direction:column}.topbar-p h1{font-size:17px}}
+@media (max-width:640px){.stats,.stats-3,.stats:has(>:nth-child(6)){grid-template-columns:repeat(2,1fr)}.stats>:last-child:nth-child(odd){grid-column:1/-1}.form-grid{grid-template-columns:1fr}.welcome{flex-direction:column;align-items:flex-start}.return-row{flex-direction:column}.topbar-p h1{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{.side,.topbar-p,.panel-footer{display:none}}
 /* ============================================================
@@ -450,3 +451,50 @@ kbd{font:700 11.5px var(--font-body);background:var(--card);border:1px solid var
 .wt-b{height:8px;border-radius:99px;background:rgba(0,0,0,.07);overflow:hidden}
 .wt-b i{display:block;height:100%;background:var(--primary,#0d5c46);border-radius:99px}
 @media(max-width:640px){.week-top a{grid-template-columns:24px 1fr auto}.wt-b{display:none}}
+
+/* ===== v1.8.0 — أدوات المحرر والتعديل السريع والأوامر ===== */
+.editor-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.dirty-chip{display:inline-flex;gap:6px;align-items:center;padding:5px 12px;border-radius:99px;background:#fff4e0;color:#8a5200;font-size:13px;font-weight:700;border:1px solid #f3d6a2}
+.slug-row{display:flex;align-items:center;gap:8px;margin:10px 0 4px;padding:8px 12px;border-radius:12px;background:var(--bg-soft,rgba(0,0,0,.035));font-size:13px;flex-wrap:wrap}
+.slug-lbl{font-weight:700;display:inline-flex;gap:5px;align-items:center;color:var(--muted,#5f6f66)}
+.slug-base{color:var(--muted,#6b7a72);word-break:break-all}
+.slug-in{flex:1 1 180px;min-width:120px;border:1px solid var(--line,#dfe6e2);background:var(--card,#fff);color:inherit;border-radius:8px;padding:5px 8px;font:inherit}
+.slug-row.is-locked .slug-in{background:transparent;border-color:transparent;font-weight:700}
+.live-pane{display:none}
+body.live-prev .editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.live-prev .editor-side{display:none}
+body.live-prev .live-pane{display:flex;flex-direction:column;position:sticky;top:76px;height:calc(100vh - 100px);border:1px solid var(--line,#dfe6e2);border-radius:16px;overflow:hidden;background:var(--card,#fff)}
+.lp-head{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line,#dfe6e2);font-size:13px}
+.lp-head span{color:var(--muted,#6b7a72)}
+.live-pane iframe{flex:1;border:0;width:100%;background:#fff}
+@media (max-width:1100px){body.live-prev .editor-grid{grid-template-columns:1fr}body.live-prev .live-pane{position:static;height:70vh}}
+body.focus-mode .side,body.focus-mode .topbar-p,body.focus-mode .editor-side,body.focus-mode .side-backdrop{display:none!important}
+body.focus-mode .main{margin-inline-start:0!important}
+body.focus-mode .editor-grid{grid-template-columns:minmax(0,820px);justify-content:center}
+body.focus-mode.live-prev .editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.focus-mode .editor-tools{justify-content:center}
+body.focus-mode .ed-area{font-size:19px;line-height:2;min-height:60vh}
+body.focus-mode .in-title{font-size:26px}
+.qmodal{position:fixed;inset:0;z-index:300;background:rgba(5,15,10,.55);display:grid;place-items:center;padding:16px;backdrop-filter:blur(3px)}
+.qmodal[hidden]{display:none}
+.qcard{width:min(520px,100%);background:var(--card,#fff);border-radius:18px;padding:20px;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+.qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:17px}
+.qchk{display:flex;gap:18px;margin:12px 0}
+.quick-draft .qd-row{display:grid;grid-template-columns:1fr 220px;gap:10px;margin-bottom:10px}
+@media (max-width:640px){.quick-draft .qd-row{grid-template-columns:1fr}}
+.pal-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#dfe6e2);background:var(--card,#fff);color:inherit;cursor:pointer;font:inherit}
+.pal-btn kbd{font:600 11px ui-monospace,monospace;background:rgba(0,0,0,.07);padding:2px 6px;border-radius:5px}
+@media (max-width:760px){.pal-btn kbd{display:none}}
+.pal{position:fixed;inset:0;z-index:400;background:rgba(5,15,10,.55);display:flex;justify-content:center;align-items:flex-start;padding:12vh 14px 0;backdrop-filter:blur(3px)}
+.pal[hidden]{display:none}
+.pal-card{width:min(600px,100%);background:var(--card,#fff);border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.pal-in{width:100%;border:0;border-bottom:1px solid var(--line,#e3e8e5);padding:18px 20px;font:inherit;font-size:17px;background:transparent;color:inherit;outline:0}
+.pal-list{max-height:52vh;overflow:auto;padding:6px}
+.pal-i{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:10px;color:inherit;text-decoration:none}
+.pal-i small{color:var(--muted,#6b7a72)}
+.pal-i.is-on,.pal-i:hover{background:var(--g-50,#eef6f1)}
+.pal-empty{padding:20px;text-align:center;color:var(--muted,#6b7a72)}
+body.pal-open{overflow:hidden}
+body.focus-mode .shell{grid-template-columns:minmax(0,1fr)}
+.focus-bar{display:none}
+body.focus-mode .focus-bar{display:flex;gap:10px;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:150;padding:10px 14px;border-radius:16px;background:var(--card,#fff);border:1px solid var(--line,#dfe6e2);box-shadow:0 14px 40px rgba(0,0,0,.25)}

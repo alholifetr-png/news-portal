@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -76,26 +76,14 @@ ext_zone('home_top');
     <?= ad_slot('home_mid', 'ad-in-article') ?>
     <?php ext_zone('home_after_latest'); ?>
 
-    <?php foreach (array_slice($cats, 0, 6) as $c):
-      $catItems = cache_remember('home_cat_' . $c['id'], 120, fn() => public_news(['category_id' => $c['id'], 'exclude' => $shownIds, 'limit' => 5]));
+    <?php foreach (home_sections_config($cats) as [$c, $tpl]):
+      $lim = home_template_limit($tpl);
+      $catItems = cache_remember('home_cat_' . $c['id'] . '_' . $lim, 120, fn() => public_news(['category_id' => $c['id'], 'exclude' => $shownIds, 'limit' => $lim]));
       if (!$catItems) { // كل أخبار التصنيف ظاهرة أعلاه (موقع جديد): نعرض أحدثها بدل إخفاء القسم
-        $catItems = cache_remember('home_cat_all_' . $c['id'], 120, fn() => public_news(['category_id' => $c['id'], 'limit' => 5]));
+        $catItems = cache_remember('home_cat_all_' . $c['id'] . '_' . $lim, 120, fn() => public_news(['category_id' => $c['id'], 'limit' => $lim]));
       }
-      if (!$catItems) continue;
     ?>
-      <section class="section">
-        <?= section_head($c['name'], category_url($c), 'المزيد', $c['color']) ?>
-        <?php if (count($catItems) > 1): ?>
-          <div class="cat-block">
-            <div><?= news_card($catItems[0], 'is-large') ?></div>
-            <div class="cat-block-list">
-              <?php foreach (array_slice($catItems, 1) as $row): ?><?= news_row($row) ?><?php endforeach; ?>
-            </div>
-          </div>
-        <?php else: ?>
-          <div class="cat-single"><?= news_card($catItems[0], 'is-large') ?></div>
-        <?php endif; ?>
-      </section>
+      <?= home_section_html($c, $catItems, $tpl) ?>
     <?php endforeach; ?>
     <?php ext_zone('home_main_bottom'); ?>
   </div>
@@ -104,12 +92,11 @@ ext_zone('home_top');
     <?= ad_slot('sidebar') ?>
     <?php ext_zone('home_sidebar_top'); ?>
 
-    <?php if ($mostRead): ?>
-    <div class="widget">
-      <?= section_head('الأكثر قراءة') ?>
-      <div><?php foreach ($mostRead as $i => $r): ?><?= news_row($r, $i + 1) ?><?php endforeach; ?></div>
-    </div>
-    <?php endif; ?>
+    <?= sidebar_tabs([
+        ['id' => 'read', 'label' => 'الأكثر قراءة', 'html' => rank_rows($mostRead)],
+        ['id' => 'cmt', 'label' => 'الأكثر تعليقاً', 'html' => rank_rows(most_commented_news(5))],
+        ['id' => 'new', 'label' => 'الأحدث', 'html' => rank_rows(array_slice($latestNews, 0, 5))],
+    ]) ?>
 
     <?php if ($videos): ?>
     <div class="widget widget-dark">
@@ -131,6 +118,7 @@ ext_zone('home_top');
   </aside>
 </div>
 <?php ext_zone('home_after_layout'); ?>
+<?= home_authors_html() ?>
 
 <?php if ($photos): ?>
 <section class="band band-photos">

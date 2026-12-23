@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -53,6 +53,7 @@ $f = [
     'body' => $news['body'] ?? '',
     'category_id' => (int)($news['category_id'] ?? 0),
     'cover_id' => (int)($news['cover_id'] ?? 0),
+    'slug' => (string)($news['slug'] ?? ''),
     'video_id' => (int)($news['video_id'] ?? 0),
     'album_id' => (int)($news['album_id'] ?? 0),
     'tags' => $existingTags,
@@ -92,6 +93,7 @@ if (is_post()) {
     $f['video_id'] = post_int('video_id');
     $f['album_id'] = post_int('album_id');
     $f['tags'] = mb_substr(post_str('tags'), 0, 400);
+    $f['slug'] = mb_substr(post_str('slug'), 0, 120);
     $f['source'] = mb_substr(post_str('source'), 0, 190);
     $f['published_at'] = post_str('published_at');
     if ($canPublish) {
@@ -149,7 +151,7 @@ if (is_post()) {
         }
 
         $data = [
-            'title' => $f['title'], 'slug' => slugify($f['title']), 'summary' => $f['summary'] ?: null, 'body' => $f['body'],
+            'title' => $f['title'], 'slug' => slugify($f['slug'] !== '' ? $f['slug'] : $f['title']), 'summary' => $f['summary'] ?: null, 'body' => $f['body'],
             'category_id' => $f['category_id'] ?: null, 'cover_id' => $f['cover_id'] ?: null,
             'video_id' => $f['video_id'] ?: null, 'album_id' => $f['album_id'] ?: null,
             'source' => $f['source'] ?: null, 'status' => $status, 'published_at' => $pubAt, 'reject_note' => $note,
@@ -205,12 +207,25 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   <button class="btn btn-ghost" type="button" id="autosave-discard">تجاهل</button>
 </div>
 
+<div class="editor-tools" id="editor-tools">
+  <button class="btn btn-soft" type="button" data-ed-focus title="إخفاء كل ما عدا الكتابة (Ctrl+Shift+F)"><?= icon('eye', 17) ?> وضع التركيز</button>
+  <button class="btn btn-soft" type="button" data-ed-preview title="معاينة حية بشكل الموقع"><?= icon('image', 17) ?> معاينة حية</button>
+  <span class="dirty-chip" id="dirty-chip" hidden><?= icon('alert', 14) ?> تغييرات غير محفوظة</span>
+</div>
+
 <form method="post" class="editor-grid" id="news-form" novalidate>
   <?= csrf_field() ?>
   <div class="editor-main">
     <div class="panel-card">
       <label class="lbl" for="title">عنوان الخبر</label>
       <input class="in in-title" id="title" name="title" type="text" value="<?= e($f['title']) ?>" maxlength="255" placeholder="اكتب عنواناً واضحاً وجذاباً" required>
+      <div class="slug-row" id="slug-row" data-locked="<?= $news ? '1' : '0' ?>" data-base="<?= e(abs_url(url('news/'))) ?>">
+        <span class="slug-lbl"><?= icon('link', 14) ?> الرابط:</span>
+        <span class="slug-base" dir="ltr"><?= e(rtrim(abs_url(url('news/')), '/')) ?>/<?= $news ? (int)$news['id'] . '-' : '' ?></span>
+        <input class="slug-in" id="slug" name="slug" type="text" dir="ltr" value="<?= e($f['slug']) ?>" maxlength="120" placeholder="يُولَّد من العنوان" readonly aria-label="رابط الخبر (Slug)">
+        <button class="ib" type="button" data-slug-lock title="تثبيت / فك التثبيت"><?= icon('edit', 16) ?></button>
+        <button class="ib" type="button" data-slug-regen title="توليد من العنوان الحالي"><?= icon('history', 16) ?></button>
+      </div>
       <div class="seo-meter" data-meter="title" data-min="35" data-max="65" aria-live="polite"><i><b></b></i><span></span></div>
       <label class="lbl" for="summary">ملخص / مقدمة قصيرة <small>(يظهر في القوائم ومحركات البحث)</small></label>
       <textarea class="in" id="summary" name="summary" rows="3" maxlength="600" placeholder="سطران يلخّصان الخبر"><?= e($f['summary']) ?></textarea>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -76,6 +76,28 @@ if ($isAdmin && (int)setting('schema_version', '1') >= 12) {
         $weekTop = [];
     }
 }
+if (panel_post_action() === 'quick_draft') {
+    if (!can('news.create')) {
+        deny();
+    }
+    $qt = mb_substr(post_str('title'), 0, 255);
+    $qb = trim(post_str('body'));
+    if (mb_strlen($qt) < 5) {
+        flash('error', 'اكتب عنواناً من 5 أحرف على الأقل.');
+        redirect(panel_url('index.php'));
+    }
+    $qc = post_int('category_id');
+    $qid = db_insert('news', [
+        'title' => $qt, 'slug' => unique_slug('news', 'slug', $qt),
+        'body' => $qb !== '' ? '<p>' . nl2br(e($qb)) . '</p>' : '<p></p>',
+        'category_id' => ($qc && category_by_id($qc)) ? $qc : null,
+        'status' => 'draft', 'author_id' => (int)$user['id'], 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    log_activity('news.create', 'news', $qid, 'مسودة سريعة: ' . $qt);
+    flash('success', 'حُفظت المسودة. أكمل التحرير والنشر من هنا.');
+    redirect(panel_url('news_edit.php?id=' . $qid));
+}
+$qdCats = all_categories();
 $activity = $isAdmin ? db_all('SELECT a.*, u.name AS uname FROM activity_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8') : [];
 
 panel_begin('لوحة المعلومات', 'dashboard');
@@ -87,6 +109,20 @@ panel_begin('لوحة المعلومات', 'dashboard');
   </div>
   <a class="btn btn-gold" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a>
 </section>
+
+<?php if (can('news.create')): ?>
+<section class="panel-card quick-draft">
+  <div class="card-head"><h3>مسودة سريعة</h3><small class="muted">فكرة؟ احفظها الآن وأكملها لاحقاً</small></div>
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="quick_draft">
+    <div class="qd-row">
+      <input class="in" name="title" maxlength="255" placeholder="عنوان الخبر..." aria-label="عنوان المسودة" required>
+      <select class="in" name="category_id" aria-label="التصنيف"><option value="0">التصنيف (اختياري)</option><?php foreach ($qdCats as $qc): ?><option value="<?= (int)$qc['id'] ?>"><?= e($qc['name']) ?></option><?php endforeach; ?></select>
+    </div>
+    <textarea class="in" name="body" rows="3" placeholder="ملاحظات أو بداية النص (اختياري)" aria-label="نص المسودة"></textarea>
+    <div class="btn-row"><button class="btn btn-primary" type="submit"><?= icon('plus', 17) ?> حفظ كمسودة وفتحها</button></div>
+  </form>
+</section>
+<?php endif; ?>
 
 <?php if ($isAdmin): $health = admin_health_checks(); if ($health):
   $lv = ['danger' => 0, 'warn' => 0, 'info' => 0]; foreach ($health as $h) { $lv[$h[0]]++; }

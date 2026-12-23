@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 1.7.2 (Hooks API 1)
+ *  Version     : 1.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -16,7 +16,8 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 </main>
 
 <footer class="footer">
-  <div class="container footer-grid">
+  <?php $__fcols = 3 + (($__soc0 = social_links()) || trim((string)setting('contact_email')) !== '' ? 1 : 0); ?>
+  <div class="container footer-grid" data-cols="<?= $__fcols ?>">
     <div class="footer-about">
       <a class="brand brand-light" href="<?= e(url('')) ?>" data-logo="<?= e(logo_opt('logo_display')) ?>">
         <?= site_logo_wrap('footer') ?>
@@ -26,7 +27,7 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
     </div>
     <div>
       <h3>التصنيفات</h3>
-      <ul class="footer-links">
+      <ul class="footer-links<?= count(nav_categories()) > 6 ? ' is-cols' : '' ?>">
         <?php foreach (nav_categories() as $c): $cu = category_url($c); ?>
           <li><a href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a></li>
         <?php endforeach; ?>
@@ -58,20 +59,19 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
       <?php endif; ?>
     </div>
     <?php endif; ?>
-    <?php if (newsletter_enabled()): ?>
-    <div class="footer-news">
-      <h3>النشرة البريدية</h3>
-      <p><?= e(setting('newsletter_intro')) ?></p>
-      <form class="nl-form" method="post" action="<?= e(url('subscribe.php')) ?>">
-        <?= csrf_field() ?>
-        <input class="nl-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <input type="email" name="email" required placeholder="بريدك الإلكتروني" dir="ltr" aria-label="البريد الإلكتروني" autocomplete="email">
-        <button type="submit">اشتراك</button>
-      </form>
-    </div>
-    <?php endif; ?>
     <?php do_action('front_footer_columns'); ?>
   </div>
+  <?php if (newsletter_enabled()): ?>
+  <div class="container"><div class="footer-news">
+    <div class="footer-news-txt"><h3>النشرة البريدية</h3><p><?= e(setting('newsletter_intro')) ?></p></div>
+    <form class="nl-form" method="post" action="<?= e(url('subscribe.php')) ?>">
+      <?= csrf_field() ?>
+      <input class="nl-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input type="email" name="email" required placeholder="بريدك الإلكتروني" dir="ltr" aria-label="البريد الإلكتروني" autocomplete="email">
+      <button type="submit">اشتراك</button>
+    </form>
+  </div></div>
+  <?php endif; ?>
   <div class="footer-bottom">
     <div class="container footer-bottom-in">
       <span><?= e(setting('footer_text') ?: '© ' . date('Y') . ' ' . setting('site_name') . ' — جميع الحقوق محفوظة') ?></span>
@@ -96,7 +96,9 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 })();
 </script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+<?php if (setting('live_search', '1') === '1'): ?><script src="<?= e(asset('js/livesearch.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__ai_js'])): ?><script src="<?= e(asset('js/ai.js')) ?>" defer></script><?php endif; ?>
+<?php if (!empty($GLOBALS['__lightbox_js'])): ?><script src="<?= e(asset('js/lightbox.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__reader_js'])): ?><script src="<?= e(asset('js/reader.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__comments_js'])): ?><script src="<?= e(asset('js/comments.js')) ?>" defer></script><?php endif; ?>
 <?php if (setting('breaking_alerts', '1') === '1' && empty($GLOBALS['__no_alerts'])): ?><script>window.__breaking={url:<?= json_encode(url('api/breaking.php'), JSON_UNESCAPED_SLASHES) ?>,poll:<?= (int)setting('breaking_poll', '60') ?>};</script><script src="<?= e(asset('js/alerts.js')) ?>" defer></script><?php endif; ?>
