@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/extras.css
  *  Description : أنماط إضافية للموقع (التواصل، مواضع الإضافات)
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -253,18 +253,44 @@
 @media (max-width:1024px){.op-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.op-grid{grid-template-columns:1fr}}
 
-.sort-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.sort-bar a{padding:5px 14px;border:1px solid var(--line,#e3e8e5);border-radius:99px;font-size:.88rem}
-.sort-bar a[aria-current]{background:var(--g-700,#14603f);border-color:transparent;color:#fff}
-.card-news{position:relative}
-.card-save{position:absolute;top:8px;inset-inline-end:8px;z-index:3;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
-.card-save.is-on{background:#fff;color:#14603f}.card-save.is-on svg{fill:currentColor}
-#np-toasts{position:fixed;z-index:9998;bottom:calc(16px + env(safe-area-inset-bottom,0px));inset-inline:12px;display:grid;justify-items:center;gap:6px;pointer-events:none}
-#np-toasts div{background:#14241c;color:#fff;padding:10px 18px;border-radius:99px;font-size:.9rem}
-.article-dock .article-tools{display:flex;flex-wrap:wrap;align-items:center}
-.article-dock .font-tools{margin-inline-start:auto}
-@media(max-width:600px){.article-dock .article-tools .share{width:100%;justify-content:center}}
-.film{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
-.film a{flex:0 0 76px;height:56px;border-radius:8px;overflow:hidden;opacity:.65;border:2px solid transparent}
-.film a[aria-current]{opacity:1;border-color:var(--g-700,#14603f)}.film img{width:100%;height:100%;object-fit:cover}
-.author-hero-av img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+/* كبسولات الأدوات في article-dock */
+.dock-capsules{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+.cap-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  height:34px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--line,#e3e8e5);background:var(--g-50,#f5f7f6);
+  font:600 13.5px inherit;color:var(--ink-2);cursor:pointer;
+  transition:background .2s,border-color .2s,color .2s;
+}
+.cap-btn:hover,.cap-btn.is-on{background:var(--g-500,#0d5c46);border-color:var(--g-500,#0d5c46);color:#fff}
+.cap-panel{border-top:1px solid var(--line,#e3e8e5)}
+.cap-panel[hidden]{display:none!important}
+
+/* جدول المحتويات */
+.article-toc{
+  margin:16px 0 20px;padding:14px 16px;border-radius:14px;
+  border:1px solid var(--line,#e3e8e5);background:var(--card,#fff);
+}
+.article-toc[hidden]{display:none!important}
+.toc-title{display:block;font-size:14px;font-weight:800;margin-bottom:8px;color:var(--ink)}
+.toc-list{margin:0;padding:0 0 0 1.2em;list-style:decimal}
+.toc-list li{margin:4px 0;line-height:1.5}
+.toc-list a{color:var(--ink-2);font-weight:600;font-size:14px}
+.toc-list a:hover{color:var(--g-500,#0d5c46)}
+.toc-list .toc-h3{margin-inline-start:12px;list-style:circle}
+
+/* وضع القراءة الهادئ */
+body.zen-mode .layout-side,
+body.zen-mode .header,
+body.zen-mode .topbar,
+body.zen-mode .ticker,
+body.zen-mode .m-cat-strip,
+body.zen-mode .footer,
+body.zen-mode .ad-slot,
+body.zen-mode .section,
+body.zen-mode .pn-nav,
+body.zen-mode .article-album,
+body.zen-mode .front-flashes{display:none!important}
+body.zen-mode .layout{display:block;max-width:720px;margin:0 auto;padding:24px 16px 60px}
+body.zen-mode .article-dock{position:sticky;top:0;z-index:20;background:var(--card,#fff)}
+body.zen-mode .article-body{font-size:1.08em;line-height:1.95}

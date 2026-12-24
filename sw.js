@@ -4,13 +4,17 @@
  * --------------------------------------------------------------
  *  File        : sw.js
  *  Description : Service Worker (تخزين مؤقت للأصول)
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
-var CACHE = 'newsportal-v3';
-self.addEventListener('install', function () { self.skipWaiting(); });
+var CACHE = 'newsportal-v4';
+var OFFLINE = new URL('offline.html', self.registration.scope).href;
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.add(OFFLINE); }).catch(function () {}));
+  self.skipWaiting();
+});
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
@@ -23,6 +27,13 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var url = req.url;
+  /* صفحات الموقع: من الشبكة دائماً، وعند انقطاعها صفحة «لا يوجد اتصال» */
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).catch(function () {
+      return caches.match(OFFLINE).then(function (hit) { return hit || Response.error(); });
+    }));
+    return;
+  }
   if (url.indexOf('/assets/') !== -1 || url.indexOf('favicon.svg') !== -1) {
     e.respondWith(
       caches.match(req).then(function (hit) {

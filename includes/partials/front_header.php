@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -75,6 +75,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <link rel="stylesheet" href="<?= e(asset('css/extras.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/comments.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/reader.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/enhance.css')) ?>">
 <?= theme_custom_head() ?>
 <?php if (preg_match('/^[0-9a-f\-]{36}$/i', $osId)): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -162,9 +163,19 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
   </nav>
   <div class="drawer-backdrop" data-nav-close hidden></div>
 </header>
-<nav class="cat-strip" aria-label="تصنيفات سريعة">
-  <?php foreach (nav_categories() as $c): $u = category_url($c); ?><a href="<?= e($u) ?>"<?= str_ends_with($u, (string)($_SERVER['REQUEST_URI'] ?? '-')) ? ' aria-current="page"' : '' ?>><?= e($c['name']) ?></a><?php endforeach; ?>
-</nav>
+
+<?php if ($__cats): ?>
+<div class="m-cat-strip" aria-label="تصنيفات سريعة">
+  <div class="container">
+    <a class="m-cat-pill <?= $nav_active === 'home' ? 'is-active' : '' ?>" href="<?= e(url('')) ?>">الرئيسية</a>
+    <?php foreach ($__cats as $c): $cu = category_url($c); ?>
+      <a class="m-cat-pill <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
+    <?php endforeach; ?>
+    <a class="m-cat-pill <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>">الصور</a>
+    <a class="m-cat-pill <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>">الفيديو</a>
+  </div>
+</div>
+<?php endif; ?>
 
 <?php if ($ticker && setting('ticker_style', 'scroll') !== 'off'): $__rot = setting('ticker_style', 'scroll') === 'rotate'; ?>
 <div class="ticker<?= $__rot ? ' ticker-rot' : '' ?>" role="region" aria-label="الأخبار العاجلة">

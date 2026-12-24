@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -100,6 +100,43 @@ if (panel_post_action() === 'quick_draft') {
 $qdCats = all_categories();
 $activity = $isAdmin ? db_all('SELECT a.*, u.name AS uname FROM activity_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8') : [];
 
+$dashAct = panel_post_action();
+if ($dashAct === 'dash_publish' && can('news.publish')) {
+    $nid = post_int('id');
+    $n = db_row('SELECT * FROM news WHERE id = ?', [$nid]);
+    if ($n && $n['status'] === 'pending') {
+        db_update('news', ['status' => 'published', 'published_at' => $n['published_at'] ?: now(), 'updated_at' => now(), 'reject_note' => null], 'id = ?', [$nid]);
+        log_activity('news.publish', 'news', $nid, (string)$n['title']);
+        flash('success', 'تم نشر الخبر.');
+    }
+    redirect(panel_url('index.php'));
+}
+if (in_array($dashAct, ['dash_cmt_approve', 'dash_cmt_reject'], true) && can('comment.moderate')) {
+    $cid = post_int('id');
+    comment_set_status($cid, $dashAct === 'dash_cmt_approve' ? 'approved' : 'rejected', $uid);
+    flash('success', $dashAct === 'dash_cmt_approve' ? 'اعتُمد التعليق.' : 'رُفض التعليق.');
+    redirect(panel_url('index.php'));
+}
+
+$pendingComments = [];
+if (can('comment.moderate')) {
+    $pendingComments = db_all(
+        "SELECT c.id, c.body, c.created_at, c.entity_type, c.entity_id, u.name AS uname FROM comments c LEFT JOIN users u ON u.id = c.user_id WHERE c.status = 'pending' ORDER BY c.id DESC LIMIT 3"
+    );
+}
+
+/* نسبة تغيير المشاهدات مقارنة بالأسبوع السابق */
+$viewsWow = null;
+if ($isAdmin) {
+    $thisWeek = (int)db_val('SELECT COALESCE(SUM(views),0) FROM daily_stats WHERE stat_date >= ?', [date('Y-m-d', strtotime('-6 day'))]);
+    $prevWeek = (int)db_val('SELECT COALESCE(SUM(views),0) FROM daily_stats WHERE stat_date >= ? AND stat_date < ?', [date('Y-m-d', strtotime('-13 day')), date('Y-m-d', strtotime('-6 day'))]);
+    if ($prevWeek > 0) {
+        $viewsWow = (int)round((($thisWeek - $prevWeek) / $prevWeek) * 100);
+    } elseif ($thisWeek > 0) {
+        $viewsWow = 100;
+    }
+}
+
 panel_begin('لوحة المعلومات', 'dashboard');
 ?>
 <section class="welcome">
@@ -161,14 +198,15 @@ panel_begin('لوحة المعلومات', 'dashboard');
 
 <div class="grid-2">
   <section class="panel-card">
-    <div class="card-head"><h3><?= $isAdmin ? 'المشاهدات اليومية (14 يوماً)' : 'الأخبار المنشورة خلال 14 يوماً' ?></h3></div>
+    <div class="card-head"><h3><?= $isAdmin ? 'المشاهدات اليومية (14 يوماً)' : 'الأخبار المنشورة خلال 14 يوماً' ?></h3>
+      <?php if ($isAdmin && $viewsWow !== null): ?>
+        <span class="wow-pill <?= $viewsWow >= 0 ? 'up' : 'down' ?>" title="مقارنة بمجموع مشاهدات الأسبوع السابق"><?= $viewsWow >= 0 ? '+' : '' ?><?= (int)$viewsWow ?>%</span>
+      <?php endif; ?>
+    </div>
     <?php $chart = $isAdmin ? $viewDays : $days; $maxV = $isAdmin ? $maxView : $maxDay; ?>
-    <?php $half = array_chunk(array_values($chart), 7); $old = array_sum($half[0] ?? []); $new = array_sum($half[1] ?? []); ?>
-    <p class="chart-delta">آخر 7 أيام: <b><?= number_format($new) ?></b>
-      <?php if ($old): $pc = (int)round(($new - $old) / $old * 100); ?><span class="<?= $pc < 0 ? 'down' : 'up' ?>" dir="ltr"><?= $pc > 0 ? '+' : '' ?><?= $pc ?>%</span> عن الأيام السبعة السابقة<?php endif; ?></p>
     <div class="bars" role="img" aria-label="مخطط النشاط اليومي">
       <?php foreach ($chart as $d => $c): ?>
-        <div class="bar-col" tabindex="0" data-tip="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
+        <div class="bar-col" data-tip="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>" title="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
           <span class="bar-val"><?= $c ? e(format_num($c)) : '' ?></span>
           <span class="bar-fill" style="height:<?= (int)round($c / $maxV * 100) ?>%"></span>
           <span class="bar-lbl"><?= (int)date('j', strtotime($d)) ?></span>
@@ -180,13 +218,21 @@ panel_begin('لوحة المعلومات', 'dashboard');
   <section class="panel-card">
     <div class="card-head"><h3><?= $seeAll ? 'تحتاج مراجعتك' : 'أخبار أُعيدت للتعديل' ?></h3></div>
     <?php if ($attention): ?>
-      <ul class="plain-list">
+      <ul class="plain-list dash-attn">
         <?php foreach ($attention as $n): ?>
-          <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><b><?= e($n['title']) ?></b><small><?= e($n['author_name']) ?> · <?= e(time_ago($n['updated_at'])) ?><?= !$seeAll && $n['reject_note'] ? ' · ملاحظة: ' . e(str_limit((string)$n['reject_note'], 60)) : '' ?></small></a>
-            <?php if ($seeAll && can('news.publish')): ?>
-              <a class="btn btn-ghost" target="_blank" rel="noopener" href="<?= e(news_url($n)) ?>">معاينة</a>
-              <form method="post" class="inline" action="<?= e(panel_url('news.php')) ?>"><?= csrf_field() . back_field() ?><input type="hidden" name="id" value="<?= (int)$n['id'] ?>"><button class="btn btn-primary" name="action" value="publish">نشر الآن</button></form>
-            <?php endif; ?></li>
+          <li>
+            <div class="dash-attn-main">
+              <a href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><b><?= e($n['title']) ?></b><small><?= e($n['author_name']) ?> · <?= e(time_ago($n['updated_at'])) ?><?= !$seeAll && $n['reject_note'] ? ' · ملاحظة: ' . e(str_limit((string)$n['reject_note'], 60)) : '' ?></small></a>
+            </div>
+            <?php if ($seeAll && can('news.publish') && ($n['status'] ?? '') === 'pending'): ?>
+            <div class="dash-attn-acts">
+              <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="<?= e(news_url($n)) ?>"><?= icon('eye', 14) ?> معاينة</a>
+              <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="dash_publish"><input type="hidden" name="id" value="<?= (int)$n['id'] ?>">
+                <button class="btn btn-primary btn-sm" type="submit"><?= icon('check', 14) ?> نشر</button>
+              </form>
+            </div>
+            <?php endif; ?>
+          </li>
         <?php endforeach; ?>
       </ul>
     <?php else: ?>
@@ -194,18 +240,6 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php endif; ?>
   </section>
 </div>
-
-<?php if ($isAdmin && ($pend = db_all("SELECT id, body FROM comments WHERE status = 'pending' ORDER BY created_at DESC LIMIT 3"))): ?>
-<section class="panel-card">
-  <div class="card-head"><h3>تعليقات تنتظر المراجعة</h3></div>
-  <ul class="plain-list">
-  <?php foreach ($pend as $c): ?>
-    <li><p><?= e(str_limit((string)$c['body'], 160)) ?></p>
-      <form method="post" class="inline" action="<?= e(panel_url('comments.php')) ?>"><?= csrf_field() . back_field() ?><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="btn btn-primary" name="action" value="approve">قبول</button> <button class="btn btn-ghost" name="action" value="reject">رفض</button></form></li>
-  <?php endforeach; ?>
-  </ul>
-</section>
-<?php endif; ?>
 
 <?php if ($isAdmin): $wmax = max(1, (int)($weekTop[0]['wv'] ?? 1)); ?>
 <section class="panel-card">
@@ -250,6 +284,28 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php else: ?><p class="muted-center">لا توجد بيانات مشاهدات بعد.</p><?php endif; ?>
   </section>
 </div>
+
+<?php if (!empty($pendingComments)): ?>
+<section class="panel-card">
+  <div class="card-head"><h3>تعليقات بانتظار الموافقة</h3><a href="<?= e(panel_url('comments.php?status=pending')) ?>">عرض الكل</a></div>
+  <ul class="plain-list dash-attn">
+    <?php foreach ($pendingComments as $pc): ?>
+      <li>
+        <div class="dash-attn-main">
+          <b><?= e($pc['uname'] ?: 'زائر') ?></b>
+          <small><?= e(str_limit(plain_text((string)$pc['body']), 90)) ?> · <?= e(time_ago($pc['created_at'])) ?></small>
+        </div>
+        <div class="dash-attn-acts">
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="dash_cmt_approve"><input type="hidden" name="id" value="<?= (int)$pc['id'] ?>">
+            <button class="btn btn-primary btn-sm" type="submit">قبول</button></form>
+          <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="dash_cmt_reject"><input type="hidden" name="id" value="<?= (int)$pc['id'] ?>">
+            <button class="btn btn-ghost btn-sm" type="submit">رفض</button></form>
+        </div>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
 
 <?php if ($isAdmin && $activity): ?>
 <section class="panel-card">

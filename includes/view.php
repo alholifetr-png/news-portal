@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -236,26 +236,36 @@ function news_meta(array $n, bool $views = true): string
     return $h . '</div>';
 }
 
-function media_badges(array $n): string
-{
-    $h = '';
-    if (!empty($n['video_id'])) { $h .= '<span title="فيديو">' . icon('video', 14) . '</span>'; }
-    if (!empty($n['album_id'])) { $h .= '<span title="ألبوم صور">' . icon('image', 14) . '</span>'; }
-    if (!empty($n['body_len'])) { $h .= '<span>' . max(1, (int)ceil($n['body_len'] / 1100)) . ' د قراءة</span>'; }
-    return $h === '' ? '' : '<span class="media-badges">' . $h . '</span>';
-}
-
 function news_card(array $n, string $class = ''): string
 {
     return apply_filters('html_news_card', news_card_core($n, $class), $n, $class);
 }
 
+function news_card_badges(array $n): string
+{
+    $bits = [];
+    if (!empty($n['video_id'])) {
+        $bits[] = '<span class="media-badge" title="فيديو">' . icon('video', 13) . '</span>';
+    }
+    if (!empty($n['album_id'])) {
+        $bits[] = '<span class="media-badge" title="ألبوم صور">' . icon('album', 13) . '</span>';
+    }
+    $rt = reading_time((string)($n['body'] ?? $n['summary'] ?? ''));
+    if ($rt > 0) {
+        $bits[] = '<span class="media-badge media-badge-rt" title="وقت القراءة">' . icon('clock', 12) . ' ' . $rt . ' د</span>';
+    }
+    return $bits ? '<span class="card-media-badges">' . implode('', $bits) . '</span>' : '';
+}
+
 function news_card_core(array $n, string $class = ''): string
 {
-    return '<article class="card-news ' . e($class) . '">'
+    $id = (int)($n['id'] ?? 0);
+    return '<article class="card-news ' . e($class) . '" data-news-id="' . $id . '">'
         . '<a class="card-news-media" href="' . e(news_url($n)) . '" tabindex="-1" aria-hidden="true">'
-        . cover_img($n, 'thumb', $n['title']) . category_tag($n) . breaking_badge($n) . media_badges($n) . '</a>'
-        . '<button type="button" class="card-save" data-save="' . (int)$n['id'] . '" aria-pressed="false" aria-label="حفظ للقراءة لاحقاً" title="حفظ للقراءة لاحقاً">' . icon('bookmark', 16) . '</button>'
+        . cover_img($n, 'thumb', $n['title']) . category_tag($n) . breaking_badge($n)
+        . news_card_badges($n) . '</a>'
+        . '<button type="button" class="card-save-btn" data-save="' . $id . '" aria-pressed="false" title="حفظ للقراءة لاحقاً" aria-label="حفظ">'
+        . icon('bookmark', 15) . '</button>'
         . '<div class="card-news-body">'
         . '<h3><a href="' . e(news_url($n)) . '">' . e($n['title']) . '</a></h3>'
         . '<p class="excerpt">' . e(str_limit((string)($n['summary'] ?: $n['body']), 130)) . '</p>'
@@ -270,13 +280,22 @@ function news_overlay(array $n, string $class = '', string $size = 'thumb', bool
 
 function news_overlay_core(array $n, string $class = '', string $size = 'thumb', bool $eager = false): string
 {
+    $isMain = str_contains($class, 'is-main');
+    $excerpt = '';
+    if ($isMain) {
+        $ex = str_limit((string)($n['summary'] ?: $n['body']), 160);
+        if ($ex !== '') {
+            $excerpt = '<p class="hero-excerpt">' . e($ex) . '</p>';
+        }
+    }
     return '<article class="card-overlay ' . e($class) . '">'
         . '<a class="card-overlay-link" href="' . e(news_url($n)) . '">'
         . cover_img($n, $size, $n['title'], '', $eager)
         . '<span class="card-overlay-shade"></span>'
         . '<span class="card-overlay-body">' . category_tag($n) . breaking_badge($n)
+        . news_card_badges($n)
         . '<h3>' . e($n['title']) . '</h3>'
-        . (str_contains($class, 'is-main') && !empty($n['summary']) ? '<span class="hero-sum">' . e(str_limit((string)$n['summary'], 140)) . '</span>' : '')
+        . $excerpt
         . '<span class="meta">' . icon('clock', 14) . e(time_ago($n['published_at'])) . '</span>'
         . '</span></a></article>';
 }
@@ -377,7 +396,7 @@ function author_card_core(array $n): string
     $role = $n['author_title'] ?: role_label((string)($n['author_role'] ?? 'reporter'));
     $bio = trim((string)($n['author_bio'] ?? ''));
     return '<aside class="author-box">'
-        . '<span class="author-av">' . e(mb_substr((string)$n['author_name'], 0, 1)) . '</span>'
+        . avatar_html((string)($n['author_name'] ?? ''), $n['author_avatar'] ?? null, 'author-av')
         . '<div class="author-info">'
         . '<div class="author-top"><a href="' . e(author_url($u)) . '">' . e($n['author_name']) . '</a><small>' . e($role) . '</small></div>'
         . ($bio !== '' ? '<p>' . e($bio) . '</p>' : '')
@@ -400,30 +419,4 @@ function render_404(string $msg = 'الصفحة التي تبحث عنها غي�
         . e($msg) . '</p><a class="btn btn-primary" href="' . e(url('')) . '">العودة للرئيسية</a></div></div>';
     require ext_partial('front_footer.php');
     exit;
-}
-
-function list_sort(): string
-{
-    $s = get_str('sort');
-    return in_array($s, ['oldest', 'views'], true) ? $s : 'latest';
-}
-
-function sort_bar(): string
-{
-    $h = '<nav class="sort-bar" aria-label="ترتيب النتائج">';
-    foreach (['latest' => 'الأحدث', 'views' => 'الأكثر قراءة', 'oldest' => 'الأقدم'] as $k => $label) {
-        $q = array_diff_key($_GET, ['page' => 1, 'sort' => 1]) + ($k === 'latest' ? [] : ['sort' => $k]);
-        $path = strtok((string)$_SERVER['REQUEST_URI'], '?');
-        $h .= '<a href="' . e($path . ($q ? '?' . http_build_query($q) : '')) . '"' . (list_sort() === $k ? ' aria-current="true"' : '') . '>' . $label . '</a>';
-    }
-    return $h . '</nav>';
-}
-
-function avatar_html(int $uid, string $name): string
-{
-    $rel = 'avatars/' . $uid . '.jpg';
-    $file = uploads_dir() . '/' . $rel;
-    return is_file($file)
-        ? '<img src="' . e(upload_url($rel) . '?v=' . filemtime($file)) . '" alt="' . e($name) . '">'
-        : e(mb_substr($name, 0, 1));
 }

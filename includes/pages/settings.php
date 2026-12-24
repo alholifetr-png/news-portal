@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -357,13 +357,14 @@ $hasDemo = trim((string)setting('demo_ids', '')) !== '';
 $S = fn(string $k) => (string)setting($k, '');
 panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settings');
 ?>
-<nav class="stabs" aria-label="أقسام الإعدادات">
+<nav class="stabs" aria-label="أقسام الإعدادات" id="settings-stabs" data-base="<?= e(panel_url('settings.php')) ?>">
 <?php foreach ($settingsTabs as $tk => [$tl, $ti]): ?>
-  <a class="stab<?= $tk === $tab ? ' is-active' : '' ?>" href="<?= e(panel_url('settings.php') . ($tk === 'general' ? '' : '?tab=' . $tk)) ?>"><?= icon($ti, 16) ?><span><?= e($tl) ?></span></a>
+  <button type="button" class="stab<?= $tk === $tab ? ' is-active' : '' ?>" data-stab-btn="<?= e($tk) ?>"><?= icon($ti, 16) ?><span><?= e($tl) ?></span></button>
 <?php endforeach; ?>
 </nav>
-<form method="post" class="settings" autocomplete="off" enctype="multipart/form-data">
+<form method="post" class="settings" id="settings-form" autocomplete="off" enctype="multipart/form-data" data-dirty="0">
   <?= csrf_field() ?><input type="hidden" name="action" value="save">
+  <input type="hidden" name="active_tab" id="active-tab" value="<?= e($tab) ?>">
 
   <section class="panel-card" data-stab="general"<?= $stHide('general') ?>>
     <div class="card-head"><h3>الهوية والعناوين</h3></div>
@@ -528,22 +529,23 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       $hrot = ['split', 'grid', 'featured', 'list', 'split', 'compact'];
       usort($hcats, fn($a, $b) => ($hmap[(int)$a['id']]['o'] ?? 999 + (int)$a['sort_order']) <=> ($hmap[(int)$b['id']]['o'] ?? 999 + (int)$b['sort_order']));
     ?>
-    <div class="table-wrap"><table class="table">
-      <thead><tr><th>إظهار</th><th>التصنيف</th><th>القالب</th><th>الترتيب</th></tr></thead>
-      <tbody>
+    <div class="table-wrap"><table class="table" id="hs-table">
+      <thead><tr><th class="hs-handle-th"></th><th>إظهار</th><th>التصنيف</th><th>القالب</th></tr></thead>
+      <tbody id="hs-tbody">
       <?php foreach ($hcats as $hi => $hc): $hid = (int)$hc['id'];
         $hs = $hmap ? ($hmap[$hid]['s'] ?? 0) : ($hi < 6 ? 1 : 0);
         $ht = $hmap[$hid]['t'] ?? $hrot[$hi % count($hrot)];
         $ho = $hmap[$hid]['o'] ?? ($hi + 1); ?>
-        <tr>
+        <tr draggable="true" data-hs-row>
+          <td class="hs-handle" title="اسحب لإعادة الترتيب">⠿</td>
           <td><input type="checkbox" name="hs_show[<?= $hid ?>]" value="1" <?= $hs ? 'checked' : '' ?> aria-label="إظهار <?= e($hc['name']) ?>"></td>
-          <td><strong><?= e($hc['name']) ?></strong></td>
+          <td><strong><?= e($hc['name']) ?></strong><input type="hidden" name="hs_order[<?= $hid ?>]" value="<?= (int)$ho ?>" data-hs-order></td>
           <td><select class="in" name="hs_tpl[<?= $hid ?>]"><?php foreach (home_templates() as $tk => $tl): ?><option value="<?= e($tk) ?>" <?= $ht === $tk ? 'selected' : '' ?>><?= e($tl) ?></option><?php endforeach; ?></select></td>
-          <td><input class="in" type="number" min="1" max="99" name="hs_order[<?= $hid ?>]" value="<?= (int)$ho ?>" style="width:80px"></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
     </table></div>
+    <p class="hint">اسحب الصفوف بمقبض ⠿ لإعادة ترتيب الأقسام. يُحفظ الترتيب مع باقي الإعدادات.</p>
   </section>
 
   <section class="panel-card" data-stab="home"<?= $stHide('home') ?>>
@@ -737,7 +739,11 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
     <p class="hint">السيرفر الحالي: upload_max_filesize = <?= e((string)ini_get('upload_max_filesize')) ?> ، post_max_size = <?= e((string)ini_get('post_max_size')) ?>.</p>
   </section>
 
-  <div class="btn-row" style="margin-bottom:22px"><button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
+  <div class="settings-save-bar" id="settings-save-bar" hidden>
+    <span class="ssb-msg">لديك تعديلات غير محفوظة</span>
+    <button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button>
+  </div>
+  <div class="btn-row settings-save-fallback" style="margin-bottom:22px"><button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
 </form>
 <script>(function(){var s=document.getElementById('ai-provider');if(!s)return;function u(){document.querySelectorAll('[data-ai-prov]').forEach(function(d){d.hidden=d.getAttribute('data-ai-prov')!==s.value;});}s.addEventListener('change',u);u();})();</script>
 <form id="ai-test-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test"></form>

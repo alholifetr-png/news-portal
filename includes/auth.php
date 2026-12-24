@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -128,7 +128,7 @@ function current_user(bool $refresh = false): ?array
     $user = null;
     $id = (int)($_SESSION['uid'] ?? 0);
     if ($id > 0) {
-        $u = db_row('SELECT id, name, username, email, role, is_active, last_login_at, password_hash FROM users WHERE id = ?', [$id]);
+        $u = db_row('SELECT id, name, username, email, role, is_active, last_login_at, password_hash, avatar_path, job_title, bio FROM users WHERE id = ?', [$id]);
         if ($u) {
             $fp = password_fingerprint((string)$u['password_hash']);
             if (!isset($_SESSION['pwv'])) {

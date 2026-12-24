@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : database/schema.sql
 -- Description : هيكل قاعدة بيانات MySQL/MariaDB
--- Version     : 1.8.5 (Hooks API 1)
+-- Version     : 1.8.6 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — database schema (structure only, schema_version 11)
+-- News Portal — database schema (structure only, schema_version 13)
 -- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -293,7 +293,8 @@ CREATE TABLE `users` (
   `job_title` varchar(120) DEFAULT NULL,
   `bio` text DEFAULT NULL,
   `email_verified_at` datetime DEFAULT NULL,
-  `google_id` varchar(64) DEFAULT NULL
+  `google_id` varchar(64) DEFAULT NULL,
+  `avatar_path` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

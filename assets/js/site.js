@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/site.js
  *  Description : سكربت الموقع العام
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -118,7 +118,6 @@
 
   /* عارض الصور (Lightbox) */
   var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
-  if (!tiles.length) return;
 
   var lb, lbImg, lbCap, lbCount, lbPage, idx = 0, touchX = 0;
 
@@ -190,68 +189,68 @@
     else if (e.key === 'ArrowRight') showLb(idx - 1);
     else if (e.key === 'ArrowLeft') showLb(idx + 1);
   });
-})();
-/* 1.8.4: محتويات، وضع القراءة، ألوان الأفتار، فيديو عائم */
-(function () {
-  var all = function (s) { return [].slice.call(document.querySelectorAll(s)); };
-  var make = function (tag, cls, text) { var el = document.createElement(tag); el.className = cls; if (text) el.textContent = text; return el; };
-  all('.author-av,.cmt-av,.op-av').forEach(function (a) {
-    if (a.querySelector('img')) return;
-    var key = (a.parentElement.textContent || '').trim().slice(0, 30), h = 0;
-    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 120;
-    a.style.background = 'hsl(' + (110 + h) + ' 45% 32%)'; a.style.color = '#fff';
-  });
-  var body = document.getElementById('article-body');
-  if (body) {
-    var hs = body.querySelectorAll('h2,h3');
-    if (hs.length >= 3) {
-      var toc = make('details', 'toc'); toc.open = true; toc.appendChild(make('summary', '', 'محتويات الخبر'));
-      [].forEach.call(hs, function (x, i) { x.id = x.id || 'sec-' + i; var a = make('a', '', x.textContent); a.href = '#' + x.id; toc.appendChild(a); });
-      body.parentNode.insertBefore(toc, body);
-    }
-    var z = make('button', 'zen-btn', 'وضع القراءة'); z.type = 'button';
-    z.onclick = function () {
-      var on = document.body.classList.toggle('zen'); z.textContent = on ? 'إنهاء وضع القراءة' : 'وضع القراءة';
-      body.scrollIntoView();
-    };
-    document.body.appendChild(z);
-  }
-  var frame = document.querySelector('.video-frame-lg'), media = frame && frame.querySelector('video,iframe');
-  if (media && window.IntersectionObserver) {
-    var touched = false;
-    media.addEventListener('play', function () { touched = true; });
-    addEventListener('blur', function () { if (document.activeElement === media) touched = true; });
-    new IntersectionObserver(function (e) {
-      var away = !e[0].isIntersecting && e[0].boundingClientRect.top < 0;
-      media.classList.toggle('mini', away && touched && !(media.tagName === 'VIDEO' && media.paused));
-    }).observe(frame);
-  }
-})();
 
-/* إشعارات Toast والحفظ السريع */
-(function () {
-  var K = 'newsroom_saved';
-  function read() { try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) { return []; } }
-  window.npToast = function (msg) {
-    var box = document.getElementById('np-toasts');
-    if (!box) { box = document.createElement('div'); box.id = 'np-toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
-    var t = document.createElement('div'); t.textContent = msg; box.appendChild(t);
-    setTimeout(function () { t.remove(); }, 2800);
+  /* Toast أنيق */
+  window.nrToast = function (msg, ms) {
+    ms = ms || 2200;
+    var wrap = document.querySelector('.nr-toast-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'nr-toast-wrap';
+      document.body.appendChild(wrap);
+    }
+    var t = document.createElement('div');
+    t.className = 'nr-toast';
+    t.setAttribute('role', 'status');
+    t.textContent = msg;
+    wrap.appendChild(t);
+    requestAnimationFrame(function () { t.classList.add('is-show'); });
+    setTimeout(function () {
+      t.classList.remove('is-show');
+      setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 300);
+    }, ms);
   };
-  function paint() {
-    var ids = read();
-    document.querySelectorAll('[data-save]').forEach(function (b) {
-      var on = ids.indexOf(+b.getAttribute('data-save')) > -1, s = b.querySelector('span');
-      b.setAttribute('aria-pressed', on); b.classList.toggle('is-on', on);
-      if (s) s.textContent = on ? 'محفوظ' : 'حفظ';
+
+  /* حفظ سريع على البطاقات + أزرار data-save */
+  (function () {
+    var K = 'newsroom_saved';
+    function loadIds() {
+      try { return JSON.parse(localStorage.getItem(K) || '[]').filter(function (x) { return +x > 0; }); }
+      catch (e) { return []; }
+    }
+    function saveIds(ids) {
+      try { localStorage.setItem(K, JSON.stringify(ids.slice(0, 50))); } catch (e) {}
+    }
+    function syncButtons() {
+      var ids = loadIds();
+      document.querySelectorAll('[data-save]').forEach(function (b) {
+        var id = +b.getAttribute('data-save');
+        var on = ids.indexOf(id) >= 0;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.classList.toggle('is-on', on);
+        var sp = b.querySelector('span');
+        if (sp && !b.classList.contains('card-save-btn')) sp.textContent = on ? 'محفوظ' : 'حفظ';
+      });
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-save]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var id = +b.getAttribute('data-save');
+      if (!id) return;
+      var ids = loadIds();
+      var i = ids.indexOf(id);
+      if (i >= 0) {
+        ids.splice(i, 1);
+        if (window.nrToast) nrToast('أُزيل من المحفوظات');
+      } else {
+        ids.unshift(id);
+        if (window.nrToast) nrToast('حُفظ للقراءة لاحقاً');
+      }
+      saveIds(ids);
+      syncButtons();
     });
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-save]'); if (!b) return;
-    var id = +b.getAttribute('data-save'), ids = read(), i = ids.indexOf(id);
-    if (i > -1) ids.splice(i, 1); else ids.unshift(id);
-    try { localStorage.setItem(K, JSON.stringify(ids.slice(0, 30))); } catch (err) { npToast('تعذّر الحفظ في هذا المتصفح'); return; }
-    paint(); npToast(i > -1 ? 'أُزيل من المحفوظات' : 'حُفظ للقراءة لاحقاً');
-  });
-  paint();
+    syncButtons();
+  })();
 })();

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 12) {
+    if ($ver >= 13) {
         return;
     }
     try {
@@ -207,7 +207,14 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '12');
+        if ($ver < 13) {
+            // صورة شخصية اختيارية لفريق التحرير
+            if (!schema_col_exists('users', 'avatar_path')) {
+                $pdo->exec("ALTER TABLE users ADD COLUMN avatar_path VARCHAR(255) NULL");
+            }
+        }
+
+        set_setting('schema_version', '13');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

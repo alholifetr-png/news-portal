@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -27,14 +27,13 @@ function news_base_sql(): string
 /** استعلام خفيف لقوائم الأخبار دون جلب كامل حقل body الضخم */
 function news_list_sql(): string
 {
-    $len = db_driver() === 'sqlite' ? 'LENGTH' : 'CHAR_LENGTH';
-    return "SELECT $len(n.body) AS body_len, n.id, n.title, n.slug, n.summary,
+    return "SELECT n.id, n.title, n.slug, n.summary,
                    CASE WHEN n.summary IS NOT NULL AND n.summary <> '' THEN '' ELSE SUBSTRING(n.body, 1, 900) END AS body,
                    n.category_id, n.cover_id, n.video_id, n.author_id, n.source, n.status,
                    n.is_featured, n.is_breaking, n.views, n.reject_note, n.published_at, n.created_at, n.updated_at, n.album_id,
                    c.name AS category_name, c.slug AS category_slug, c.color AS category_color,
                    m.path AS cover_path, m.thumb_path AS cover_thumb, m.width AS cover_w, m.height AS cover_h,
-                   u.name AS author_name
+                   u.name AS author_name, u.avatar_path AS author_avatar
             FROM news n
             LEFT JOIN categories c ON c.id = n.category_id
             LEFT JOIN media m ON m.id = n.cover_id
@@ -96,10 +95,9 @@ function public_news_where(array $o): array
 function public_news(array $o = []): array
 {
     [$where, $params] = public_news_where($o);
-    $order = [
-        'views'  => 'n.views DESC, n.published_at DESC',
-        'oldest' => 'n.published_at ASC, n.id ASC',
-    ][$o['order'] ?? 'latest'] ?? 'n.published_at DESC, n.id DESC';
+    $order = ($o['order'] ?? 'latest') === 'views'
+        ? 'n.views DESC, n.published_at DESC'
+        : 'n.published_at DESC, n.id DESC';
     $sql = news_list_sql() . ' WHERE ' . $where . ' ORDER BY ' . $order;
     if (isset($o['limit'])) {
         $sql .= ' LIMIT ' . max(1, (int)$o['limit']) . ' OFFSET ' . max(0, (int)($o['offset'] ?? 0));

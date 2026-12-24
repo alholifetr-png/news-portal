@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : video.php
  *  Description : صفحة الفيديو
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -48,7 +48,16 @@ require ext_partial('front_header.php');
 <div class="container layout page-pad">
   <article class="layout-main">
     <nav class="crumbs"><a href="<?= e(url('')) ?>">الرئيسية</a><?= icon('chevron-left', 14) ?><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a><?php if (!empty($v['album_id']) && !empty($v['album_name'])): ?><?= icon('chevron-left', 14) ?><a href="<?= e(video_album_url(['id' => $v['album_id']])) ?>"><?= e($v['album_name']) ?></a><?php endif; ?><?= icon('chevron-left', 14) ?><span>الفيديو</span></nav>
-    <div class="video-frame video-frame-lg"><?= video_embed_html($v) ?></div>
+    <div class="video-frame video-frame-lg" id="video-main"><?= video_embed_html($v) ?></div>
+    <div class="mini-player" id="mini-player" hidden>
+      <div class="mini-player-in">
+        <div class="mini-player-media" id="mini-player-media"></div>
+        <div class="mini-player-meta">
+          <strong><?= e(str_limit((string)$v['title'], 48)) ?></strong>
+          <button type="button" class="mini-player-close" id="mini-player-close" aria-label="إغلاق المشغّل المصغّر"><?= icon('close', 16) ?></button>
+        </div>
+      </div>
+    </div>
     <h1 class="video-title"><?= e($v['title']) ?></h1>
     <div class="byline">
       <span class="by-item"><?= icon('calendar', 16) ?><?= e(ar_date($v['published_at'] ?: $v['created_at'])) ?></span>
@@ -70,4 +79,40 @@ require ext_partial('front_header.php');
     <?php endif; ?>
   </aside>
 </div>
+<script>
+(function(){
+  var main=document.getElementById('video-main');
+  var mini=document.getElementById('mini-player');
+  var slot=document.getElementById('mini-player-media');
+  var closeBtn=document.getElementById('mini-player-close');
+  if(!main||!mini||!slot)return;
+  var holder=document.createElement('div');
+  holder.style.display='none';
+  document.body.appendChild(holder);
+  var active=false, dismissed=false;
+  function toMini(){
+    if(active||dismissed)return;
+    var embed=main.querySelector('iframe,video');
+    if(!embed)return;
+    active=true;
+    slot.appendChild(embed);
+    mini.hidden=false;
+    requestAnimationFrame(function(){mini.classList.add('is-on');});
+  }
+  function toMain(){
+    if(!active)return;
+    var embed=slot.querySelector('iframe,video');
+    if(embed)main.appendChild(embed);
+    mini.classList.remove('is-on');
+    setTimeout(function(){mini.hidden=true;},250);
+    active=false;
+  }
+  closeBtn&&closeBtn.addEventListener('click',function(){dismissed=true;toMain();});
+  window.addEventListener('scroll',function(){
+    if(dismissed)return;
+    var r=main.getBoundingClientRect();
+    if(r.bottom<80)toMini(); else toMain();
+  },{passive:true});
+})();
+</script>
 <?php require ext_partial('front_footer.php'); ?>

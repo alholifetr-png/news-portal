@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -127,7 +127,7 @@ function panel_begin(string $title, string $active = ''): void
           <span class="theme-ic-sun"><?= icon('sun', 18) ?></span>
         </button>
         <a class="user-chip" href="<?= e(panel_url('profile.php')) ?>">
-          <span class="avatar"><?= e(mb_substr((string)$u['name'], 0, 1)) ?></span>
+          <?= avatar_html((string)$u['name'], $u['avatar_path'] ?? null, 'avatar') ?>
           <span class="user-info"><b><?= e($u['name']) ?></b><small><?= e(role_label($u['role'])) ?></small></span>
         </a>
         <form method="post" action="<?= e(url('logout.php')) ?>">
@@ -194,17 +194,23 @@ function panel_end(): void
   </div>
 </dialog>
 
-<?php $__tabs = [];
-if (PANEL === 'admin') {
-    foreach (settings_tabs() as $__k => [$__l]) {
-        $__tabs[] = ['t' => 'الإعدادات: ' . $__l, 'u' => panel_url('settings.php') . '?tab=' . $__k, 'k' => 'إعدادات'];
-    }
-} ?>
-<script>window.__tabs=<?= json_for_script($__tabs) ?>;window.__searchApi=<?= json_for_script(url('api/search.php')) ?>;window.__newsUrl=<?= json_for_script(panel_url('news.php')) ?>;window.__palette=<?= json_for_script(array_values(array_filter([
+<?php
+$__pal = array_values(array_filter([
     can('news.create') ? ['t' => 'خبر جديد', 'u' => panel_url('news_edit.php'), 'k' => 'إجراء'] : null,
     ['t' => 'عرض الموقع', 'u' => url(''), 'k' => 'إجراء'],
     ['t' => 'ملفي الشخصي', 'u' => panel_url('profile.php'), 'k' => 'انتقال'],
-]))) ?>;</script>
+]));
+if (($user['role'] ?? '') === 'admin') {
+    foreach (settings_tabs() as $__tk => [$__tl, $__ti]) {
+        $__pal[] = [
+            't' => 'إعدادات: ' . $__tl,
+            'u' => panel_url('settings.php') . ($__tk === 'general' ? '' : '?tab=' . $__tk),
+            'k' => 'إعدادات',
+        ];
+    }
+}
+?>
+<script>window.__newsUrl=<?= json_for_script(panel_url('news.php')) ?>;window.__panelSearchUrl=<?= json_for_script(url('api/panel_search.php')) ?>;window.__palette=<?= json_for_script($__pal) ?>;</script>
 <script src="<?= e(asset('js/panel.js')) ?>" defer></script>
 <?= ext_footer_html() ?>
 </body>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -158,6 +158,7 @@ require ext_partial('front_header.php');
       <?= share_buttons($shareUrl, $shareText, 'مشاركة الخبر') ?>
       <?php if (!$preview): ?><button class="print-btn save-btn" type="button" data-save="<?= (int)$id ?>" aria-pressed="false" title="حفظ للقراءة لاحقاً"><?= icon('bookmark', 16) ?><span>حفظ</span></button><?php endif; ?>
       <button class="print-btn" type="button" data-print title="طباعة المقال"><?= icon('printer', 16) ?><span>طباعة</span></button>
+      <button class="print-btn" type="button" data-zen title="وضع القراءة الهادئ"><?= icon('news', 16) ?><span>قراءة هادئة</span></button>
       <div class="font-tools" aria-label="حجم الخط">
         <button type="button" data-font-act="down" title="تصغير الخط">أ-</button>
         <button type="button" data-font-act="reset" title="الحجم الافتراضي">أ</button>
@@ -165,8 +166,23 @@ require ext_partial('front_header.php');
       </div>
     </div>
 
-    <?php if (!$preview && ai_enabled() && (setting('ai_reader_summary', '1') === '1' || setting('ai_reader_translate', '1') === '1')): $GLOBALS['__ai_js'] = true; $aiLangs = ai_enabled_langs(); ?>
-    <div class="ai-tools" id="ai-tools" data-id="<?= (int)$id ?>" data-endpoint="<?= e(url('api/ai.php')) ?>">
+    <?php
+      $__hasAi = !$preview && ai_enabled() && (setting('ai_reader_summary', '1') === '1' || setting('ai_reader_translate', '1') === '1');
+      $__hasTts = setting('tts_enabled', '1') === '1';
+    ?>
+    <?php if ($__hasAi || $__hasTts): ?>
+    <div class="dock-capsules" role="toolbar" aria-label="أدوات إضافية">
+      <?php if ($__hasTts): $GLOBALS['__reader_js'] = true; ?>
+        <button type="button" class="cap-btn" data-cap="tts" aria-expanded="false"><?= icon('play', 16) ?> استمع</button>
+      <?php endif; ?>
+      <?php if ($__hasAi): $GLOBALS['__ai_js'] = true; $aiLangs = ai_enabled_langs(); ?>
+        <button type="button" class="cap-btn" data-cap="ai" aria-expanded="false"><?= icon('sparkles', 16) ?> ذكاء اصطناعي</button>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($__hasAi): ?>
+    <div class="ai-tools cap-panel" id="ai-tools" data-id="<?= (int)$id ?>" data-endpoint="<?= e(url('api/ai.php')) ?>" hidden>
       <div class="ai-bar">
         <?php if (setting('ai_reader_summary', '1') === '1'): ?><button class="ai-btn" type="button" data-ai="summary"><?= icon('sparkles', 17) ?><span>لخّص بالذكاء الاصطناعي</span></button><?php endif; ?>
         <?php if (setting('ai_reader_translate', '1') === '1'): ?>
@@ -182,8 +198,8 @@ require ext_partial('front_header.php');
     </div>
     <?php endif; ?>
 
-    <?php if (setting('tts_enabled', '1') === '1'): $GLOBALS['__reader_js'] = true; ?>
-    <div class="tts" id="tts" data-state="idle" data-title="<?= e($n['title']) ?>" data-summary="<?= e((string)$n['summary']) ?>" role="group" aria-label="القارئ الصوتي">
+    <?php if ($__hasTts): ?>
+    <div class="tts cap-panel" id="tts" data-state="idle" data-title="<?= e($n['title']) ?>" data-summary="<?= e((string)$n['summary']) ?>" role="group" aria-label="القارئ الصوتي" hidden>
       <button type="button" class="tts-main" data-tts="play"><?= icon('play', 18) ?><span data-tts="label">استمع للخبر</span></button>
       <button type="button" class="tts-ib" data-tts="prev" title="المقطع السابق" hidden>›</button>
       <button type="button" class="tts-ib" data-tts="next" title="المقطع التالي" hidden>‹</button>
@@ -196,10 +212,15 @@ require ext_partial('front_header.php');
     <?php endif; ?>
     </div>
 
+    <nav class="article-toc" id="article-toc" hidden aria-label="محتويات الخبر">
+      <strong class="toc-title">محتويات الخبر</strong>
+      <ol class="toc-list"></ol>
+    </nav>
+
     <?= ad_slot('article_top') ?>
 
     <?php do_action('article_before_body', $n); ?>
-    <div class="article-body" id="article-body"><?= $bodyHtml ?></div>
+    <div class="article-body" id="article-body"<?= $preview ? '' : ' data-article-id="' . (int)$id . '"' ?>><?= $bodyHtml ?></div>
     <?php do_action('article_after_body', $n); ?>
 
     <?php if ($albumPhotos): ?>
@@ -281,6 +302,61 @@ require ext_partial('front_header.php');
         apply();
       });
     });
+  }
+
+  /* كبسولات TTS / AI */
+  document.querySelectorAll('[data-cap]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var key=btn.getAttribute('data-cap');
+      var panel=key==='tts'?document.getElementById('tts'):document.getElementById('ai-tools');
+      if(!panel)return;
+      var open=panel.hidden;
+      document.querySelectorAll('.cap-panel').forEach(function(p){p.hidden=true;});
+      document.querySelectorAll('[data-cap]').forEach(function(b){b.setAttribute('aria-expanded','false');b.classList.remove('is-on');});
+      if(open){
+        panel.hidden=false;
+        btn.setAttribute('aria-expanded','true');
+        btn.classList.add('is-on');
+      }
+    });
+  });
+
+  /* وضع القراءة الهادئ */
+  var zenBtn=document.querySelector('[data-zen]');
+  if(zenBtn){
+    zenBtn.addEventListener('click',function(){
+      var on=!document.body.classList.contains('zen-mode');
+      document.body.classList.toggle('zen-mode',on);
+      zenBtn.setAttribute('aria-pressed',on?'true':'false');
+      var sp=zenBtn.querySelector('span'); if(sp)sp.textContent=on?'خروج من الهدوء':'قراءة هادئة';
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&document.body.classList.contains('zen-mode')){
+        document.body.classList.remove('zen-mode');
+        zenBtn.setAttribute('aria-pressed','false');
+        var sp=zenBtn.querySelector('span'); if(sp)sp.textContent='قراءة هادئة';
+      }
+    });
+  }
+
+  /* جدول محتويات تلقائي */
+  if(body){
+    var heads=body.querySelectorAll('h2,h3');
+    var toc=document.getElementById('article-toc');
+    var list=toc?toc.querySelector('.toc-list'):null;
+    if(toc&&list&&heads.length>=3){
+      heads.forEach(function(h,i){
+        if(!h.id){h.id='sec-'+(i+1);}
+        var li=document.createElement('li');
+        li.className=h.tagName==='H3'?'toc-h3':'toc-h2';
+        var a=document.createElement('a');
+        a.href='#'+h.id;
+        a.textContent=h.textContent.trim();
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+      toc.hidden=false;
+    }
   }
 })();
 </script>

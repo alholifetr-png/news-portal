@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -239,8 +239,9 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
 
   <aside class="editor-side">
     <?php if (ai_enabled()): ?>
-    <div class="panel-card ai-editor" id="ai-editor" data-endpoint="<?= e(url('api/ai.php')) ?>">
-      <div class="side-title"><?= icon('sparkles', 16) ?> مساعد الذكاء الاصطناعي</div>
+    <details class="panel-card ai-editor side-fold" id="ai-editor" data-endpoint="<?= e(url('api/ai.php')) ?>">
+      <summary class="side-title"><?= icon('sparkles', 16) ?> مساعد الذكاء الاصطناعي</summary>
+      <div class="side-fold-body">
       <button class="btn btn-soft btn-block" type="button" data-ai="summary"><?= icon('sparkles', 17) ?> <span>لخّص النص في خانة الملخص</span></button>
       <label class="lbl" for="ai-lang">ترجمة النص إلى</label>
       <select class="in" id="ai-lang"><?php foreach (ai_enabled_langs() as $lc => $lv): ?><option value="<?= e($lc) ?>" data-dir="<?= e($lv[2]) ?>"><?= e($lv[0]) ?> — <?= e($lv[1]) ?></option><?php endforeach; ?></select>
@@ -250,7 +251,8 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         <button class="btn btn-ghost btn-block" type="button" data-ai="copy" style="margin-top:6px"><?= icon('copy', 16) ?> <span>نسخ الترجمة</span></button>
       </div>
       <p class="hint">المخرجات مسودة آلية؛ راجعها قبل النشر.</p>
-    </div>
+      </div>
+    </details>
     <script src="<?= e(asset('js/ai.js')) ?>" defer></script>
     <?php endif; ?>
 
@@ -265,6 +267,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         <label class="chk"><input type="checkbox" name="is_breaking" value="1" <?= $f['is_breaking'] ? 'checked' : '' ?>><span>خبر عاجل (شريط الأخبار العاجلة)</span></label>
       <?php endif; ?>
 
+      <div class="publish-ready" id="publish-ready" aria-live="polite" hidden></div>
       <div class="btn-stack">
         <?php if ($canPublish): ?>
           <button class="btn btn-primary btn-block" type="submit" name="action" value="publish"><?= icon('check', 18) ?> <?= ($news['status'] ?? '') === 'published' ? 'حفظ ونشر التعديلات' : 'نشر الخبر' ?></button>
@@ -301,8 +304,8 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
     <div class="panel-card">
       <div class="side-title">صورة الغلاف</div>
       <input type="hidden" name="cover_id" id="cover_id" value="<?= (int)$f['cover_id'] ?>">
-      <div class="cover-box" id="cover-box">
-        <?php if ($cover): ?><img src="<?= e(upload_url($cover['thumb_path'])) ?>" alt=""><?php else: ?><span><?= icon('image', 34) ?><br>لم تُحدد صورة</span><?php endif; ?>
+      <div class="cover-box" id="cover-box" data-drop-cover>
+        <?php if ($cover): ?><img src="<?= e(upload_url($cover['thumb_path'])) ?>" alt=""><?php else: ?><span><?= icon('image', 34) ?><br>اسحب صورة هنا أو اختر</span><?php endif; ?>
       </div>
       <div class="btn-row">
         <button class="btn btn-soft" type="button" data-pick-cover><?= icon('image', 17) ?> اختيار / رفع</button>
@@ -310,8 +313,9 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       </div>
     </div>
 
-    <div class="panel-card">
-      <div class="side-title">وسائط مرفقة</div>
+    <details class="panel-card side-fold">
+      <summary class="side-title">وسائط مرفقة</summary>
+      <div class="side-fold-body">
       <label class="lbl" for="video_id">فيديو مرتبط</label>
       <select class="in" id="video_id" name="video_id">
         <option value="0">— بدون فيديو —</option>
@@ -322,11 +326,13 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         <option value="0">— بدون ألبوم —</option>
         <?php foreach ($albums as $al): ?><option value="<?= (int)$al['id'] ?>" <?= $f['album_id'] === (int)$al['id'] ? 'selected' : '' ?>><?= e($al['name']) ?></option><?php endforeach; ?>
       </select>
-    </div>
+      </div>
+    </details>
 
     <?php if ($revisions): ?>
-    <div class="panel-card">
-      <div class="side-title">سجل التعديلات (آخر <?= count($revisions) ?>)</div>
+    <details class="panel-card side-fold">
+      <summary class="side-title">سجل التعديلات (آخر <?= count($revisions) ?>)</summary>
+      <div class="side-fold-body">
       <ul class="revisions-list">
         <?php foreach ($revisions as $rev): ?>
           <li>
@@ -335,7 +341,8 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
           </li>
         <?php endforeach; ?>
       </ul>
-    </div>
+      </div>
+    </details>
     <?php endif; ?>
     <?php do_action('news_edit_sidebar', $news ?? null); ?>
   </aside>

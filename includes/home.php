@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/home.php
  *  Description : الصفحة الرئيسية: قوالب الأقسام والمخصّص، تبويبات الشريط الجانبي، الكتّاب والآراء
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -157,7 +157,7 @@ function most_commented_news(int $limit = 5, int $days = 30): array
 
 function home_authors(int $limit = 8): array
 {
-    return cache_remember('home_authors', 600, fn() => db_all("SELECT u.id, u.name, u.job_title, COUNT(n.id) AS c FROM users u JOIN news n ON n.author_id = u.id AND n.status = 'published' AND n.published_at <= ? WHERE u.is_active = 1 GROUP BY u.id, u.name, u.job_title ORDER BY c DESC, u.id ASC LIMIT " . (int)$limit, [now()]));
+    return cache_remember('home_authors', 600, fn() => db_all("SELECT u.id, u.name, u.job_title, u.avatar_path, COUNT(n.id) AS c FROM users u JOIN news n ON n.author_id = u.id AND n.status = 'published' AND n.published_at <= ? WHERE u.is_active = 1 GROUP BY u.id, u.name, u.job_title, u.avatar_path ORDER BY c DESC, u.id ASC LIMIT " . (int)$limit, [now()]));
 }
 
 function home_authors_html(): string
@@ -175,14 +175,14 @@ function home_authors_html(): string
         $h .= section_head($name, category_url(['id' => $opCat, 'slug' => (string)db_val('SELECT slug FROM categories WHERE id = ?', [$opCat])]), 'المزيد') . '<div class="op-grid">';
         foreach ($op as $n) {
             $nm = (string)($n['author_name'] ?: 'التحرير');
-            $h .= '<a class="op-card" href="' . e(news_url($n)) . '"><span class="op-av">' . e(mb_substr($nm, 0, 1)) . '</span><span class="op-by">' . e($nm) . '</span><strong>' . e($n['title']) . '</strong></a>';
+            $h .= '<a class="op-card" href="' . e(news_url($n)) . '"><span class="op-av" style="' . e(avatar_style($nm)) . '">' . e(mb_substr($nm, 0, 1)) . '</span><span class="op-by">' . e($nm) . '</span><strong>' . e($n['title']) . '</strong></a>';
         }
         $h .= '</div>';
     }
     if ($showAuth) {
         $h .= section_head('كتّاب الموقع') . '<div class="au-strip">';
         foreach ($authors as $a) {
-            $h .= '<a class="au-chip" href="' . e(author_url($a)) . '"><span class="op-av">' . e(mb_substr((string)$a['name'], 0, 1)) . '</span><span><strong>' . e($a['name']) . '</strong><small>' . e((string)($a['job_title'] ?: (int)$a['c'] . ' خبر')) . '</small></span></a>';
+            $h .= '<a class="au-chip" href="' . e(author_url($a)) . '">' . avatar_html((string)$a['name'], $a['avatar_path'] ?? null, 'op-av') . '<span><strong>' . e($a['name']) . '</strong><small>' . e((string)($a['job_title'] ?: (int)$a['c'] . ' خبر')) . '</small></span></a>';
         }
         $h .= '</div>';
     }

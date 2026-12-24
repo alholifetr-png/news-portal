@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -396,6 +396,43 @@ function reading_time(string $html): int
     }
     $words = count(preg_split('/\s+/u', $t) ?: []);
     return max(1, (int)ceil($words / 180));
+}
+
+/** تدرج لوني هادئ فريد من اسم الكاتب/العضو لاستخدامه في الأفاتار */
+function avatar_style(string $name): string
+{
+    $palette = [
+        ['#0d5c46', '#1a8a68'],
+        ['#1b4d6e', '#2d7aad'],
+        ['#5c3d1a', '#a67c3a'],
+        ['#4a2c6a', '#7b4fa3'],
+        ['#6b2d3c', '#a84d62'],
+        ['#1f5c5c', '#2f8f8f'],
+        ['#3d5a1f', '#6a9a3a'],
+        ['#5a3a5c', '#8a5a8c'],
+        ['#2c4a6b', '#4a7a9b'],
+        ['#6b4a1f', '#a07a3a'],
+    ];
+    $h = 0;
+    $len = mb_strlen($name);
+    for ($i = 0; $i < $len; $i++) {
+        $h = ($h * 31 + mb_ord(mb_substr($name, $i, 1))) & 0x7fffffff;
+    }
+    $pair = $palette[$h % count($palette)];
+    return 'background:linear-gradient(145deg,' . $pair[0] . ',' . $pair[1] . ')';
+}
+
+
+/** HTML لأفاتار: صورة شخصية أو حرف بتدرج لوني */
+function avatar_html(string $name, ?string $avatarPath = null, string $class = 'author-av', int $size = 0): string
+{
+    $style = avatar_style($name);
+    if ($avatarPath) {
+        $url = upload_url($avatarPath);
+        $sz = $size > 0 ? ' width="' . $size . '" height="' . $size . '"' : '';
+        return '<span class="' . e($class) . ' has-photo"><img src="' . e($url) . '" alt=""' . $sz . ' loading="lazy" decoding="async"></span>';
+    }
+    return '<span class="' . e($class) . '" style="' . e($style) . '">' . e(mb_substr($name !== '' ? $name : '?', 0, 1)) . '</span>';
 }
 
 function format_bytes(int $b): string

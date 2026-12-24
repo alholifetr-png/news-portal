@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/comments.php
  *  Description : التعليقات والردود على الأخبار والصور والفيديو + الموافقة
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -301,7 +301,7 @@ function comment_item_html(array $c, array $replies, array $ctx, bool $isReply =
     $isStaff = is_staff_role((string)($c['user_role'] ?? ''));
     $name = (string)($c['user_name'] ?? '') !== '' ? (string)$c['user_name'] : 'عضو محذوف';
     $h = '<li class="cmt' . ($isReply ? ' cmt-is-reply' : '') . ($c['status'] === 'pending' ? ' cmt-pending' : '') . '" id="comment-' . $id . '">'
-        . '<span class="cmt-av' . ($isStaff ? ' cmt-av-staff' : '') . '" aria-hidden="true">' . e(mb_substr($name, 0, 1)) . '</span>'
+        . '<span class="cmt-av' . ($isStaff ? ' cmt-av-staff' : '') . '" style="' . ($isStaff ? '' : e(avatar_style($name))) . '" aria-hidden="true">' . e(mb_substr($name, 0, 1)) . '</span>'
         . '<div class="cmt-main"><div class="cmt-head"><strong>' . e($name) . '</strong>';
     if ($isStaff) {
         $h .= '<span class="cmt-badge cmt-badge-staff">' . icon('shield', 12) . ' ' . e(role_label((string)$c['user_role'])) . '</span>';
@@ -376,7 +376,7 @@ function comments_section(string $type, int $id, string $title = 'التعليق
             . '<input type="hidden" name="reply_to" value="' . (int)($replyTo['id'] ?? 0) . '" data-reply-field>'
             . '<div class="cmt-replying" data-replying' . ($replyTo ? '' : ' hidden') . '>' . icon('reply', 14) . ' ترد على <b data-replying-name>' . e($replyTo['user_name'] ?? '') . '</b>'
             . ' <a href="' . e(comments_page_link($data['pg']['page'])) . '" data-cancel-reply>إلغاء الرد</a></div>'
-            . '<div class="cmt-who"><span class="cmt-av">' . e(mb_substr((string)$user['name'], 0, 1)) . '</span><span>تعلّق باسم <b>' . e($user['name']) . '</b></span></div>'
+            . '<div class="cmt-who"><span class="cmt-av" style="' . e(avatar_style((string)$user['name'])) . '">' . e(mb_substr((string)$user['name'], 0, 1)) . '</span><span>تعلّق باسم <b>' . e($user['name']) . '</b></span></div>'
             . '<textarea name="body" id="cmt-body" data-reply-editor rows="4" maxlength="' . (COMMENT_MAX_CHARS * 2) . '" placeholder="اكتب تعليقك هنا..." required></textarea>'
             . '<div class="cmt-form-foot"><small class="cmt-note">'
             . (comment_moderation_mode() === 'off' || can('comment.moderate') ? 'يُنشر تعليقك مباشرة.' : 'تخضع التعليقات لمراجعة المشرفين قبل ظهورها.')

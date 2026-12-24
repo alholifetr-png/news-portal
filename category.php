@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : category.php
  *  Description : صفحة التصنيف
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -19,10 +19,11 @@ if (!$cat || !(int)$cat['is_active']) {
     render_404('التصنيف المطلوب غير موجود.');
 }
 
+$order = get_str('order') === 'views' ? 'views' : 'latest';
 $perPage = max(6, (int)setting('per_page', 12));
 $total = public_news_count(['category_id' => $id]);
 $pg = paginate($total, $perPage, get_int('page', 1));
-$items = $total ? public_news(['category_id' => $id, 'order' => list_sort(), 'limit' => $perPage, 'offset' => $pg['offset']]) : [];
+$items = $total ? public_news(['category_id' => $id, 'limit' => $perPage, 'offset' => $pg['offset'], 'order' => $order]) : [];
 
 $page_title = $cat['name'];
 $meta_desc = $cat['description'] ?: 'أحدث أخبار ' . $cat['name'];
@@ -43,10 +44,15 @@ require ext_partial('front_header.php');
 </div>
 
 <div class="container page-pad">
+  <?php if ($total): ?>
+  <div class="sort-pills" role="group" aria-label="ترتيب النتائج">
+    <a class="sort-pill<?= $order === 'latest' ? ' is-active' : '' ?>" href="<?= e(url('category.php?id=' . $id)) ?>">الأحدث</a>
+    <a class="sort-pill<?= $order === 'views' ? ' is-active' : '' ?>" href="<?= e(url('category.php?id=' . $id . '&order=views')) ?>">الأكثر قراءة</a>
+  </div>
+  <?php endif; ?>
   <?php if ($items): ?>
-    <?= sort_bar() ?>
     <div class="news-grid news-grid-3"><?php foreach ($items as $n): ?><?= news_card($n) ?><?php endforeach; ?></div>
-    <?= pagination($pg, ['id']) ?>
+    <?= pagination($pg, $order === 'views' ? ['id', 'order'] : ['id']) ?>
   <?php else: ?>
     <?= empty_state('لا توجد أخبار في هذا التصنيف حالياً.') ?>
   <?php endif; ?>

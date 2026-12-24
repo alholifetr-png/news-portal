@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -335,36 +335,50 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
             </div>
           </div>
         </td>
-        <td><?= $n['category_name'] ? '<a href="' . e(panel_url('news.php?cat=' . (int)$n['category_id'])) . '"><span class="cat-dot" style="--c:' . e($n['category_color']) . '"></span>' . e($n['category_name']) . '</a>' : '<span class="muted">—</span>' ?></td>
-        <?php if ($seeAll): ?><td><a href="<?= e(panel_url('news.php?author=' . (int)$n['author_id'])) ?>"><?= e($n['author_name']) ?></a></td><?php endif; ?>
+        <td><?= $n['category_name'] ? '<span class="cat-dot" style="--c:' . e($n['category_color']) . '"></span>' . e($n['category_name']) : '<span class="muted">—</span>' ?></td>
+        <?php if ($seeAll): ?><td><?= e($n['author_name']) ?></td><?php endif; ?>
         <td><?= status_badge($ds) ?></td>
         <td><?= e(number_format((int)$n['views'])) ?></td>
         <td class="nowrap"><?= e(time_ago($n['updated_at'])) ?></td>
         <td class="t-end">
           <div class="row-actions">
-            <?php if (can('news.edit', $n)): ?><a class="ib" title="تعديل" href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><?= icon('edit', 17) ?></a>
-            <button class="ib" type="button" title="تعديل سريع" data-quick="<?= e(json_encode(['id' => (int)$n['id'], 'title' => (string)$n['title'], 'cat' => (int)$n['category_id'], 'slug' => (string)$n['slug'], 'feat' => (int)$n['is_featured'], 'brk' => (int)$n['is_breaking']], JSON_UNESCAPED_UNICODE)) ?>"><?= icon('bolt', 17) ?></button><?php endif; ?>
+            <?php if (can('news.edit', $n)): ?><a class="ib" title="تعديل" href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><?= icon('edit', 17) ?></a><?php endif; ?>
             <a class="ib" title="معاينة" target="_blank" rel="noopener" href="<?= e(news_url($n)) ?>"><?= icon('eye', 17) ?></a>
-            <?php $postBtn = function (string $act, string $title, string $ic, string $cls = '', string $confirm = '') use ($n) {
+            <?php
+            $postBtn = function (string $act, string $title, string $ic, string $cls = '', string $confirm = '') use ($n) {
                 echo '<form method="post" class="inline">' . csrf_field() . back_field() . '<input type="hidden" name="id" value="' . (int)$n['id'] . '"><input type="hidden" name="action" value="' . e($act) . '">'
                     . '<button class="ib ' . e($cls) . '" type="submit" title="' . e($title) . '"' . ($confirm ? ' data-confirm="' . e($confirm) . '"' : '') . '>' . icon($ic, 17) . '</button></form>';
             };
-            echo '<details class="more"><summary class="ib" title="إجراءات أخرى" aria-label="إجراءات أخرى">⋮</summary><div class="more-menu">';
-            if ($own && $n['status'] === 'draft') { $postBtn('submit', 'إرسال للمراجعة', 'send'); }
-            if (can('news.publish')) {
-                if ($n['status'] === 'published') {
-                    $postBtn('feature', $n['is_featured'] ? 'إلغاء التمييز' : 'تمييز', 'star', $n['is_featured'] ? 'on' : '');
-                    $postBtn('breaking', $n['is_breaking'] ? 'إلغاء العاجل' : 'جعله عاجلاً', 'bolt', $n['is_breaking'] ? 'on' : '');
-                    $postBtn('unpublish', 'إلغاء النشر', 'undo', '', 'سيعود الخبر إلى المسودات ولن يراه الزوار. متابعة؟');
-                } else {
-                    $postBtn('publish', 'نشر الآن', 'check', 'ok');
-                }
-                if ($n['status'] !== 'archived') { $postBtn('archive', 'أرشفة', 'archive', '', 'أرشفة هذا الخبر؟'); }
+            $menuBtn = function (string $act, string $label, string $ic, string $cls = '', string $confirm = '') use ($n) {
+                echo '<form method="post" class="menu-item-form">' . csrf_field() . back_field() . '<input type="hidden" name="id" value="' . (int)$n['id'] . '"><input type="hidden" name="action" value="' . e($act) . '">'
+                    . '<button class="menu-item ' . e($cls) . '" type="submit"' . ($confirm ? ' data-confirm="' . e($confirm) . '"' : '') . '>' . icon($ic, 15) . ' ' . e($label) . '</button></form>';
+            };
+            if (can('news.publish') && $n['status'] !== 'published') {
+                $postBtn('publish', 'نشر الآن', 'check', 'ok');
+            } elseif (can('news.publish') && $n['status'] === 'published') {
+                $postBtn('feature', $n['is_featured'] ? 'إلغاء التمييز' : 'تمييز', 'star', $n['is_featured'] ? 'on' : '');
             }
-            if (can('news.create')) { $postBtn('duplicate', 'تكرار كمسودة', 'copy'); }
-            if (can('news.delete', $n)) { $postBtn('delete', 'حذف', 'trash', 'danger', 'حذف الخبر نهائياً؟ لا يمكن التراجع.'); }
-            echo '</div></details>';
             ?>
+            <div class="more-menu">
+              <button type="button" class="ib more-toggle" aria-haspopup="true" aria-expanded="false" title="المزيد">⋮</button>
+              <div class="more-dropdown" hidden role="menu">
+                <?php if (can('news.edit', $n)): ?>
+                  <button type="button" class="menu-item" data-quick="<?= e(json_encode(['id' => (int)$n['id'], 'title' => (string)$n['title'], 'cat' => (int)$n['category_id'], 'slug' => (string)$n['slug'], 'feat' => (int)$n['is_featured'], 'brk' => (int)$n['is_breaking']], JSON_UNESCAPED_UNICODE)) ?>"><?= icon('bolt', 15) ?> تعديل سريع</button>
+                <?php endif; ?>
+                <?php
+                if ($own && $n['status'] === 'draft') { $menuBtn('submit', 'إرسال للمراجعة', 'send'); }
+                if (can('news.publish')) {
+                    if ($n['status'] === 'published') {
+                        $menuBtn('breaking', $n['is_breaking'] ? 'إلغاء العاجل' : 'جعله عاجلاً', 'bolt', $n['is_breaking'] ? 'on' : '');
+                        $menuBtn('unpublish', 'إلغاء النشر', 'undo', '', 'سيعود الخبر إلى المسودات ولن يراه الزوار. متابعة؟');
+                    }
+                    if ($n['status'] !== 'archived') { $menuBtn('archive', 'أرشفة', 'archive', '', 'أرشفة هذا الخبر؟'); }
+                }
+                if (can('news.create')) { $menuBtn('duplicate', 'تكرار كمسودة', 'copy'); }
+                if (can('news.delete', $n)) { $menuBtn('delete', 'حذف نهائياً', 'trash', 'danger', 'حذف الخبر نهائياً؟ لا يمكن التراجع.'); }
+                ?>
+              </div>
+            </div>
           </div>
         </td>
       </tr>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/profile.php
  *  Description : صفحة الملف الشخصي
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -51,6 +51,38 @@ if ($action === 'info') {
     }
     redirect(panel_url('profile.php'));
 }
+
+if ($action === 'avatar') {
+    require_once APP_ROOT . '/includes/upload.php';
+    if (isset($_POST['remove_avatar'])) {
+        $cur = (string)($user['avatar_path'] ?? '');
+        if ($cur !== '') {
+            delete_upload($cur);
+            db_update('users', ['avatar_path' => null], 'id = ?', [$uid]);
+            log_activity('profile.avatar', 'user', $uid, 'حذف الصورة الشخصية');
+            flash('success', 'تم حذف الصورة الشخصية.');
+        }
+        redirect(panel_url('profile.php'));
+    }
+    $f = $_FILES['avatar'] ?? null;
+    if (!is_array($f) || (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        flash('error', 'اختر صورة للرفع.');
+        redirect(panel_url('profile.php'));
+    }
+    try {
+        $up = save_uploaded_image($f);
+        $oldPath = (string)(db_val('SELECT avatar_path FROM users WHERE id = ?', [$uid]) ?: '');
+        db_update('users', ['avatar_path' => $up['path']], 'id = ?', [$uid]);
+        if ($oldPath !== '' && $oldPath !== $up['path']) {
+            delete_upload($oldPath);
+        }
+        log_activity('profile.avatar', 'user', $uid, 'تحديث الصورة الشخصية');
+        flash('success', 'تم تحديث الصورة الشخصية.');
+    } catch (Throwable $e) {
+        flash('error', $e->getMessage());
+    }
+    redirect(panel_url('profile.php'));
+}
 if ($action === 'password') {
     $cur = (string)($_POST['current'] ?? '');
     $new = (string)($_POST['new'] ?? '');
@@ -88,6 +120,28 @@ panel_begin('ملفي الشخصي', 'profile');
   <?= stat_card('مشاهدات أخباري', $mine['views'], 'eye', 'gold') ?>
 </section>
 <div class="grid-2">
+  <section class="panel-card">
+    <div class="card-head"><h3>الصورة الشخصية</h3></div>
+    <div class="avatar-edit">
+      <?php if (!empty($u['avatar_path'])): ?>
+        <img class="avatar-preview" src="<?= e(upload_url($u['avatar_path'])) ?>" alt="">
+      <?php else: ?>
+        <span class="avatar-preview av-fallback" style="<?= e(avatar_style((string)$u['name'])) ?>"><?= e(mb_substr((string)$u['name'], 0, 1)) ?></span>
+      <?php endif; ?>
+      <div>
+        <p class="hint">اختيارية — تظهر بجانب مقالاتك واسمك في التعليقات وصفحة الكاتب. JPG أو PNG أو WEBP.</p>
+        <form method="post" enctype="multipart/form-data" class="avatar-form"><?= csrf_field() ?><input type="hidden" name="action" value="avatar">
+          <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" required>
+          <button class="btn btn-soft" type="submit"><?= icon('upload', 16) ?> رفع صورة</button>
+        </form>
+        <?php if (!empty($u['avatar_path'])): ?>
+        <form method="post" class="avatar-form" style="margin-top:6px"><?= csrf_field() ?><input type="hidden" name="action" value="avatar">
+          <button class="btn btn-ghost" type="submit" name="remove_avatar" value="1" data-confirm="حذف الصورة الشخصية؟"><?= icon('trash', 16) ?> حذف الصورة</button>
+        </form>
+        <?php endif; ?>
+      </div>
+    </div>
+  </section>
   <section class="panel-card">
     <div class="card-head"><h3>البيانات الشخصية</h3><span class="badge b-green"><?= e(role_label($u['role'])) ?></span></div>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="info">

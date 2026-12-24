@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/headers.map.php
  *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -150,6 +150,8 @@ return [
     'assets/css/panel.css'  => 'أنماط لوحات التحكم',
     'assets/css/login.css'  => 'أنماط صفحات الدخول',
     'assets/js/site.js'     => 'سكربت الموقع العام',
+    'assets/js/enhance.js'  => 'تحسينات القارئ: متابعة القراءة، مشاركة الاقتباس، السجل، اختصارات لوحة المفاتيح',
+    'assets/css/enhance.css' => 'تنسيق تحسينات القارئ',
     'assets/css/reader.css' => 'تنسيق القارئ الصوتي للأخبار',
     'assets/js/ai.js'     => 'أزرار التلخيص والترجمة بالذكاء الاصطناعي (القارئ والمحرر)',
     'assets/js/reader.js' => 'القارئ الصوتي للأخبار (Web Speech API)',

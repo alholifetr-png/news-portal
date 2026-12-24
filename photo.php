@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : photo.php
  *  Description : صفحة الصورة: عرض ومشاركة وتعليقات
- *  Version     : 1.8.5 (Hooks API 1)
+ *  Version     : 1.8.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -23,6 +23,7 @@ $albumId = (int)($m['album_id'] ?? 0);
 $scope = 'is_cover = 0' . ($albumId ? ' AND album_id = ' . $albumId : '');
 $prev = db_row("SELECT id, title FROM media WHERE {$scope} AND id < ? ORDER BY id DESC LIMIT 1", [$id]);
 $next = db_row("SELECT id, title FROM media WHERE {$scope} AND id > ? ORDER BY id ASC LIMIT 1", [$id]);
+$albumPhotos = $albumId ? db_all("SELECT id, title, thumb_path, path, alt FROM media WHERE is_cover = 0 AND album_id = ? ORDER BY id ASC", [$albumId]) : [];
 $others = db_all("SELECT * FROM media WHERE {$scope} AND id <> ? ORDER BY id DESC LIMIT 8", [$id]);
 
 $title = trim((string)$m['title']) !== '' ? (string)$m['title'] : 'صورة رقم ' . $id;
@@ -48,13 +49,15 @@ require ext_partial('front_header.php');
         <img src="<?= e($full) ?>" alt="<?= e($m['alt'] ?: $title) ?>"<?= (int)$m['width'] > 0 ? ' width="' . (int)$m['width'] . '" height="' . (int)$m['height'] . '"' : '' ?> decoding="async">
       </a>
     </figure>
-
-    <?php if ($albumId):
-      $film = array_merge(array_reverse(db_all("SELECT id, title, thumb_path FROM media WHERE {$scope} AND id < ? ORDER BY id DESC LIMIT 7", [$id])), [$m],
-          db_all("SELECT id, title, thumb_path FROM media WHERE {$scope} AND id > ? ORDER BY id ASC LIMIT 7", [$id]));
-      if (count($film) > 1): ?>
-    <nav class="film" aria-label="صور الألبوم"><?php foreach ($film as $f): ?><a href="<?= e(photo_url($f)) ?>"<?= (int)$f['id'] === $id ? ' aria-current="true"' : '' ?>><img src="<?= e(upload_url($f['thumb_path'])) ?>" alt="<?= e($f['title']) ?>" loading="lazy"></a><?php endforeach; ?></nav>
-    <?php endif; endif; ?>
+    <?php if (count($albumPhotos) > 1): ?>
+    <div class="photo-strip" aria-label="صور الألبوم">
+      <?php foreach ($albumPhotos as $ap): $isCur = (int)$ap['id'] === $id; ?>
+        <a class="photo-strip-item<?= $isCur ? ' is-current' : '' ?>" href="<?= e(photo_url($ap)) ?>"<?= $isCur ? ' aria-current="true"' : '' ?>>
+          <img src="<?= e(upload_url($ap['thumb_path'] ?: $ap['path'])) ?>" alt="<?= e($ap['alt'] ?: $ap['title'] ?: '') ?>" loading="lazy">
+        </a>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
 
     <h1 class="video-title"><?= e($title) ?></h1>
     <?php if ($caption !== ''): ?><p class="lead photo-caption"><?= e($caption) ?></p><?php endif; ?>
