@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -121,6 +121,24 @@ function panel_begin(string $title, string $active = ''): void
       <button class="burger" type="button" aria-label="القائمة" data-side-open><?= icon('menu', 24) ?></button>
       <h1><?= e($title) ?></h1>
       <div class="top-user">
+        <?php
+          $__notifCount = function_exists('panel_notifications_count') ? panel_notifications_count() : 0;
+        ?>
+        <div class="notif-wrap" data-notif-wrap>
+          <button class="notif-btn" type="button" data-notif-toggle aria-expanded="false" aria-haspopup="true" title="الإشعارات">
+            <?= icon('bell', 18) ?>
+            <span class="notif-dot" data-notif-count <?= $__notifCount ? '' : 'hidden' ?>><?= $__notifCount > 99 ? '99+' : (int)$__notifCount ?></span>
+          </button>
+          <div class="notif-panel" data-notif-panel hidden>
+            <div class="notif-head">
+              <strong>الإشعارات</strong>
+              <button type="button" class="link-btn" data-notif-read-all>تعليمليم الكل كمقروء</button>
+            </div>
+            <div class="notif-list" data-notif-list>
+              <p class="notif-empty">لا إشعارات جديدة</p>
+            </div>
+          </div>
+        </div>
         <button class="pal-btn" type="button" data-palette-open title="بحث وانتقال سريع (Ctrl+K)"><?= icon('search', 16) ?><kbd>Ctrl K</kbd></button>
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي / النهاري" aria-pressed="false">
           <span class="theme-ic-moon"><?= icon('moon', 18) ?></span>

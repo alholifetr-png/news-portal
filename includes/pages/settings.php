@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -104,7 +104,7 @@ if ($action === 'save') {
     set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
 
     $lm = post_str('login_mode', 'password');
-    set_setting('login_mode', $lm === 'otp_2fa' ? 'otp_2fa' : 'password');
+    set_setting('login_mode', in_array($lm, ['otp_2fa', 'totp_2fa'], true) ? $lm : 'password');
     $mf = post_str('mail_from');
     set_setting('mail_from', filter_var($mf, FILTER_VALIDATE_EMAIL) ? $mf : '');
     set_setting('smtp_host', mb_substr(post_str('smtp_host'), 0, 150));
@@ -505,8 +505,9 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div>
         <label class="lbl">طريقة تسجيل دخول الفريق (المدير/المحرر/المراسل)</label>
         <select class="in" name="login_mode">
-          <option value="password" <?= login_mode() === 'password' ? 'selected' : '' ?>>كلمة المرور فقط</option>
-          <option value="otp_2fa" <?= login_mode() === 'otp_2fa' ? 'selected' : '' ?>>كلمة المرور + رمز تحقق على البريد (اختبر البريد أولاً!)</option>
+          <option value="password" <?= login_mode() === 'password' ? 'selected' : '' ?>>كلمة المرور فقط (مع TOTP اختياري إن فعّله المستخدم)</option>
+          <option value="otp_2fa" <?= login_mode() === 'otp_2fa' ? 'selected' : '' ?>>كلمة المرور + رمز على البريد (اختبر البريد أولاً!)</option>
+          <option value="totp_2fa" <?= login_mode() === 'totp_2fa' ? 'selected' : '' ?>>كلمة المرور + تطبيق المصادقة (TOTP) لمن فعّله — مُوصى به</option>
         </select>
       </div>
       <div><label class="lbl">بريد المرسل (From) <small>(اتركه فارغاً للتلقائي)</small></label><input class="in" dir="ltr" type="email" name="mail_from" value="<?= e($S('mail_from')) ?>" placeholder="no-reply@example.com"></div>

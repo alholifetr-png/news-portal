@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -710,5 +710,114 @@
       }
     });
   })();
+
+
+
+  /* إشعارات اللوحة */
+  (function () {
+    var wrap = document.querySelector('[data-notif-wrap]');
+    if (!wrap) return;
+    var btn = wrap.querySelector('[data-notif-toggle]');
+    var panel = wrap.querySelector('[data-notif-panel]');
+    var list = wrap.querySelector('[data-notif-list]');
+    var countEl = wrap.querySelector('[data-notif-count]');
+    var base = (document.querySelector('meta[name="base-url"]') || {}).content || '';
+    var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+    var loaded = false;
+
+    function setCount(n) {
+      if (!countEl) return;
+      n = parseInt(n, 10) || 0;
+      countEl.hidden = n <= 0;
+      countEl.textContent = n > 99 ? '99+' : String(n);
+    }
+
+    function render(items) {
+      if (!list) return;
+      if (!items || !items.length) {
+        list.innerHTML = '<p class="notif-empty">لا إشعارات</p>';
+        return;
+      }
+      list.innerHTML = items.map(function (it) {
+        var href = it.link || '#';
+        var cls = 'notif-item' + (it.is_read ? '' : ' is-unread');
+        var body = it.body ? '<small>' + escapeHtml(it.body) + '</small>' : '';
+        var time = it.time ? '<small>' + escapeHtml(it.time) + '</small>' : '';
+        return '<a class="' + cls + '" href="' + escapeHtml(href) + '" data-notif-id="' + it.id + '"><b>' + escapeHtml(it.title) + '</b>' + body + time + '</a>';
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, function (c) {
+        return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+      });
+    }
+
+    function load() {
+      fetch(base + 'api/panel_notifications.php?action=list', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) return;
+          setCount(data.count);
+          render(data.items || []);
+          loaded = true;
+        })
+        .catch(function () {});
+    }
+
+    function mark(id) {
+      var fd = new FormData();
+      fd.append('action', 'mark_read');
+      fd.append('_csrf', csrf);
+      if (id) fd.append('id', String(id));
+      fetch(base + 'api/panel_notifications.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && data.ok) setCount(data.count);
+        })
+        .catch(function () {});
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && !loaded) load();
+    });
+    document.addEventListener('click', function (e) {
+      if (!wrap.contains(e.target)) {
+        panel.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    var readAll = wrap.querySelector('[data-notif-read-all]');
+    if (readAll) {
+      readAll.addEventListener('click', function () {
+        mark(null);
+        list.querySelectorAll('.is-unread').forEach(function (el) { el.classList.remove('is-unread'); });
+        setCount(0);
+      });
+    }
+    list.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-notif-id]');
+      if (!a) return;
+      mark(a.getAttribute('data-notif-id'));
+    });
+    // تحديث دوري خفيف
+    setInterval(function () {
+      if (document.hidden) return;
+      fetch(base + 'api/panel_notifications.php?action=list', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && data.ok) {
+            setCount(data.count);
+            if (!panel.hidden) render(data.items || []);
+          }
+        })
+        .catch(function () {});
+    }, 60000);
+  })();
+
 
 })();

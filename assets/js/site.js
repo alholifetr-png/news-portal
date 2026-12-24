@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/site.js
  *  Description : سكربت الموقع العام
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -253,4 +253,73 @@
     });
     syncButtons();
   })();
+
+
+  /* تمرير لا نهائي لقوائم الأخبار */
+  var feed = document.querySelector('[data-infinite]');
+  if (feed) {
+    var page = parseInt(feed.getAttribute('data-page') || '1', 10);
+    var total = parseInt(feed.getAttribute('data-total') || '0', 10);
+    var per = parseInt(feed.getAttribute('data-per') || '12', 10);
+    var loading = false;
+    var done = page * per >= total;
+    var status = document.querySelector('[data-infinite-status]');
+    var fallback = document.querySelector('[data-infinite-fallback]');
+    if (fallback && total > per) {
+      /* نخفي الباجينيشن التقليدي عند دعم التمرير */
+      fallback.hidden = true;
+    }
+    function loadMore() {
+      if (loading || done) return;
+      loading = true;
+      if (status) { status.hidden = false; status.querySelector('.infinite-loading').hidden = false; status.querySelector('.infinite-end').hidden = true; }
+      var next = page + 1;
+      var url = feed.getAttribute('data-feed-url') + '?page=' + next + '&order=' + encodeURIComponent(feed.getAttribute('data-order') || 'latest');
+      var cat = feed.getAttribute('data-cat');
+      var tag = feed.getAttribute('data-tag');
+      var excl = feed.getAttribute('data-exclude');
+      var perAttr = feed.getAttribute('data-per');
+      if (cat) url += '&cat=' + encodeURIComponent(cat);
+      if (tag) url += '&tag=' + encodeURIComponent(tag);
+      if (excl) url += '&exclude=' + encodeURIComponent(excl);
+      if (perAttr) url += '&per=' + encodeURIComponent(perAttr);
+      fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) throw new Error('bad');
+          if (data.html) {
+            var tmp = document.createElement('div');
+            tmp.innerHTML = data.html;
+            while (tmp.firstChild) feed.appendChild(tmp.firstChild);
+          }
+          page = data.page || next;
+          done = !data.has_more;
+          if (done && status) {
+            status.querySelector('.infinite-loading').hidden = true;
+            status.querySelector('.infinite-end').hidden = false;
+          }
+        })
+        .catch(function () {
+          if (fallback) fallback.hidden = false;
+          done = true;
+        })
+        .finally(function () {
+          loading = false;
+          if (done && status && status.querySelector('.infinite-end').hidden) status.hidden = true;
+        });
+    }
+    if ('IntersectionObserver' in window) {
+      var sentinel = document.createElement('div');
+      sentinel.setAttribute('data-infinite-sentinel', '');
+      sentinel.style.height = '1px';
+      feed.parentNode.appendChild(sentinel);
+      var io = new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) loadMore();
+      }, { rootMargin: '400px 0px' });
+      io.observe(sentinel);
+    } else if (fallback) {
+      fallback.hidden = false;
+    }
+  }
+
 })();

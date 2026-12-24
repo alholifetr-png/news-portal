@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/mail.php
  *  Description : إرسال البريد (SMTP/mail)
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -122,7 +122,8 @@ function smtp_send(string $host, int $port, string $user, string $pass, string $
 
 function login_mode(): string
 {
-    return setting('login_mode', 'password') === 'otp_2fa' ? 'otp_2fa' : 'password';
+    $m = (string)setting('login_mode', 'password');
+    return in_array($m, ['otp_2fa', 'totp_2fa'], true) ? $m : 'password';
 }
 
 /** ينشئ رمزاً من 6 أرقام ويرسله للمستخدم. */

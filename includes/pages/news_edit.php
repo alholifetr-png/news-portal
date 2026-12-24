@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -176,6 +176,31 @@ if (is_post()) {
         }
         sync_news_tags($newsId, $f['tags']);
         do_action('news_saved', $newsId, $data, $news ?? null, $act);
+        if ($act === 'submit' && function_exists('notify_panel')) {
+            notify_panel(
+                'news.submit',
+                'خبر بانتظار المراجعة: ' . mb_substr($f['title'], 0, 80),
+                (string)($user['name'] ?? ''),
+                panel_url('news_edit.php?id=' . $newsId),
+                null,
+                'editor',
+                'news',
+                $newsId
+            );
+            notify_panel(
+                'news.submit',
+                'خبر بانتظار المراجعة: ' . mb_substr($f['title'], 0, 80),
+                (string)($user['name'] ?? ''),
+                panel_url('news_edit.php?id=' . $newsId),
+                null,
+                'admin',
+                'news',
+                $newsId
+            );
+        }
+        if ($act === 'publish' && ($pubAt && strtotime((string)$pubAt) > time()) && function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
+            db_update('news', ['status' => 'scheduled', 'scheduled_at' => $pubAt], 'id = ?', [$newsId]);
+        }
         log_activity($logAct, 'news', $newsId, $f['title']);
 
         $msgs = ['submit' => 'أُرسل الخبر للمراجعة بنجاح.', 'publish' => ($pubAt && strtotime((string)$pubAt) > time()) ? 'تمت جدولة الخبر للنشر في الوقت المحدد.' : 'تم نشر الخبر.'];

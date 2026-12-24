@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -24,6 +24,7 @@ $heroNews = cache_remember('home_hero', 60, function () {
 
 $heroIds = array_column($heroNews, 'id');
 $latestNews = cache_remember('home_latest', 60, fn() => public_news(['exclude' => $heroIds, 'limit' => 6]));
+$homeLatestTotal = (int)cache_remember('home_latest_total', 60, fn() => public_news_count(['exclude' => $heroIds]));
 if (!$latestNews && $heroNews) {
     // عدد الأخبار قليل (أقل من أو يساوي أخبار الواجهة): نعرض أحدثها بدل ترك القسم فارغاً
     $latestNews = array_slice($heroNews, 0, 6);
@@ -66,8 +67,12 @@ ext_zone('home_top');
     <?php ext_zone('home_main_top'); ?>
     <?= section_head('آخر الأخبار', url('search.php')) ?>
     <?php if ($latestNews): ?>
-      <div class="news-grid">
+      <div class="news-grid" id="home-news-feed" data-infinite data-home-latest data-feed-url="<?= e(url('api/news_feed.php')) ?>" data-page="1" data-total="<?= (int)($homeLatestTotal ?? count($latestNews)) ?>" data-per="6" data-exclude="<?= e(implode(',', $heroIds ?? [])) ?>">
         <?php foreach ($latestNews as $n): ?><?= news_card($n) ?><?php endforeach; ?>
+      </div>
+      <div class="infinite-status" data-infinite-status hidden>
+        <span class="infinite-loading">جاري التحميل…</span>
+        <span class="infinite-end" hidden>لا مزيد من الأخبار</span>
       </div>
     <?php else: ?>
       <?= empty_state('لا توجد أخبار منشورة بعد.') ?>

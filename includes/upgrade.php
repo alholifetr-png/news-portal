@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 14) {
+    if ($ver >= 15) {
         return;
     }
     try {
@@ -254,7 +254,18 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '14');
+        
+        if ($ver < 15) {
+            // v1.8.8: TOTP للمصادقة الثنائية
+            if (!schema_col_exists('users', 'totp_secret')) {
+                try { $pdo->exec("ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64) NULL"); } catch (Throwable $e) {}
+            }
+            if (!schema_col_exists('users', 'totp_enabled')) {
+                try { $pdo->exec("ALTER TABLE users ADD COLUMN totp_enabled TINYINT NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
+            }
+        }
+
+        set_setting('schema_version', '15');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : category.php
  *  Description : صفحة التصنيف
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -51,8 +51,15 @@ require ext_partial('front_header.php');
   </div>
   <?php endif; ?>
   <?php if ($items): ?>
-    <div class="news-grid news-grid-3"><?php foreach ($items as $n): ?><?= news_card($n) ?><?php endforeach; ?></div>
-    <?= pagination($pg, $order === 'views' ? ['id', 'order'] : ['id']) ?>
+    <div class="news-grid news-grid-3" id="news-feed" data-infinite data-feed-url="<?= e(url('api/news_feed.php')) ?>" data-cat="<?= (int)$id ?>" data-order="<?= e($order) ?>" data-page="<?= (int)$pg['page'] ?>" data-total="<?= (int)$total ?>" data-per="<?= (int)$perPage ?>">
+      <?php foreach ($items as $n): ?><?= news_card($n) ?><?php endforeach; ?>
+    </div>
+    <div class="infinite-status" data-infinite-status hidden>
+      <span class="infinite-loading">جاري التحميل…</span>
+      <span class="infinite-end" hidden>لا مزيد من الأخبار</span>
+    </div>
+    <noscript><?= pagination($pg, $order === 'views' ? ['id', 'order'] : ['id']) ?></noscript>
+    <div class="pager-fallback" data-infinite-fallback><?= pagination($pg, $order === 'views' ? ['id', 'order'] : ['id']) ?></div>
   <?php else: ?>
     <?= empty_state('لا توجد أخبار في هذا التصنيف حالياً.') ?>
   <?php endif; ?>

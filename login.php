@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : login.php
  *  Description : تسجيل الدخول (الفريق والأعضاء)
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -26,14 +26,14 @@ $needVerify = false;
 $username = '';
 $otpUid = (int)($_SESSION['otp_uid'] ?? 0);
 if ($otpUid && (time() - (int)($_SESSION['otp_time'] ?? 0)) > 900) {
-    unset($_SESSION['otp_uid'], $_SESSION['otp_time']);
+    unset($_SESSION['otp_uid'], $_SESSION['otp_time'], $_SESSION['otp_method']);
     $otpUid = 0;
 }
 $otpUser = $otpUid ? db_row('SELECT * FROM users WHERE id = ? AND is_active = 1', [$otpUid]) : null;
 
 function finish_login(array $user): never
 {
-    unset($_SESSION['otp_uid'], $_SESSION['otp_time']);
+    unset($_SESSION['otp_uid'], $_SESSION['otp_time'], $_SESSION['otp_method']);
     login_user($user);
     log_activity('login', 'user', (int)$user['id']);
     $to = (string)($_SESSION['intended'] ?? '');
@@ -54,23 +54,36 @@ if (is_post()) {
     $step = post_str('step', 'password');
 
     if ($step === 'cancel') {
-        unset($_SESSION['otp_uid'], $_SESSION['otp_time']);
+        unset($_SESSION['otp_uid'], $_SESSION['otp_time'], $_SESSION['otp_method']);
         redirect('login.php');
     }
 
     if ($step === 'code' && $otpUser) {
         $key = 'otp_' . $otpUser['id'];
+        $method = (string)($_SESSION['otp_method'] ?? (user_totp_enabled($otpUser) ? 'totp' : 'email'));
         if (login_locked($key)) {
             $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
+        } elseif ($method === 'totp') {
+            $code = preg_replace('/\D/', '', post_str('code')) ?? '';
+            $secret = (string)($otpUser['totp_secret'] ?? '');
+            if ($secret !== '' && totp_verify($secret, $code)) {
+                clear_failed_logins($key);
+                unset($_SESSION['otp_method']);
+                finish_login($otpUser);
+            } else {
+                record_failed_login($key);
+                $error = 'رمز تطبيق المصادقة غير صحيح.';
+            }
         } elseif (post_str('resend') !== '') {
-            record_failed_login($key); // إعادة الإرسال تُحتسب ضمن الحد (تمنع إغراق البريد وتصفير عدّاد المحاولات)
+            record_failed_login($key);
             $error = issue_login_code($otpUser) ? '' : 'تعذّر إرسال الرمز. تحقق من إعدادات البريد.';
             if ($error === '') {
                 flash('success', 'أُرسل رمز جديد إلى بريدك.');
                 redirect('login.php');
             }
-        } elseif (verify_login_code((int)$otpUser['id'], preg_replace('/\D/', '', post_str('code')))) {
+        } elseif (verify_login_code((int)$otpUser['id'], preg_replace('/\D/', '', post_str('code')) ?? '')) {
             clear_failed_logins($key);
+            unset($_SESSION['otp_method']);
             finish_login($otpUser);
         } else {
             record_failed_login($key);
@@ -97,12 +110,19 @@ if (is_post()) {
                     $user['password_hash'] = hash_password($password);
                     db_update('users', ['password_hash' => $user['password_hash']], 'id = ?', [(int)$user['id']]);
                 }
-                if (login_mode() === 'otp_2fa' && is_staff_role((string)$user['role'])) {
-                    if (issue_login_code($user)) {
-                        $_SESSION['otp_uid'] = (int)$user['id'];
-                        $_SESSION['otp_time'] = time();
+                if (login_requires_second_factor($user)) {
+                    $_SESSION['otp_uid'] = (int)$user['id'];
+                    $_SESSION['otp_time'] = time();
+                    if (user_totp_enabled($user)) {
+                        $_SESSION['otp_method'] = 'totp';
                         redirect('login.php');
                     }
+                    // بريد OTP
+                    if (issue_login_code($user)) {
+                        $_SESSION['otp_method'] = 'email';
+                        redirect('login.php');
+                    }
+                    unset($_SESSION['otp_uid'], $_SESSION['otp_time'], $_SESSION['otp_method']);
                     $error = 'تعذّر إرسال رمز التحقق إلى بريدك. تحقق من إعدادات البريد أو اطلب من المدير تعطيل التحقق بخطوتين.';
                 } else {
                     finish_login($user);
@@ -150,18 +170,24 @@ $siteName = (string)setting('site_name');
       <span class="theme-ic-moon"><?= icon('moon', 18) ?></span>
       <span class="theme-ic-sun"><?= icon('sun', 18) ?></span>
     </button>
-    <?php if ($otpUser): ?>
+    <?php if ($otpUser):
+      $otpMethod = (string)($_SESSION['otp_method'] ?? (user_totp_enabled($otpUser) ? 'totp' : 'email'));
+    ?>
     <form class="login-card" method="post" autocomplete="off">
       <?= csrf_field() ?><input type="hidden" name="step" value="code">
       <h1>رمز التحقق</h1>
+      <?php if ($otpMethod === 'totp'): ?>
+      <p class="sub">افتح تطبيق المصادقة (Google Authenticator أو مشابه) وأدخل الرمز المكوّن من 6 أرقام.</p>
+      <?php else: ?>
       <p class="sub">أرسلنا رمزاً من 6 أرقام إلى <span dir="ltr"><?= e(preg_replace('/(?<=.).(?=[^@]*@)/', '*', (string)$otpUser['email'])) ?></span></p>
+      <?php endif; ?>
       <?php if ($error): ?><div class="alert"><?= icon('alert', 18) ?><span><?= e($error) ?></span></div><?php endif; ?>
       <?php foreach (pull_flashes() as $f): ?><div class="alert alert-ok"><?= icon('check', 18) ?><span><?= e($f['m']) ?></span></div><?php endforeach; ?>
       <label for="code">الرمز</label>
       <div class="field"><?= icon('shield', 18) ?><input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" dir="ltr" autocomplete="one-time-code" required autofocus></div>
       <button class="submit" type="submit">تأكيد <?= icon('chevron-left', 18) ?></button>
       <div class="login-links">
-        <button class="link-btn" type="submit" name="resend" value="1" formnovalidate>إعادة إرسال الرمز</button>
+        <?php if ($otpMethod !== 'totp'): ?><button class="link-btn" type="submit" name="resend" value="1" formnovalidate>إعادة إرسال الرمز</button><?php endif; ?>
         <button class="link-btn" type="submit" name="step" value="cancel" formnovalidate>← رجوع</button>
       </div>
     </form>

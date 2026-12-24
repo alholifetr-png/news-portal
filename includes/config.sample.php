@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/config.sample.php
  *  Description : نموذج ملف الإعدادات config.php
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

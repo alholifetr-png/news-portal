@@ -188,3 +188,53 @@ function home_authors_html(): string
     }
     return $h . '</div></section>';
 }
+
+
+/** ينشر الأخبار المجدولة التي حان وقتها (يُستدعى عند الإقلاع بشكل خفيف). */
+function publish_due_news(): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    try {
+        $rows = db_all(
+            "SELECT id, title, author_id FROM news
+             WHERE status = 'published' AND published_at IS NOT NULL AND published_at <= ? AND published_at > ?
+             LIMIT 20",
+            [now(), date('Y-m-d H:i:s', time() - 86400)]
+        );
+        // الأخبار المجدولة تُحفظ status=published مع published_at مستقبلي — لا حاجة لتحديث status.
+        // نستخدم scheduled_at إن وُجد:
+        if (function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
+            $due = db_all(
+                "SELECT id, title, author_id FROM news
+                 WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ?
+                 LIMIT 30",
+                [now()]
+            );
+            foreach ($due as $r) {
+                db_update('news', [
+                    'status' => 'published',
+                    'published_at' => (string)(db_val('SELECT scheduled_at FROM news WHERE id = ?', [(int)$r['id']]) ?: now()),
+                ], 'id = ?', [(int)$r['id']]);
+                if (function_exists('notify_panel')) {
+                    notify_panel(
+                        'news.published',
+                        'نُشر خبر مجدول: ' . mb_substr((string)$r['title'], 0, 80),
+                        null,
+                        panel_url('news_edit.php?id=' . (int)$r['id']),
+                        (int)($r['author_id'] ?? 0) ?: null,
+                        'editor',
+                        'news',
+                        (int)$r['id']
+                    );
+                }
+                do_action('news_auto_published', (int)$r['id']);
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('publish_due_news: ' . $e->getMessage());
+    }
+}

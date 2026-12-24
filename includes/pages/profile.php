@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/profile.php
  *  Description : صفحة الملف الشخصي
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.8.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -106,6 +106,45 @@ if ($action === 'password') {
     redirect(panel_url('profile.php'));
 }
 
+if ($action === 'totp_start') {
+    $secret = totp_generate_secret();
+    $_SESSION['totp_pending_secret'] = $secret;
+    flash('success', 'امسح رمز QR أو أدخل السر يدوياً ثم أكّد برمز من التطبيق.');
+    redirect(panel_url('profile.php') . '#totp');
+}
+
+if ($action === 'totp_confirm') {
+    $secret = (string)($_SESSION['totp_pending_secret'] ?? '');
+    $code = preg_replace('/\D/', '', post_str('totp_code')) ?? '';
+    if ($secret === '' || !totp_verify($secret, $code)) {
+        flash('error', 'رمز التأكيد غير صحيح. أعد المحاولة أو ابدأ من جديد.');
+    } else {
+        db_update('users', ['totp_secret' => $secret, 'totp_enabled' => 1], 'id = ?', [$uid]);
+        unset($_SESSION['totp_pending_secret']);
+        log_activity('profile.totp', 'user', $uid, 'تفعيل TOTP');
+        flash('success', 'تم تفعيل المصادقة الثنائية بتطبيق المصادقة.');
+    }
+    redirect(panel_url('profile.php') . '#totp');
+}
+
+if ($action === 'totp_disable') {
+    $row = db_row('SELECT password_hash, totp_secret FROM users WHERE id = ?', [$uid]);
+    $pw = (string)($_POST['confirm_password'] ?? '');
+    $code = preg_replace('/\D/', '', post_str('totp_code')) ?? '';
+    $okPw = $row && password_verify($pw, (string)$row['password_hash']);
+    $okCode = $row && !empty($row['totp_secret']) && totp_verify((string)$row['totp_secret'], $code);
+    if (!$okPw || !$okCode) {
+        flash('error', 'أدخل كلمة المرور الحالية ورمزاً صحيحاً من التطبيق لتعطيل المصادقة الثنائية.');
+    } else {
+        db_update('users', ['totp_secret' => null, 'totp_enabled' => 0], 'id = ?', [$uid]);
+        unset($_SESSION['totp_pending_secret']);
+        log_activity('profile.totp', 'user', $uid, 'تعطيل TOTP');
+        flash('success', 'تم تعطيل المصادقة الثنائية.');
+    }
+    redirect(panel_url('profile.php') . '#totp');
+}
+
+
 $u = db_row('SELECT * FROM users WHERE id = ?', [$uid]);
 $mine = [
     'news' => (int)db_val('SELECT COUNT(*) FROM news WHERE author_id = ?', [$uid]),
@@ -164,4 +203,81 @@ panel_begin('ملفي الشخصي', 'profile');
     </form>
   </section>
 </div>
-<?php panel_end(); ?>
+
+<section class="panel-card" id="totp">
+    <div class="card-head"><h3>المصادقة الثنائية (تطبيق المصادقة)</h3></div>
+    <?php
+      $urow = db_row('SELECT totp_secret, totp_enabled FROM users WHERE id = ?', [$uid]);
+      $enabled = $urow && (int)($urow['totp_enabled'] ?? 0) === 1 && !empty($urow['totp_secret']);
+      $pending = (string)($_SESSION['totp_pending_secret'] ?? '');
+      $issuer = (string)setting('site_name', APP_NAME);
+      $account = (string)($u['email'] ?? $u['username'] ?? 'user');
+    ?>
+    <?php if ($enabled): ?>
+      <p class="hint">المصادقة الثنائية <strong>مفعّلة</strong>. سيُطلب رمز من تطبيق المصادقة عند تسجيل الدخول.</p>
+      <form method="post" autocomplete="off" style="margin-top:12px"><?= csrf_field() ?><input type="hidden" name="action" value="totp_disable">
+        <label class="lbl">كلمة المرور الحالية</label>
+        <input class="in" dir="ltr" type="password" name="confirm_password" required autocomplete="current-password">
+        <label class="lbl">رمز التطبيق الحالي</label>
+        <input class="in" dir="ltr" type="text" name="totp_code" inputmode="numeric" maxlength="6" pattern="[0-9]*" required autocomplete="one-time-code">
+        <div class="btn-row" style="margin-top:12px"><button class="btn btn-danger" type="submit">تعطيل المصادقة الثنائية</button></div>
+      </form>
+    <?php elseif ($pending !== ''): ?>
+      <?php $uri = totp_otpauth_uri($pending, $account, $issuer); ?>
+      <p class="hint">امسح رمز QR بتطبيق Google Authenticator / Authy / Microsoft Authenticator، أو أدخل السر يدوياً:</p>
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:12px 0">
+        <canvas id="totp-qr" width="180" height="180" style="border-radius:12px;background:#fff;padding:8px;border:1px solid rgba(0,0,0,.08)"></canvas>
+        <div style="flex:1;min-width:200px">
+          <p class="hint" style="margin:0 0 6px">السر (إن تعذّر المسح):</p>
+          <p dir="ltr" style="font-family:monospace;word-break:break-all;background:var(--panel-muted,#f3f4f6);padding:10px;border-radius:8px;margin:0"><?= e($pending) ?></p>
+        </div>
+      </div>
+      <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+      <script>
+      (function () {
+        var uri = <?= json_encode($uri, JSON_UNESCAPED_SLASHES) ?>;
+        var canvas = document.getElementById('totp-qr');
+        if (!canvas) return;
+        function draw() {
+          if (window.QRCode && QRCode.toCanvas) {
+            QRCode.toCanvas(canvas, uri, { width: 180, margin: 1, color: { dark: '#10201a', light: '#ffffff' } }, function (err) {
+              if (err) canvas.insertAdjacentHTML('afterend', '<p class="hint">تعذّر رسم QR — استخدم السر يدوياً.</p>');
+            });
+          }
+        }
+        if (window.QRCode) draw();
+        else {
+          var s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
+          s.onload = draw;
+          s.onerror = function () {
+            // احتياطي: صورة من خدمة عامة
+            var img = document.createElement('img');
+            img.width = 180; img.height = 180; img.alt = 'QR';
+            img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(uri);
+            canvas.replaceWith(img);
+          };
+          document.head.appendChild(s);
+        }
+      })();
+      </script>
+      <form method="post" autocomplete="off" style="margin-top:12px"><?= csrf_field() ?><input type="hidden" name="action" value="totp_confirm">
+        <label class="lbl">أدخل رمزاً من التطبيق للتأكيد</label>
+        <input class="in" dir="ltr" type="text" name="totp_code" inputmode="numeric" maxlength="6" pattern="[0-9]*" required autofocus autocomplete="one-time-code">
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn btn-primary" type="submit">تأكيد التفعيل</button>
+        </div>
+      </form>
+      <form method="post" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="action" value="totp_start">
+        <button class="btn btn-ghost" type="submit">إعادة توليد سر جديد</button>
+      </form>
+    <?php else: ?>
+      <p class="hint">احمِ حسابك برمز متغيّر من تطبيق المصادقة على هاتفك (يعمل دون إنترنت وبعد كلمة المرور).</p>
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="totp_start">
+        <button class="btn btn-primary" type="submit">بدء تفعيل المصادقة الثنائية</button>
+      </form>
+    <?php endif; ?>
+  </section>
+
+
+<?php panel_end();
