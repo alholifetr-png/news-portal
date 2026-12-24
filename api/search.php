@@ -5,12 +5,15 @@
  * --------------------------------------------------------------
  *  File        : api/search.php
  *  Description : API البحث الفوري (نتائج مختصرة للأخبار المنشورة)
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
+
+[$lim, $win] = rate_limit_for('api_search');
+rate_limit_guard('api_search', $lim, $win);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: public, max-age=30');

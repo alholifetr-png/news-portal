@@ -5,14 +5,18 @@
  * --------------------------------------------------------------
  *  File        : api/upload.php
  *  Description : API رفع الصور والملفات
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';
+
+// يُطبَّق الحد بعد التحقق من الصلاحية أدناه إن أمكن
 $user = require_staff_json();
+[$lim, $win] = rate_limit_for('upload');
+rate_limit_guard('upload', $lim, $win, 'user:' . (string)(current_user()['id'] ?? client_ip()));
 
 if (!is_post()) {
     json_out(['ok' => false, 'error' => 'طريقة الطلب غير مسموحة.'], 405);

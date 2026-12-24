@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 13) {
+    if ($ver >= 14) {
         return;
     }
     try {
@@ -214,7 +214,47 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '13');
+        
+        if ($ver < 14) {
+            // v1.8.7: فهارس أداء + جدول إشعارات اللوحة + جدولة النشر
+            if (!schema_col_exists('news', 'scheduled_at')) {
+                try {
+                    $pdo->exec("ALTER TABLE news ADD COLUMN scheduled_at DATETIME NULL");
+                } catch (Throwable $e) {
+                }
+            }
+            $pdo->exec("CREATE TABLE IF NOT EXISTS panel_notifications (
+                id {$pk},
+                user_id INT NULL,
+                role_target VARCHAR(20) NULL,
+                type VARCHAR(40) NOT NULL,
+                title VARCHAR(200) NOT NULL,
+                body VARCHAR(500) NULL,
+                link VARCHAR(300) NULL,
+                entity VARCHAR(40) NULL,
+                entity_id INT NULL,
+                is_read TINYINT NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL
+            ){$eng}");
+            $indexes = [
+                'idx_news_status_pub' => 'news (status, published_at)',
+                'idx_news_cat_status' => 'news (category_id, status, published_at)',
+                'idx_news_scheduled'  => 'news (scheduled_at)',
+                'idx_comments_entity' => 'comments (entity_type, entity_id, status)',
+                'idx_comments_status' => 'comments (status, created_at)',
+                'idx_activity_created'=> 'activity_log (created_at)',
+                'idx_notif_user'      => 'panel_notifications (user_id, is_read, created_at)',
+                'idx_notif_role'      => 'panel_notifications (role_target, is_read)',
+            ];
+            foreach ($indexes as $name => $def) {
+                try {
+                    $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE INDEX {$name} ON {$def}");
+                } catch (Throwable $e) {
+                }
+            }
+        }
+
+        set_setting('schema_version', '14');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

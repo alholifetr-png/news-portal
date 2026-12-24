@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -396,6 +396,22 @@ function reading_time(string $html): int
     }
     $words = count(preg_split('/\s+/u', $t) ?: []);
     return max(1, (int)ceil($words / 180));
+}
+
+/** تنسيق «دقيقة قراءة» بالعربية لعرضه تحت العنوان. */
+function reading_time_label(string $html): string
+{
+    $m = reading_time($html);
+    if ($m === 1) {
+        return 'دقيقة قراءة واحدة';
+    }
+    if ($m === 2) {
+        return 'دقيقتان قراءة';
+    }
+    if ($m >= 3 && $m <= 10) {
+        return $m . ' دقائق قراءة';
+    }
+    return $m . ' دقيقة قراءة';
 }
 
 /** تدرج لوني هادئ فريد من اسم الكاتب/العضو لاستخدامه في الأفاتار */

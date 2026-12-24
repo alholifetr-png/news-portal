@@ -5,13 +5,16 @@
  * --------------------------------------------------------------
  *  File        : api/panel_search.php
  *  Description : بحث سريع داخل لوحة التحكم (أخبار، تصنيفات، مستخدمين)
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';
+
+[$lim, $win] = rate_limit_for('panel_search');
+rate_limit_guard('panel_search', $lim, $win);
 $user = require_staff_json();
 
 header('Content-Type: application/json; charset=utf-8');

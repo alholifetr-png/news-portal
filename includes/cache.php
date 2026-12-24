@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/cache.php
- *  Description : التخزين المؤقت
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Description : التخزين المؤقت (ملفات أو Redis اختياري)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -40,6 +40,44 @@ function cache_ready(): bool
     return $ok = true;
 }
 
+/** Redis اختياري: يُفعَّل عند وجود امتداد redis وإعداد cache_driver=redis في config.php */
+function cache_redis(): ?Redis
+{
+    static $r = null, $tried = false;
+    if ($tried) {
+        return $r;
+    }
+    $tried = true;
+    $driver = (string)cfg('cache_driver', 'file');
+    if ($driver !== 'redis' || !class_exists('Redis')) {
+        return null;
+    }
+    try {
+        $redis = new Redis();
+        $host = (string)cfg('redis_host', '127.0.0.1');
+        $port = (int)cfg('redis_port', 6379);
+        $timeout = (float)cfg('redis_timeout', 1.5);
+        if (!$redis->connect($host, $port, $timeout)) {
+            return null;
+        }
+        $pass = cfg('redis_pass');
+        if (is_string($pass) && $pass !== '') {
+            $redis->auth($pass);
+        }
+        $db = (int)cfg('redis_db', 0);
+        if ($db > 0) {
+            $redis->select($db);
+        }
+        $prefix = (string)cfg('redis_prefix', 'np:');
+        $redis->setOption(Redis::OPT_PREFIX, $prefix);
+        $r = $redis;
+    } catch (Throwable $e) {
+        error_log('cache_redis: ' . $e->getMessage());
+        $r = null;
+    }
+    return $r;
+}
+
 function cache_file(string $key): string
 {
     return cache_dir() . '/' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $key) . '.json';
@@ -47,6 +85,19 @@ function cache_file(string $key): string
 
 function cache_get(string $key, int $ttl = 120)
 {
+    $redis = cache_redis();
+    if ($redis) {
+        try {
+            $raw = $redis->get('c:' . $key);
+            if ($raw === false || $raw === null) {
+                return null;
+            }
+            $data = json_decode((string)$raw, true);
+            return json_last_error() === JSON_ERROR_NONE ? $data : null;
+        } catch (Throwable $e) {
+            // سقوط إلى الملفات
+        }
+    }
     if (!cache_ready()) {
         return null;
     }
@@ -62,15 +113,25 @@ function cache_get(string $key, int $ttl = 120)
     return json_last_error() === JSON_ERROR_NONE ? $data : null;
 }
 
-function cache_set(string $key, $data): void
+function cache_set(string $key, $data, int $ttl = 300): void
 {
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        return;
+    }
+    $redis = cache_redis();
+    if ($redis) {
+        try {
+            $redis->setex('c:' . $key, max(10, $ttl), $json);
+            return;
+        } catch (Throwable $e) {
+            // سقوط إلى الملفات
+        }
+    }
     if (!cache_ready()) {
         return;
     }
-    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if ($json !== false) {
-        @file_put_contents(cache_file($key), $json, LOCK_EX);
-    }
+    @file_put_contents(cache_file($key), $json, LOCK_EX);
 }
 
 function cache_remember(string $key, int $ttl, callable $fn)
@@ -80,12 +141,51 @@ function cache_remember(string $key, int $ttl, callable $fn)
         return $hit;
     }
     $val = $fn();
-    cache_set($key, $val);
+    cache_set($key, $val, $ttl);
     return $val;
+}
+
+/** إبطال مفاتيح تطابق بادئة (مثلاً home_ أو cat_12_). */
+function cache_flush_prefix(string $prefix): void
+{
+    $redis = cache_redis();
+    if ($redis) {
+        try {
+            $it = null;
+            while ($keys = $redis->scan($it, 'c:' . $prefix . '*', 100)) {
+                foreach ($keys as $k) {
+                    // OPT_PREFIX يُضاف تلقائياً؛ احذف بالمفتاح الكامل إن لزم
+                    $redis->del($k);
+                }
+            }
+        } catch (Throwable $e) {
+            // تجاهل
+        }
+    }
+    if (!cache_ready()) {
+        return;
+    }
+    $safe = preg_replace('/[^A-Za-z0-9_\-]/', '_', $prefix);
+    foreach (glob(cache_dir() . '/' . $safe . '*.json') ?: [] as $f) {
+        @unlink($f);
+    }
 }
 
 function cache_flush(): void
 {
+    $redis = cache_redis();
+    if ($redis) {
+        try {
+            $it = null;
+            while ($keys = $redis->scan($it, 'c:*', 200)) {
+                foreach ($keys as $k) {
+                    $redis->del($k);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('cache_flush redis: ' . $e->getMessage());
+        }
+    }
     $dir = cache_dir();
     if (!is_dir($dir)) {
         return;

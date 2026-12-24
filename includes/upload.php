@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upload.php
  *  Description : رفع الصور والفيديو ومعالجتها
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -96,6 +96,11 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
     }
     if ($info[0] * $info[1] > 40000000) {
         throw new RuntimeException('أبعاد الصورة كبيرة جداً.');
+    }
+    // رفض الملفات متعددة المحتوى (polyglot) التي قد تحوي كوداً
+    $probe = (string)@file_get_contents($tmp, false, null, 0, 8192);
+    if ($probe !== '' && preg_match('/<\?(?:php|=)|<script[\s>]/i', $probe)) {
+        throw new RuntimeException('محتوى الملف غير مسموح.');
     }
     if (!function_exists('imagecreatefromstring')) {
         throw new RuntimeException('إضافة GD غير مفعّلة على السيرفر.');

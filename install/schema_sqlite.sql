@@ -3,7 +3,7 @@
 -- --------------------------------------------------------------
 -- File        : install/schema_sqlite.sql
 -- Description : هيكل قاعدة بيانات SQLite
--- Version     : 1.8.6 (Hooks API 1)
+-- Version     : 1.8.7 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
@@ -63,3 +63,19 @@ CREATE TABLE video_albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(16
 CREATE TABLE subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email VARCHAR(190) NOT NULL UNIQUE, token VARCHAR(40) NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'pending', ip VARCHAR(45) NULL, last_campaign INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, confirmed_at DATETIME NULL);
 CREATE INDEX idx_sub_token ON subscribers (token);
 CREATE TABLE news_views_daily (stat_date DATE NOT NULL, news_id INT NOT NULL, views INT NOT NULL DEFAULT 0, PRIMARY KEY (stat_date, news_id));
+
+
+CREATE TABLE IF NOT EXISTS panel_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INT NULL,
+  role_target VARCHAR(20) NULL,
+  type VARCHAR(40) NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  body VARCHAR(500) NULL,
+  link VARCHAR(300) NULL,
+  entity VARCHAR(40) NULL,
+  entity_id INT NULL,
+  is_read TINYINT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON panel_notifications (user_id, is_read, created_at);

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/ai.php
  *  Description : الذكاء الاصطناعي: تلخيص وترجمة الأخبار عبر Claude
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -21,6 +21,7 @@ defined('APP_ROOT') || exit;
 
 const AI_PROVIDERS = [
     'groq'      => 'Groq — خطة مجانية (موصى به للبداية)',
+    'openai'    => 'OpenAI — GPT (مدفوع)',
     'anthropic' => 'Claude من Anthropic — مدفوع',
 ];
 
@@ -31,6 +32,11 @@ const AI_MODELS_BY_PROVIDER = [
         'openai/gpt-oss-120b'     => 'GPT-OSS 120B — أقوى وأبطأ',
         'openai/gpt-oss-20b'      => 'GPT-OSS 20B — أسرع',
         'llama-3.1-8b-instant'    => 'Llama 3.1 8B — الأسرع والأضعف بالعربية',
+    ],
+    'openai' => [
+        'gpt-4o-mini' => 'GPT-4o mini — سريع واقتصادي',
+        'gpt-4o'      => 'GPT-4o — جودة عالية',
+        'gpt-4.1-mini'=> 'GPT-4.1 mini — أحدث اقتصادي',
     ],
     'anthropic' => [
         'claude-haiku-5-5'  => 'Claude Haiku 5.5 — سريع واقتصادي',
@@ -76,7 +82,14 @@ function ai_enabled_langs(): array
 
 function ai_api_key(?string $provider = null): string
 {
-    return trim((string)setting(($provider ?? ai_provider()) === 'anthropic' ? 'ai_api_key' : 'ai_groq_key', ''));
+    $p = $provider ?? ai_provider();
+    if ($p === 'anthropic') {
+        return trim((string)setting('ai_api_key', ''));
+    }
+    if ($p === 'openai') {
+        return trim((string)setting('ai_openai_key', ''));
+    }
+    return trim((string)setting('ai_groq_key', ''));
 }
 
 function ai_enabled(): bool
@@ -87,8 +100,13 @@ function ai_enabled(): bool
 function ai_model(?string $provider = null): string
 {
     $provider = $provider ?? ai_provider();
-    $list = AI_MODELS_BY_PROVIDER[$provider];
-    $m = (string)setting($provider === 'anthropic' ? 'ai_model' : 'ai_model_groq', '');
+    $list = AI_MODELS_BY_PROVIDER[$provider] ?? AI_MODELS_BY_PROVIDER['groq'];
+    $key = match ($provider) {
+        'anthropic' => 'ai_model',
+        'openai' => 'ai_model_openai',
+        default => 'ai_model_groq',
+    };
+    $m = (string)setting($key, '');
     return isset($list[$m]) ? $m : (string)array_key_first($list);
 }
 
@@ -170,13 +188,17 @@ function ai_call(string $system, string $user, int $maxTokens = 1200): string
     if (!function_exists('curl_init')) {
         throw new RuntimeException('إضافة cURL غير مفعّلة على السيرفر.');
     }
-    $anthropic = ai_provider() === 'anthropic';
-    if ($anthropic) {
+    $provider = ai_provider();
+    if ($provider === 'anthropic') {
         $url = rtrim((string)cfg('ai_api_base', 'https://api.anthropic.com'), '/') . '/v1/messages';
         $headers = ['content-type: application/json', 'x-api-key: ' . ai_api_key(), 'anthropic-version: 2023-06-01'];
         $payload = ['model' => ai_model(), 'max_tokens' => $maxTokens, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $user]]];
     } else {
-        $url = rtrim((string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1'), '/') . '/chat/completions';
+        // Groq و OpenAI يستخدمان واجهة chat/completions المتوافقة
+        $base = $provider === 'openai'
+            ? (string)cfg('ai_openai_base', 'https://api.openai.com/v1')
+            : (string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1');
+        $url = rtrim($base, '/') . '/chat/completions';
         $headers = ['content-type: application/json', 'authorization: Bearer ' . ai_api_key()];
         // نماذج gpt-oss تحسب «التفكير» ضمن الحد؛ نرفع الحد لها حتى لا يُقطع الجواب
         $max = strpos(ai_model(), 'gpt-oss') !== false ? $maxTokens * 3 : $maxTokens;

@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : database/schema.sql
 -- Description : هيكل قاعدة بيانات MySQL/MariaDB
--- Version     : 1.8.6 (Hooks API 1)
+-- Version     : 1.8.7 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — database schema (structure only, schema_version 13)
+-- News Portal — database schema (structure only, schema_version 14)
 -- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -202,6 +202,7 @@ CREATE TABLE `news` (
   `views` int(11) NOT NULL DEFAULT 0,
   `reject_note` text DEFAULT NULL,
   `published_at` datetime DEFAULT NULL,
+  `scheduled_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL,
   `updated_at` datetime NOT NULL,
   `album_id` int(11) DEFAULT NULL
@@ -319,6 +320,7 @@ CREATE TABLE `videos` (
   `created_by` int(11) DEFAULT NULL,
   `created_at` datetime NOT NULL,
   `published_at` datetime DEFAULT NULL,
+  `scheduled_at` datetime DEFAULT NULL,
   `album_id` int(11) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -610,3 +612,23 @@ CREATE TABLE `news_views_daily` (
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+
+
+-- --------------------------------------------------------
+-- إشعارات اللوحة (v1.8.7 / schema 14)
+CREATE TABLE IF NOT EXISTS `panel_notifications` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) DEFAULT NULL,
+  `role_target` varchar(20) DEFAULT NULL,
+  `type` varchar(40) NOT NULL,
+  `title` varchar(200) NOT NULL,
+  `body` varchar(500) DEFAULT NULL,
+  `link` varchar(300) DEFAULT NULL,
+  `entity` varchar(40) DEFAULT NULL,
+  `entity_id` int(11) DEFAULT NULL,
+  `is_read` tinyint(4) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_notif_user` (`user_id`,`is_read`,`created_at`),
+  KEY `idx_notif_role` (`role_target`,`is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

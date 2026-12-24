@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : rss.php
  *  Description : خلاصة RSS
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

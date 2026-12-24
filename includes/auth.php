@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -65,7 +65,8 @@ function send_security_headers(): void
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     header('Cross-Origin-Opener-Policy: same-origin-allow-popups');
     // سياسة محافظة لا تكسر السكربتات/الإعلانات الحالية: تمنع التضمين، حقن base، الإضافات، وإرسال النماذج لمواقع خارجية
-    header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    // CSP محافظة + ترقية الطلبات غير الآمنة؛ script/style مرنة لعدم كسر الإعلانات والقوالب
+    header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests");
     // صفحات اللوحة والدخول والحساب لا تُخزَّن (متصفح/وكيل): تمنع عرضها من زر «رجوع» أو من جهاز مشترك بعد الخروج
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
     if (defined('PANEL') || in_array($script, ['login.php', 'register.php', 'forgot.php', 'reset.php', 'verify.php', 'account.php', 'google.php'], true)) {

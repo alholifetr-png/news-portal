@@ -5,13 +5,18 @@
  * --------------------------------------------------------------
  *  File        : forgot.php
  *  Description : طلب استعادة كلمة المرور
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    [$lim, $win] = rate_limit_for('forgot');
+    rate_limit_guard('forgot', $lim, $win);
+}
 
 if ($u = current_user()) {
     redirect(home_for_user($u));

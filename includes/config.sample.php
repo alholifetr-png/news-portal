@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/config.sample.php
  *  Description : نموذج ملف الإعدادات config.php
- *  Version     : 1.8.6 (Hooks API 1)
+ *  Version     : 1.8.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -28,6 +28,14 @@ return [
     'timezone'    => 'Asia/Riyadh',
     'pretty_urls' => false,
     'debug'       => false,
+
+    // كاش Redis اختياري (يتطلب امتداد phpredis). الافتراضي: ملفات داخل cache/
+    // 'cache_driver' => 'redis',
+    // 'redis_host'   => '127.0.0.1',
+    // 'redis_port'   => 6379,
+    // 'redis_pass'   => '',
+    // 'redis_db'     => 0,
+    // 'redis_prefix' => 'np:',
 
     // خلف بروكسي عكسي موثوق فقط (مثل Cloudflare): مدى عناوينه بصيغة CIDR (أو IP مفرد)،
     // ليُقرأ IP الزائر الحقيقي من CF-Connecting-IP/X-Forwarded-For بدل عنوان البروكسي
