@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.8.1 (Hooks API 1)
+ *  Version     : 1.8.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -266,9 +266,68 @@ function get_int(string $k, int $d = 0): int
     return isset($_GET[$k]) && is_scalar($_GET[$k]) ? (int)$_GET[$k] : $d;
 }
 
+/** هل يقع عنوان IP ضمن مدى CIDR (يدعم IPv4 وIPv6)؟ */
+function ip_in_cidr(string $ip, string $cidr): bool
+{
+    if (strpos($cidr, '/') === false) {
+        return $ip === $cidr;
+    }
+    [$subnet, $bits] = explode('/', $cidr, 2);
+    $bits = (int)$bits;
+    $ipBin = @inet_pton($ip);
+    $subBin = @inet_pton($subnet);
+    if ($ipBin === false || $subBin === false || strlen($ipBin) !== strlen($subBin)) {
+        return false;
+    }
+    $bytes = intdiv($bits, 8);
+    $rem = $bits % 8;
+    if ($bytes > 0 && substr($ipBin, 0, $bytes) !== substr($subBin, 0, $bytes)) {
+        return false;
+    }
+    if ($rem === 0) {
+        return true;
+    }
+    $mask = chr((0xFF << (8 - $rem)) & 0xFF);
+    return (substr($ipBin, $bytes, 1) & $mask) === (substr($subBin, $bytes, 1) & $mask);
+}
+
+/**
+ * عنوان IP الحقيقي للزائر. لا يثق بترويسات Forwarded/CF-Connecting-IP افتراضياً (قابلة
+ * للتزوير من أي زائر)، ويعتمد فقط على REMOTE_ADDR. إن كان الموقع خلف بروكسي عكسي موثوق
+ * (Cloudflare مثلاً)، أضف مداه/عناوينه (CIDR أو IP مفرد) في 'trusted_proxies' => [...]
+ * داخل includes/config.php ليُقرأ IP الزائر الحقيقي من الترويسة؛ دون ذلك تبقى كل عناوين
+ * الزوار خلف البروكسي عنواناً واحداً، مما يُضعف دقة حدود المحاولات (تسجيل الدخول،
+ * التعليقات، البحث الفوري...).
+ */
 function client_ip(): string
 {
-    return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+    $remote = substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+    $trusted = (array)cfg('trusted_proxies', []);
+    if (!$trusted) {
+        return $remote;
+    }
+    $isTrusted = false;
+    foreach ($trusted as $range) {
+        if (ip_in_cidr($remote, (string)$range)) {
+            $isTrusted = true;
+            break;
+        }
+    }
+    if (!$isTrusted) {
+        return $remote;
+    }
+    $cf = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
+        return substr($cf, 0, 45);
+    }
+    $xff = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''));
+    if ($xff !== '') {
+        $first = trim(explode(',', $xff)[0]);
+        if (filter_var($first, FILTER_VALIDATE_IP)) {
+            return substr($first, 0, 45);
+        }
+    }
+    return $remote;
 }
 
 function flash(string $type, string $msg): void

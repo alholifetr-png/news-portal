@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/widgets.php
  *  Description : مواضع الإضافات (Zones) والودجتات في الصفحة الرئيسية
- *  Version     : 1.8.1 (Hooks API 1)
+ *  Version     : 1.8.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
