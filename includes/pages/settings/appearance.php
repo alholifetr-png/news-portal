@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/appearance.php
- *  Description : قسم إعدادات: appearance
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Description : إعدادات: المظهر
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

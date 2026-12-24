@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -39,7 +39,7 @@ function hdr_is_stampable(string $rel): bool
 {
     $base = basename($rel);
     $isHt = $base === '.htaccess' || $base === '.htaccess.dist';
-    if (preg_match('~^(docs|\.git|node_modules)/~', $rel) || $rel === 'includes/config.php') {
+    if (preg_match('~^(docs|\.git|node_modules|assets/js/vendor)/~', $rel) || $rel === 'includes/config.php') {
         return false;
     }
     if (preg_match('~^(custom|uploads|cache)/~', $rel)) {

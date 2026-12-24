@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -90,6 +90,9 @@ if ($action !== '') {
         }
         if ($old) {
             db_update('users', $data, 'id = ?', [$id]);
+            if ($pass !== '' || strcasecmp((string)$old['email'], $email) !== 0 || !$active) {
+                db_delete('password_resets', 'user_id = ?', [$id]);
+            }
             if ($pass !== '') {
                 db_delete('login_codes', 'user_id = ?', [$id]);
                 if ($id === $me) {

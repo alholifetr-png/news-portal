@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : api/panel_notifications.php
- *  Description : واجهة إشعارات لوحة التحكم (قائمة + تعليم كمقروء)
- *  Version     : 1.8.9 (Hooks API 1)
+ *  Description : إشعارات لوحة التحكم
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

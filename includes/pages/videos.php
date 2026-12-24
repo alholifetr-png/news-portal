@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/videos.php
  *  Description : صفحة مكتبة الفيديو
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -70,6 +70,7 @@ if ($action !== '') {
             'duration' => preg_match('/^\d{1,2}(:\d{2}){1,2}$/', post_str('duration')) ? post_str('duration') : null,
         ];
         $newFiles = [];
+        $oldFiles = []; // تُحذف بعد نجاح الحفظ فقط كي لا يضيع الملف إن فشلت خطوة لاحقة
         try {
             if ($title === '') {
                 throw new RuntimeException('عنوان الفيديو مطلوب.');
@@ -86,7 +87,7 @@ if ($action !== '') {
                 $data['source'] = $parsed[0];
                 $data['external_id'] = $parsed[1];
                 if ($v && $v['source'] === 'file') {
-                    delete_upload($v['file_path']);
+                    $oldFiles[] = $v['file_path'];
                 }
                 $data['file_path'] = null;
             } else {
@@ -95,7 +96,7 @@ if ($action !== '') {
                     $r = save_uploaded_video($_FILES['video']);
                     $newFiles[] = $r['path'];
                     if ($v && $v['file_path']) {
-                        delete_upload($v['file_path']);
+                        $oldFiles[] = $v['file_path'];
                     }
                     $data['source'] = 'file';
                     $data['file_path'] = $r['path'];
@@ -107,14 +108,15 @@ if ($action !== '') {
             if (!empty($_FILES['thumb']['name']) && (int)($_FILES['thumb']['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
                 $t = save_uploaded_image($_FILES['thumb']);
                 delete_upload($t['path']);
+                $newFiles[] = $t['thumb'];
                 if ($v && $v['thumb_path']) {
-                    delete_upload($v['thumb_path']);
+                    $oldFiles[] = $v['thumb_path'];
                 }
                 $data['thumb_path'] = $t['thumb'];
             }
             if (post_str('remove_thumb') === '1' && empty($data['thumb_path'])) {
                 if ($v && $v['thumb_path']) {
-                    delete_upload($v['thumb_path']);
+                    $oldFiles[] = $v['thumb_path'];
                 }
                 $data['thumb_path'] = null;
             }
@@ -140,6 +142,9 @@ if ($action !== '') {
 
         if ($v) {
             db_update('videos', $data, 'id = ?', [$id]);
+            foreach ($oldFiles as $of) {
+                delete_upload($of);
+            }
             log_activity('video.update', 'video', $id, $title);
             flash('success', 'تم تحديث الفيديو.');
         } else {

@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/ads.php
- *  Description : قسم إعدادات: ads
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Description : إعدادات: الإعلانات
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

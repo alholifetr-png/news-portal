@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/subscribers.php
  *  Description : صفحة مشتركي النشرة البريدية وإرسال الحملات
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -27,19 +27,6 @@ if (!newsletter_enabled()) {
 
 $action = panel_post_action();
 
-if ($action === 'export_csv') {
-    $rows = db_all("SELECT email, status, created_at, confirmed_at FROM subscribers ORDER BY id DESC LIMIT 20000");
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="subscribers.csv"');
-    echo "\xEF\xBB\xBF"; // UTF-8 BOM for Excel
-    $out = fopen('php://output', 'w');
-    fputcsv($out, ['email', 'status', 'created_at', 'confirmed_at']);
-    foreach ($rows as $r) {
-        fputcsv($out, [$r['email'], $r['status'], $r['created_at'], $r['confirmed_at'] ?? '']);
-    }
-    fclose($out);
-    exit;
-}
 if ($action === 'delete') {
     db_delete('subscribers', 'id = ?', [post_int('id')]);
     log_activity('newsletter.delete', 'subscriber', post_int('id'), 'حذف مشترك');
@@ -55,7 +42,7 @@ if ($action === 'export') {
     fputcsv($o, ['email', 'status', 'created_at', 'confirmed_at']);
     foreach (db_all("SELECT email, status, created_at, confirmed_at FROM subscribers ORDER BY id ASC") as $r) {
         // نمنع حقن الصيغ عند فتح الملف في Excel
-        $em = preg_match('/^[=+\-@]/', (string)$r['email']) ? "'" . $r['email'] : $r['email'];
+        $em = preg_match('/^[=+\-@\t\r]/', (string)$r['email']) ? "'" . $r['email'] : $r['email'];
         fputcsv($o, [$em, $r['status'], $r['created_at'], $r['confirmed_at']]);
     }
     exit;
@@ -101,7 +88,7 @@ panel_begin('مشتركو النشرة', 'subscribers');
 </section>
 
 <section class="panel-card">
-  <div class="card-head"><h3>إرسال النشرة</h3><form method="post" class="inline" style="margin-inline-start:auto"><?= csrf_field() ?><input type="hidden" name="action" value="export_csv"><button class="btn btn-soft" type="submit">تصدير CSV</button></form></div>
+  <div class="card-head"><h3>إرسال النشرة</h3><form method="post" class="inline" style="margin-inline-start:auto"><?= csrf_field() ?><input type="hidden" name="action" value="export"><button class="btn btn-soft" type="submit">تصدير CSV</button></form></div>
   <p class="hint">تُرسل آخر أخبار 7 أيام (حتى 8 أخبار) على دفعات من <?= (int)setting('newsletter_batch', '40') ?> بريداً لتفادي انتهاء مهلة السيرفر. كل مشترك يستلم الحملة مرة واحدة فقط.</p>
   <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="start">
     <div class="form-grid">

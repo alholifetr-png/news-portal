@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -127,7 +127,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
       </span>
     </a>
     <form class="search" action="<?= e(url('search.php')) ?>" method="get" role="search"<?= setting('live_search', '1') === '1' ? ' data-live="' . e(url('api/search.php')) . '"' : '' ?>>
-      <input type="search" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="ابحث في الأخبار..." aria-label="بحث" maxlength="80">
+      <input type="search" name="q" value="<?= e(get_str('q')) ?>" placeholder="ابحث في الأخبار..." aria-label="بحث" maxlength="80">
       <button type="submit" aria-label="بحث"><?= icon('search', 20) ?></button>
     </form>
   </div>

@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/social.php
- *  Description : قسم إعدادات: social
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Description : إعدادات: التواصل الاجتماعي
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

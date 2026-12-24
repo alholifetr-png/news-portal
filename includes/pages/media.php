@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/media.php
  *  Description : صفحة مكتبة الصور
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -23,7 +23,7 @@ $albums = db_all('SELECT id, name FROM albums ORDER BY sort_order, id DESC');
 
 /* ---------- الإجراءات ---------- */
 $action = panel_post_action();
-if ($action !== '') {
+if ($action !== '' && $action !== 'bulk') {
     $mid = post_int('id');
     $m = db_row('SELECT * FROM media WHERE id = ?', [$mid]);
     if (!$m) {

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : comment.php
  *  Description : استقبال التعليقات والردود وحذفها (POST + CSRF)
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -34,6 +34,11 @@ if ($entityUrl === null) {
     render_404('المحتوى المطلوب غير موجود.');
 }
 $u = current_user();
+
+// لا نحوّل إلى رابط محتوى غير منشور (يكشف عنوان المسودة أو الخبر المحظور نشره)
+if ($action !== 'delete' && comment_target($type, $id) === null) {
+    redirect(url(''));
+}
 
 if ($action === 'delete') {
     $cid = post_int('comment_id');

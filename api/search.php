@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : api/search.php
  *  Description : API البحث الفوري (نتائج مختصرة للأخبار المنشورة)
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,15 +20,6 @@ header('Cache-Control: public, max-age=30');
 $q = trim(mb_substr(get_str('q'), 0, 60));
 if (setting('live_search', '1') !== '1' || mb_strlen($q) < 2) {
     echo json_encode(['ok' => true, 'items' => []], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-// حد بسيط للطلبات لكل زائر لتخفيف الحمل
-$k = 'ls_' . md5(client_ip()) . '_' . date('YmdHi');
-$cnt = (int)cache_get($k, 90) + 1;
-cache_set($k, $cnt);
-if ($cnt > 40) {
-    http_response_code(429);
-    echo json_encode(['ok' => false, 'items' => []]);
     exit;
 }
 $res = public_news(['q' => $q, 'limit' => 6]);

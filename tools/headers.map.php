@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/headers.map.php
  *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -174,4 +174,23 @@ return [
     // أدوات المطوّر
     'tools/release.php' => 'أداة الإصدار: build / sign / keygen / stamp / check',
     'tools/headers.map.php' => 'أوصاف الملفات المستعملة في الترويسات التعريفية',
+
+    // ملفات أُضيفت بلا وصف
+    'api/news_feed.php' => 'تغذية الأخبار للتحميل التدريجي',
+    'api/panel_notifications.php' => 'إشعارات لوحة التحكم',
+    'api/panel_search.php' => 'البحث السريع في لوحة التحكم',
+    'includes/notifications.php' => 'دوال الإشعارات',
+    'includes/rate_limit.php' => 'تحديد معدل الطلبات',
+    'includes/totp.php' => 'المصادقة الثنائية TOTP (تطبيق المصادقة)',
+    'includes/pages/settings/ads.php' => 'إعدادات: الإعلانات',
+    'includes/pages/settings/ai.php' => 'إعدادات: الذكاء الاصطناعي',
+    'includes/pages/settings/alerts.php' => 'إعدادات: التنبيهات',
+    'includes/pages/settings/appearance.php' => 'إعدادات: المظهر',
+    'includes/pages/settings/general.php' => 'إعدادات: العامة',
+    'includes/pages/settings/home.php' => 'إعدادات: الصفحة الرئيسية',
+    'includes/pages/settings/maintenance.php' => 'إعدادات: الصيانة',
+    'includes/pages/settings/members.php' => 'إعدادات: الأعضاء',
+    'includes/pages/settings/newsletter.php' => 'إعدادات: النشرة البريدية',
+    'includes/pages/settings/social.php' => 'إعدادات: التواصل الاجتماعي',
+    'includes/pages/settings/storage.php' => 'إعدادات: التخزين',
 ];

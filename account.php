@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : account.php
  *  Description : حساب العضو: بياناته وكلمة المرور وتعليقاته
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -53,6 +53,7 @@ if (is_post()) {
             db_update('users', ['password_hash' => $hash], 'id = ?', [$uid]);
             $_SESSION['pwv'] = password_fingerprint($hash); // تبقى هذه الجلسة وتسقط الجلسات الأخرى
             clear_failed_logins('pw_' . $uid);
+            db_delete('password_resets', 'user_id = ?', [$uid]);
             flash('success', 'تم تغيير كلمة المرور.');
         }
     }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -320,12 +320,18 @@ function client_ip(): string
     if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
         return substr($cf, 0, 45);
     }
-    $xff = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''));
-    if ($xff !== '') {
-        $first = trim(explode(',', $xff)[0]);
-        if (filter_var($first, FILTER_VALIDATE_IP)) {
-            return substr($first, 0, 45);
+    // نقرأ من اليمين: ما على اليسار يكتبه الزائر بنفسه، والبروكسي الموثوق يضيف العنوان الحقيقي في النهاية
+    $chain = array_reverse(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))));
+    foreach ($chain as $hop) {
+        if (!filter_var($hop, FILTER_VALIDATE_IP)) {
+            break;
         }
+        foreach ($trusted as $range) {
+            if (ip_in_cidr($hop, (string)$range)) {
+                continue 2;
+            }
+        }
+        return substr($hop, 0, 45);
     }
     return $remote;
 }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -295,9 +295,11 @@ function can_core(string $perm, ?array $row = null): bool
             return $role === 'editor';
         case 'media.edit':
         case 'media.delete':
+            return $role === 'editor' || $own;
         case 'video.edit':
         case 'video.delete':
-            return $role === 'editor' || $own;
+            // مثل الأخبار: المراسل لا يبدّل ولا يحذف محتوى منشوراً دون مراجعة
+            return $role === 'editor' || ($own && ($row['status'] ?? '') !== 'published');
         case 'news.view_all':
             return $role === 'editor';
         case 'comment.post':

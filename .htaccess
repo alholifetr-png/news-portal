@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess
 # Description : قواعد الاستضافة: روابط جميلة وحماية الملفات الحساسة
-# Version     : 1.8.6 (Hooks API 1)
+# Version     : 1.9.0 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -14,6 +14,13 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # حماية المجلدات والملفات الحساسة عبر Rewrite لأن OpenLiteSpeed يتجاهل Require/Deny
+  RewriteRule ^(includes|database|cache|docs|tools)(/|$) - [F,L]
+  RewriteRule ^custom/.*\.(php[0-9]?|phtml|phar|inc|sql|log|json|md|txt)$ - [F,L,NC]
+  RewriteRule ^custom/(.*/)?DISABLE_PLUGINS$ - [F,L]
+  RewriteRule ^uploads/.*\.(php[0-9]?|phtml|phar)$ - [F,L,NC]
+  RewriteRule \.(sql|sqlite|sqlite-wal|sqlite-shm|log|bak|old|orig|swp|ini|sh|dist)$ - [F,L,NC]
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
   # robots.txt ديناميكي
   RewriteRule ^robots\.txt$ robots.php [L]
 

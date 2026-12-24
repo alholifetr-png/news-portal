@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -226,6 +226,10 @@ function settings_all(bool $refresh = false): array
     static $cache = null;
     if ($cache === null || $refresh) {
         $cache = [];
+        // قبل التنصيب لا توجد إعدادات اتصال: لا نحاول فتح القاعدة (db() تنهي الطلب بخطأ 500)
+        if (cfg('db') === null) {
+            return $cache;
+        }
         try {
             foreach (db_all('SELECT skey, svalue FROM settings') as $r) {
                 $cache[$r['skey']] = (string)$r['svalue'];

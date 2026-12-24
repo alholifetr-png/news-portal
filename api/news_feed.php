@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : api/news_feed.php
- *  Description : تغذية الأخبار للتمرير اللانهائي (JSON + HTML بطاقات)
- *  Version     : 1.8.9 (Hooks API 1)
+ *  Description : تغذية الأخبار للتحميل التدريجي
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -30,6 +30,8 @@ foreach (explode(',', get_str('exclude')) as $x) {
     $x = (int)trim($x);
     if ($x > 0) { $exclude[] = $x; }
 }
+
+$exclude = array_slice(array_values(array_unique($exclude)), 0, 100); // سقف لحجم الاستعلام
 
 $filters = ['limit' => $perPage, 'offset' => ($page - 1) * $perPage, 'order' => $order];
 if ($exclude) {

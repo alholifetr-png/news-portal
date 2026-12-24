@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/notifications.php
- *  Description : إشعارات لوحة التحكم
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Description : دوال الإشعارات
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

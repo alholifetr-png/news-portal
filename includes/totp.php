@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/totp.php
  *  Description : المصادقة الثنائية TOTP (تطبيق المصادقة)
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -90,6 +90,24 @@ function totp_verify(string $secret, string $code, int $window = 1, int $period 
         }
     }
     return false;
+}
+
+/** يتحقق من الرمز ويستهلكه: الرمز المقبول لا يُقبل مرة ثانية للمستخدم نفسه خلال مدة صلاحيته. */
+function totp_consume(int $userId, string $secret, string $code): bool
+{
+    if (!totp_verify($secret, $code)) {
+        return false;
+    }
+    $mark = hash('sha256', 'totp|' . $code . '|' . $userId);
+    db_delete('login_codes', 'expires_at < ?', [now()]);
+    if (db_val('SELECT COUNT(*) FROM login_codes WHERE user_id = ? AND code_hash = ?', [$userId, $mark])) {
+        return false;
+    }
+    db_insert('login_codes', [
+        'user_id' => $userId, 'code_hash' => $mark, 'attempts' => 5,
+        'expires_at' => date('Y-m-d H:i:s', time() + 120), 'created_at' => now(),
+    ]);
+    return true;
 }
 
 /** رابط otpauth لتطبيقي Google Authenticator / Authy. */

@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/rate_limit.php
- *  Description : حد معدّل الطلبات العام (API، تعليقات، رفع، بحث)
- *  Version     : 1.8.7 (Hooks API 1)
+ *  Description : تحديد معدل الطلبات
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -48,17 +48,27 @@ function rate_limit_hit(string $bucket, string $id, int $limit, int $windowSecon
         return true; // لا نمنع إن تعذّر التخزين
     }
     $f = $dir . '/' . rate_limit_key($bucket, $id) . '.json';
+    // قفل حصري على القراءة والكتابة معاً: الطلبات المتزامنة لا تتجاوز الحد
+    $h = @fopen($f, 'c+');
+    if (!$h) {
+        return true;
+    }
+    flock($h, LOCK_EX);
     $now = time();
-    $d = json_decode((string)@file_get_contents($f), true);
+    $d = json_decode((string)stream_get_contents($h), true);
     if (!is_array($d) || (int)($d['t'] ?? 0) + $windowSeconds < $now) {
         $d = ['t' => $now, 'n' => 0];
     }
-    if ((int)$d['n'] >= $limit) {
-        return false;
+    $allowed = (int)$d['n'] < $limit;
+    if ($allowed) {
+        $d['n'] = (int)$d['n'] + 1;
+        ftruncate($h, 0);
+        rewind($h);
+        fwrite($h, (string)json_encode($d));
     }
-    $d['n'] = (int)$d['n'] + 1;
-    @file_put_contents($f, json_encode($d), LOCK_EX);
-    return true;
+    flock($h, LOCK_UN);
+    fclose($h);
+    return $allowed;
 }
 
 /** عدد الطلبات المتبقية في النافذة الحالية (للتوضيح في الردود). */

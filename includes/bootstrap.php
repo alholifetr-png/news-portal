@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/bootstrap.php
  *  Description : الإقلاع: تحميل النواة والإعدادات والجلسة والإضافات
- *  Version     : 1.8.8 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -64,6 +64,8 @@ require_once __DIR__ . '/plugin_manager.php';
 
 start_secure_session();
 send_security_headers();
-maybe_upgrade_schema();
-if (function_exists('publish_due_news')) { publish_due_news(); }
-ext_boot();
+if (cfg('db') !== null) { // أثناء التنصيب لا توجد قاعدة بعد
+    maybe_upgrade_schema();
+    if (function_exists('publish_due_news')) { publish_due_news(); }
+    ext_boot();
+}

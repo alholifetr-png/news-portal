@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/profile.php
  *  Description : صفحة الملف الشخصي
- *  Version     : 1.8.9 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -45,6 +45,9 @@ if ($action === 'info') {
             flash('error', $x);
         }
     } else {
+        if ($curRow && strcasecmp((string)$curRow['email'], $email) !== 0) {
+            db_delete('password_resets', 'user_id = ?', [$uid]);
+        }
         db_update('users', ['name' => $name, 'email' => $email, 'job_title' => $jobTitle, 'bio' => $bio], 'id = ?', [$uid]);
         log_activity('profile.update', 'user', $uid, 'تحديث البيانات');
         flash('success', 'تم تحديث بياناتك.');
@@ -98,6 +101,7 @@ if ($action === 'password') {
         $newHash = hash_password($new);
         db_update('users', ['password_hash' => $newHash], 'id = ?', [$uid]);
         db_delete('login_codes', 'user_id = ?', [$uid]);
+        db_delete('password_resets', 'user_id = ?', [$uid]);
         session_regenerate_id(true);
         $_SESSION['pwv'] = password_fingerprint($newHash); // تبقى هذه الجلسة، وتسقط بقية الجلسات
         log_activity('profile.update', 'user', $uid, 'تغيير كلمة المرور');
@@ -232,32 +236,23 @@ panel_begin('ملفي الشخصي', 'profile');
           <p dir="ltr" style="font-family:monospace;word-break:break-all;background:var(--panel-muted,#f3f4f6);padding:10px;border-radius:8px;margin:0"><?= e($pending) ?></p>
         </div>
       </div>
-      <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+      <?php /* مكتبة محلية: سر المصادقة لا يغادر الموقع إلى أي خدمة خارجية */ ?>
+      <script src="<?= e(asset('js/vendor/qrcode-generator.js')) ?>"></script>
       <script>
       (function () {
-        var uri = <?= json_encode($uri, JSON_UNESCAPED_SLASHES) ?>;
+        var uri = <?= json_for_script($uri) ?>;
         var canvas = document.getElementById('totp-qr');
-        if (!canvas) return;
-        function draw() {
-          if (window.QRCode && QRCode.toCanvas) {
-            QRCode.toCanvas(canvas, uri, { width: 180, margin: 1, color: { dark: '#10201a', light: '#ffffff' } }, function (err) {
-              if (err) canvas.insertAdjacentHTML('afterend', '<p class="hint">تعذّر رسم QR — استخدم السر يدوياً.</p>');
-            });
-          }
-        }
-        if (window.QRCode) draw();
-        else {
-          var s = document.createElement('script');
-          s.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
-          s.onload = draw;
-          s.onerror = function () {
-            // احتياطي: صورة من خدمة عامة
-            var img = document.createElement('img');
-            img.width = 180; img.height = 180; img.alt = 'QR';
-            img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(uri);
-            canvas.replaceWith(img);
-          };
-          document.head.appendChild(s);
+        if (!canvas || !window.qrcode) return;
+        var qr = qrcode(0, 'M');
+        qr.addData(uri);
+        qr.make();
+        var n = qr.getModuleCount(), ctx = canvas.getContext('2d');
+        var cell = Math.floor(canvas.width / (n + 2)), off = Math.floor((canvas.width - cell * n) / 2);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#10201a';
+        for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(off + c * cell, off + r * cell, cell, cell);
         }
       })();
       </script>
