@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/headers.map.php
  *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
- *  Version     : 1.8.0 (Hooks API 1)
+ *  Version     : 1.8.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -90,6 +90,7 @@ return [
     'includes/config.sample.php'   => 'نموذج ملف الإعدادات config.php',
     'includes/helpers.php'         => 'دوال مساعدة عامة (روابط، تواريخ، تنسيق)',
     'includes/hooks.php'           => 'نظام الخطافات (Actions/Filters) للإضافات',
+    'includes/credit_guard.php'    => 'حارس شريط اعتماد المطوّر: يضمن ظهوره في كل صفحة عامة',
     'includes/extend.php'          => 'طبقة الامتدادات: custom/ والإضافات وصفحاتها وأصولها',
     'includes/widgets.php'         => 'مواضع الإضافات (Zones) والودجتات في الصفحة الرئيسية',
     'includes/plugin_manager.php'  => 'رفع الإضافات من اللوحة واستبدالها وحذفها',

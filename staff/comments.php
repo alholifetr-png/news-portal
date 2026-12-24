@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : staff/comments.php
  *  Description : لوحة الفريق: إشراف التعليقات
- *  Version     : 1.8.0 (Hooks API 1)
+ *  Version     : 1.8.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
