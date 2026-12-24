@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : category.php
  *  Description : صفحة التصنيف
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -22,7 +22,7 @@ if (!$cat || !(int)$cat['is_active']) {
 $perPage = max(6, (int)setting('per_page', 12));
 $total = public_news_count(['category_id' => $id]);
 $pg = paginate($total, $perPage, get_int('page', 1));
-$items = $total ? public_news(['category_id' => $id, 'limit' => $perPage, 'offset' => $pg['offset']]) : [];
+$items = $total ? public_news(['category_id' => $id, 'order' => list_sort(), 'limit' => $perPage, 'offset' => $pg['offset']]) : [];
 
 $page_title = $cat['name'];
 $meta_desc = $cat['description'] ?: 'أحدث أخبار ' . $cat['name'];
@@ -44,6 +44,7 @@ require ext_partial('front_header.php');
 
 <div class="container page-pad">
   <?php if ($items): ?>
+    <?= sort_bar() ?>
     <div class="news-grid news-grid-3"><?php foreach ($items as $n): ?><?= news_card($n) ?><?php endforeach; ?></div>
     <?= pagination($pg, ['id']) ?>
   <?php else: ?>

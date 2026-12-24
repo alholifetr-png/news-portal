@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

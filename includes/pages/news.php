@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -335,8 +335,8 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
             </div>
           </div>
         </td>
-        <td><?= $n['category_name'] ? '<span class="cat-dot" style="--c:' . e($n['category_color']) . '"></span>' . e($n['category_name']) : '<span class="muted">—</span>' ?></td>
-        <?php if ($seeAll): ?><td><?= e($n['author_name']) ?></td><?php endif; ?>
+        <td><?= $n['category_name'] ? '<a href="' . e(panel_url('news.php?cat=' . (int)$n['category_id'])) . '"><span class="cat-dot" style="--c:' . e($n['category_color']) . '"></span>' . e($n['category_name']) . '</a>' : '<span class="muted">—</span>' ?></td>
+        <?php if ($seeAll): ?><td><a href="<?= e(panel_url('news.php?author=' . (int)$n['author_id'])) ?>"><?= e($n['author_name']) ?></a></td><?php endif; ?>
         <td><?= status_badge($ds) ?></td>
         <td><?= e(number_format((int)$n['views'])) ?></td>
         <td class="nowrap"><?= e(time_ago($n['updated_at'])) ?></td>
@@ -349,6 +349,7 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
                 echo '<form method="post" class="inline">' . csrf_field() . back_field() . '<input type="hidden" name="id" value="' . (int)$n['id'] . '"><input type="hidden" name="action" value="' . e($act) . '">'
                     . '<button class="ib ' . e($cls) . '" type="submit" title="' . e($title) . '"' . ($confirm ? ' data-confirm="' . e($confirm) . '"' : '') . '>' . icon($ic, 17) . '</button></form>';
             };
+            echo '<details class="more"><summary class="ib" title="إجراءات أخرى" aria-label="إجراءات أخرى">⋮</summary><div class="more-menu">';
             if ($own && $n['status'] === 'draft') { $postBtn('submit', 'إرسال للمراجعة', 'send'); }
             if (can('news.publish')) {
                 if ($n['status'] === 'published') {
@@ -362,6 +363,7 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
             }
             if (can('news.create')) { $postBtn('duplicate', 'تكرار كمسودة', 'copy'); }
             if (can('news.delete', $n)) { $postBtn('delete', 'حذف', 'trash', 'danger', 'حذف الخبر نهائياً؟ لا يمكن التراجع.'); }
+            echo '</div></details>';
             ?>
           </div>
         </td>

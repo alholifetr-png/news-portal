@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -104,6 +104,24 @@ if ($action !== '') {
             log_activity('user.create', 'user', $nid, $username);
             flash('success', 'تمت إضافة المستخدم.');
         }
+        // صورة الكاتب: قص مربع وإعادة ترميز JPG
+        $av = $_FILES['avatar'] ?? null;
+        if ($av && ($av['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
+            $tmp = (string)($av['tmp_name'] ?? '');
+            $info = $av['error'] === UPLOAD_ERR_OK && is_uploaded_file($tmp) && $av['size'] <= 4194304 ? @getimagesize($tmp) : false;
+            $src = $info && in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true) && $info[0] * $info[1] <= 25000000 && function_exists('imagecreatefromstring')
+                ? @imagecreatefromstring((string)file_get_contents($tmp)) : false;
+            if ($src) {
+                $side = min($info[0], $info[1]);
+                $dst = imagecreatetruecolor(240, 240);
+                imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+                imagecopyresampled($dst, $src, 0, 0, intdiv($info[0] - $side, 2), intdiv($info[1] - $side, 2), 240, 240, $side, $side);
+                ensure_dir(uploads_dir() . '/avatars');
+                imagejpeg($dst, uploads_dir() . '/avatars/' . (int)($old ? $id : $nid) . '.jpg', 85);
+            } else {
+                flash('error', 'تعذّر حفظ الصورة: JPG أو PNG أو WEBP حتى 4 ميجابايت.');
+            }
+        }
         redirect(panel_url('users.php'));
     }
 
@@ -132,6 +150,7 @@ if ($action !== '') {
                 db_delete('comments', 'user_id = ?', [$id]);
                 db_delete('email_verifications', 'user_id = ?', [$id]);
                 db_delete('users', 'id = ?', [$id]);
+                @unlink(uploads_dir() . '/avatars/' . $id . '.jpg');
                 log_activity('user.delete', 'user', $id, (string)$u['username']);
                 flash('success', 'تم حذف المستخدم.');
             }
@@ -171,7 +190,7 @@ panel_begin('المستخدمون', 'users');
 <?php if ($showForm): ?>
 <section class="panel-card">
   <div class="card-head"><h3><?= $edit ? 'تعديل مستخدم' : 'مستخدم جديد' ?></h3><a href="<?= e(panel_url('users.php')) ?>">إلغاء</a></div>
-  <form method="post" autocomplete="off">
+  <form method="post" autocomplete="off" enctype="multipart/form-data">
     <?= csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= (int)($edit['id'] ?? 0) ?>">
     <div class="form-grid">
       <div><label class="lbl">الاسم الكامل</label><input class="in" name="name" value="<?= e($edit['name'] ?? '') ?>" maxlength="120" required></div>
@@ -188,6 +207,7 @@ panel_begin('المستخدمون', 'users');
         </select>
       </div>
       <div class="span-2"><label class="lbl">نبذة تعريفية <small>(تظهر أسفل مقالات الكاتب)</small></label><textarea class="in" name="bio" rows="2" maxlength="600"><?= e($edit['bio'] ?? '') ?></textarea></div>
+      <div class="span-2"><label class="lbl">صورة الكاتب <small>(تظهر في صفحته)</small></label><input class="in" type="file" name="avatar" accept="image/jpeg,image/png,image/webp"></div>
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="is_active" value="1" <?= !$edit || $edit['is_active'] ? 'checked' : '' ?>><span>الحساب مفعّل</span></label></div>
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="email_verified" value="1" <?= !$edit || !empty($edit['email_verified_at']) ? 'checked' : '' ?>><span>البريد الإلكتروني مؤكَّد <small>(للأعضاء: بدونه لا يستطيع الدخول إن كان تأكيد البريد مطلوباً)</small></span></label></div>
     </div>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -266,18 +266,6 @@ require ext_partial('front_header.php');
     };
     window.addEventListener('scroll',upd,{passive:true});upd();
   }
-  document.querySelectorAll('[data-save]').forEach(function(b){
-    var K='newsroom_saved', id=+b.getAttribute('data-save'), ids=[];
-    try{ids=JSON.parse(localStorage.getItem(K)||'[]');}catch(e){}
-    var paint=function(){var on=ids.indexOf(id)>-1;b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('is-on',on);b.querySelector('span').textContent=on?'محفوظ':'حفظ';};
-    paint();
-    b.addEventListener('click',function(){
-      var i=ids.indexOf(id); if(i>-1)ids.splice(i,1); else ids.unshift(id);
-      ids=ids.slice(0,30);
-      try{localStorage.setItem(K,JSON.stringify(ids));}catch(e){}
-      paint();
-    });
-  });
   document.querySelectorAll('[data-print]').forEach(function(b){b.addEventListener('click',function(){window.print();});});
   if(body){
     var sz=18;

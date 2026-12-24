@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -236,6 +236,15 @@ function news_meta(array $n, bool $views = true): string
     return $h . '</div>';
 }
 
+function media_badges(array $n): string
+{
+    $h = '';
+    if (!empty($n['video_id'])) { $h .= '<span title="فيديو">' . icon('video', 14) . '</span>'; }
+    if (!empty($n['album_id'])) { $h .= '<span title="ألبوم صور">' . icon('image', 14) . '</span>'; }
+    if (!empty($n['body_len'])) { $h .= '<span>' . max(1, (int)ceil($n['body_len'] / 1100)) . ' د قراءة</span>'; }
+    return $h === '' ? '' : '<span class="media-badges">' . $h . '</span>';
+}
+
 function news_card(array $n, string $class = ''): string
 {
     return apply_filters('html_news_card', news_card_core($n, $class), $n, $class);
@@ -245,7 +254,8 @@ function news_card_core(array $n, string $class = ''): string
 {
     return '<article class="card-news ' . e($class) . '">'
         . '<a class="card-news-media" href="' . e(news_url($n)) . '" tabindex="-1" aria-hidden="true">'
-        . cover_img($n, 'thumb', $n['title']) . category_tag($n) . breaking_badge($n) . '</a>'
+        . cover_img($n, 'thumb', $n['title']) . category_tag($n) . breaking_badge($n) . media_badges($n) . '</a>'
+        . '<button type="button" class="card-save" data-save="' . (int)$n['id'] . '" aria-pressed="false" aria-label="حفظ للقراءة لاحقاً" title="حفظ للقراءة لاحقاً">' . icon('bookmark', 16) . '</button>'
         . '<div class="card-news-body">'
         . '<h3><a href="' . e(news_url($n)) . '">' . e($n['title']) . '</a></h3>'
         . '<p class="excerpt">' . e(str_limit((string)($n['summary'] ?: $n['body']), 130)) . '</p>'
@@ -266,6 +276,7 @@ function news_overlay_core(array $n, string $class = '', string $size = 'thumb',
         . '<span class="card-overlay-shade"></span>'
         . '<span class="card-overlay-body">' . category_tag($n) . breaking_badge($n)
         . '<h3>' . e($n['title']) . '</h3>'
+        . (str_contains($class, 'is-main') && !empty($n['summary']) ? '<span class="hero-sum">' . e(str_limit((string)$n['summary'], 140)) . '</span>' : '')
         . '<span class="meta">' . icon('clock', 14) . e(time_ago($n['published_at'])) . '</span>'
         . '</span></a></article>';
 }
@@ -389,4 +400,30 @@ function render_404(string $msg = 'الصفحة التي تبحث عنها غي�
         . e($msg) . '</p><a class="btn btn-primary" href="' . e(url('')) . '">العودة للرئيسية</a></div></div>';
     require ext_partial('front_footer.php');
     exit;
+}
+
+function list_sort(): string
+{
+    $s = get_str('sort');
+    return in_array($s, ['oldest', 'views'], true) ? $s : 'latest';
+}
+
+function sort_bar(): string
+{
+    $h = '<nav class="sort-bar" aria-label="ترتيب النتائج">';
+    foreach (['latest' => 'الأحدث', 'views' => 'الأكثر قراءة', 'oldest' => 'الأقدم'] as $k => $label) {
+        $q = array_diff_key($_GET, ['page' => 1, 'sort' => 1]) + ($k === 'latest' ? [] : ['sort' => $k]);
+        $path = strtok((string)$_SERVER['REQUEST_URI'], '?');
+        $h .= '<a href="' . e($path . ($q ? '?' . http_build_query($q) : '')) . '"' . (list_sort() === $k ? ' aria-current="true"' : '') . '>' . $label . '</a>';
+    }
+    return $h . '</nav>';
+}
+
+function avatar_html(int $uid, string $name): string
+{
+    $rel = 'avatars/' . $uid . '.jpg';
+    $file = uploads_dir() . '/' . $rel;
+    return is_file($file)
+        ? '<img src="' . e(upload_url($rel) . '?v=' . filemtime($file)) . '" alt="' . e($name) . '">'
+        : e(mb_substr($name, 0, 1));
 }

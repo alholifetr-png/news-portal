@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -163,9 +163,12 @@ panel_begin('لوحة المعلومات', 'dashboard');
   <section class="panel-card">
     <div class="card-head"><h3><?= $isAdmin ? 'المشاهدات اليومية (14 يوماً)' : 'الأخبار المنشورة خلال 14 يوماً' ?></h3></div>
     <?php $chart = $isAdmin ? $viewDays : $days; $maxV = $isAdmin ? $maxView : $maxDay; ?>
+    <?php $half = array_chunk(array_values($chart), 7); $old = array_sum($half[0] ?? []); $new = array_sum($half[1] ?? []); ?>
+    <p class="chart-delta">آخر 7 أيام: <b><?= number_format($new) ?></b>
+      <?php if ($old): $pc = (int)round(($new - $old) / $old * 100); ?><span class="<?= $pc < 0 ? 'down' : 'up' ?>" dir="ltr"><?= $pc > 0 ? '+' : '' ?><?= $pc ?>%</span> عن الأيام السبعة السابقة<?php endif; ?></p>
     <div class="bars" role="img" aria-label="مخطط النشاط اليومي">
       <?php foreach ($chart as $d => $c): ?>
-        <div class="bar-col" title="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
+        <div class="bar-col" tabindex="0" data-tip="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
           <span class="bar-val"><?= $c ? e(format_num($c)) : '' ?></span>
           <span class="bar-fill" style="height:<?= (int)round($c / $maxV * 100) ?>%"></span>
           <span class="bar-lbl"><?= (int)date('j', strtotime($d)) ?></span>
@@ -179,7 +182,11 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php if ($attention): ?>
       <ul class="plain-list">
         <?php foreach ($attention as $n): ?>
-          <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><b><?= e($n['title']) ?></b><small><?= e($n['author_name']) ?> · <?= e(time_ago($n['updated_at'])) ?><?= !$seeAll && $n['reject_note'] ? ' · ملاحظة: ' . e(str_limit((string)$n['reject_note'], 60)) : '' ?></small></a></li>
+          <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><b><?= e($n['title']) ?></b><small><?= e($n['author_name']) ?> · <?= e(time_ago($n['updated_at'])) ?><?= !$seeAll && $n['reject_note'] ? ' · ملاحظة: ' . e(str_limit((string)$n['reject_note'], 60)) : '' ?></small></a>
+            <?php if ($seeAll && can('news.publish')): ?>
+              <a class="btn btn-ghost" target="_blank" rel="noopener" href="<?= e(news_url($n)) ?>">معاينة</a>
+              <form method="post" class="inline" action="<?= e(panel_url('news.php')) ?>"><?= csrf_field() . back_field() ?><input type="hidden" name="id" value="<?= (int)$n['id'] ?>"><button class="btn btn-primary" name="action" value="publish">نشر الآن</button></form>
+            <?php endif; ?></li>
         <?php endforeach; ?>
       </ul>
     <?php else: ?>
@@ -187,6 +194,18 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php endif; ?>
   </section>
 </div>
+
+<?php if ($isAdmin && ($pend = db_all("SELECT id, body FROM comments WHERE status = 'pending' ORDER BY created_at DESC LIMIT 3"))): ?>
+<section class="panel-card">
+  <div class="card-head"><h3>تعليقات تنتظر المراجعة</h3></div>
+  <ul class="plain-list">
+  <?php foreach ($pend as $c): ?>
+    <li><p><?= e(str_limit((string)$c['body'], 160)) ?></p>
+      <form method="post" class="inline" action="<?= e(panel_url('comments.php')) ?>"><?= csrf_field() . back_field() ?><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="btn btn-primary" name="action" value="approve">قبول</button> <button class="btn btn-ghost" name="action" value="reject">رفض</button></form></li>
+  <?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
 
 <?php if ($isAdmin): $wmax = max(1, (int)($weekTop[0]['wv'] ?? 1)); ?>
 <section class="panel-card">

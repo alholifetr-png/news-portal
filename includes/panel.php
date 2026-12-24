@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -194,7 +194,13 @@ function panel_end(): void
   </div>
 </dialog>
 
-<script>window.__newsUrl=<?= json_for_script(panel_url('news.php')) ?>;window.__palette=<?= json_for_script(array_values(array_filter([
+<?php $__tabs = [];
+if (PANEL === 'admin') {
+    foreach (settings_tabs() as $__k => [$__l]) {
+        $__tabs[] = ['t' => 'الإعدادات: ' . $__l, 'u' => panel_url('settings.php') . '?tab=' . $__k, 'k' => 'إعدادات'];
+    }
+} ?>
+<script>window.__tabs=<?= json_for_script($__tabs) ?>;window.__searchApi=<?= json_for_script(url('api/search.php')) ?>;window.__newsUrl=<?= json_for_script(panel_url('news.php')) ?>;window.__palette=<?= json_for_script(array_values(array_filter([
     can('news.create') ? ['t' => 'خبر جديد', 'u' => panel_url('news_edit.php'), 'k' => 'إجراء'] : null,
     ['t' => 'عرض الموقع', 'u' => url(''), 'k' => 'إجراء'],
     ['t' => 'ملفي الشخصي', 'u' => panel_url('profile.php'), 'k' => 'انتقال'],

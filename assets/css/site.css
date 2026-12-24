@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/site.css
  *  Description : أنماط الموقع العام
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -723,3 +723,24 @@ html[data-theme="dark"] .theme-ic-moon{display:none}
 }
 
 @media print{.topbar,.header,.ticker,.footer,.article-tools,.layout-side,.ad-slot,.read-progress{display:none!important}.layout{display:block}}
+/* 1.8.4 */
+.card-news-media{position:relative}
+.media-badges{position:absolute;bottom:8px;inset-inline-end:8px;display:flex;gap:4px}
+.media-badges span{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.68);color:#fff;font-size:12px}
+.cat-strip{display:none}
+@media (max-width:760px){
+.cat-strip{display:flex;gap:8px;overflow-x:auto;padding:9px 14px;scrollbar-width:none;border-bottom:1px solid rgba(128,128,128,.2)}
+.cat-strip a{flex:none;padding:4px 14px;border:1px solid rgba(128,128,128,.3);border-radius:99px;color:inherit;font-size:14px;text-decoration:none}
+.cat-strip a[aria-current]{background:#098a4c;border-color:#098a4c;color:#fff}
+}
+
+.hero-sum{display:block;margin-block:4px 8px;font-size:15px;opacity:.9}
+.card-news-media{background:linear-gradient(120deg,rgba(128,128,128,.08),rgba(128,128,128,.2),rgba(128,128,128,.08))}
+[data-theme="dark"] main img{filter:brightness(.92)}
+.toc{border:1px solid rgba(128,128,128,.3);border-radius:12px;padding:12px 16px;margin-block:16px}
+.toc summary{font-weight:800;cursor:pointer}.toc a{display:block;padding-block:3px}
+.zen-btn{position:fixed;bottom:16px;inset-inline-start:16px;z-index:40;padding:8px 16px;border:0;border-radius:99px;background:#098a4c;color:#fff;font:inherit;cursor:pointer}
+body.zen aside,body.zen .cat-strip{display:none!important}
+body.zen :has(>aside){display:block}
+body.zen #article-body{max-width:70ch;margin-inline:auto}
+.mini{position:fixed!important;bottom:70px;left:12px;z-index:50;width:min(320px,70vw)!important;height:auto!important;aspect-ratio:16/9;box-shadow:0 8px 30px rgba(0,0,0,.4)}

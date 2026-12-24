@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/media.php
  *  Description : صفحة مكتبة الصور
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -23,6 +23,32 @@ $albums = db_all('SELECT id, name FROM albums ORDER BY sort_order, id DESC');
 
 /* ---------- الإجراءات ---------- */
 $action = panel_post_action();
+if ($action === 'bulk') {
+    $do = post_str('bulk_action');
+    $aid = post_int('album_id');
+    if ($aid && !db_val('SELECT COUNT(*) FROM albums WHERE id = ?', [$aid])) {
+        $aid = 0;
+    }
+    $done = $skip = 0;
+    foreach (array_slice(array_map('intval', (array)($_POST['ids'] ?? [])), 0, 200) as $bid) {
+        $m = db_row('SELECT * FROM media WHERE id = ?', [$bid]);
+        if ($m && $do === 'move' && can('media.edit', $m)) {
+            db_update('media', ['album_id' => $aid ?: null], 'id = ?', [$bid]);
+        } elseif ($m && $do === 'delete' && can('media.delete', $m) && !db_val('SELECT COUNT(*) FROM news WHERE cover_id = ?', [$bid])) {
+            delete_upload($m['path']);
+            delete_upload($m['thumb_path']);
+            db_update('albums', ['cover_media_id' => null], 'cover_media_id = ?', [$bid]);
+            db_delete('media', 'id = ?', [$bid]);
+        } else {
+            $skip++;
+            continue;
+        }
+        log_activity($do === 'move' ? 'media.update' : 'media.delete', 'media', $bid, (string)$m['title']);
+        $done++;
+    }
+    flash($done ? 'success' : 'error', 'نُفّذ الإجراء على ' . $done . ' صورة' . ($skip ? '، وتُخطّيت ' . $skip . ' (بلا صلاحية أو مستخدمة كغلاف).' : '.'));
+    panel_back('media.php');
+}
 if ($action !== '') {
     $mid = post_int('id');
     $m = db_row('SELECT * FROM media WHERE id = ?', [$mid]);
@@ -117,11 +143,18 @@ panel_begin('مكتبة الصور', 'media');
 </form>
 
 <?php if ($rows): ?>
+<form method="post" id="media-bulk" class="filters"><?= csrf_field() ?><?= back_field() ?><input type="hidden" name="action" value="bulk">
+  <label class="chk chk-inline"><input type="checkbox" onchange="document.querySelectorAll('[name=&quot;ids[]&quot;]').forEach(function(c){c.checked=this.checked}, this)"><span>تحديد الكل</span></label>
+  <select name="album_id" aria-label="ألبوم الوجهة"><option value="0">— بدون ألبوم —</option><?php foreach ($albums as $a): ?><option value="<?= (int)$a['id'] ?>"><?= e($a['name']) ?></option><?php endforeach; ?></select>
+  <button class="btn btn-soft" type="submit" name="bulk_action" value="move">نقل المحدد</button>
+  <button class="btn btn-danger" type="submit" name="bulk_action" value="delete" data-confirm="حذف الصور المحددة نهائياً؟">حذف المحدد</button>
+</form>
 <div class="media-grid" id="media-grid">
   <?php foreach ($rows as $m): $canE = can('media.edit', $m); $canD = can('media.delete', $m); ?>
     <figure class="media-item">
       <a class="media-thumb" href="<?= e(upload_url($m['path'])) ?>" target="_blank" rel="noopener"><img src="<?= e(upload_url($m['thumb_path'])) ?>" alt="<?= e($m['alt'] ?: $m['title']) ?>" loading="lazy"></a>
       <figcaption>
+        <label class="chk chk-inline"><input type="checkbox" form="media-bulk" name="ids[]" value="<?= (int)$m['id'] ?>"><span>تحديد</span></label>
         <b title="<?= e($m['title']) ?>"><?= e($m['title'] ?: 'بدون عنوان') ?></b>
         <small><?= (int)$m['width'] ?>×<?= (int)$m['height'] ?> · <?= e(format_bytes((int)$m['size'])) ?><?= $m['album_name'] ? ' · ' . e($m['album_name']) : '' ?></small>
         <div class="media-actions">

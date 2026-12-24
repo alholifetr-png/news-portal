@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -23,10 +23,59 @@
 
   /* ---------- تنبيهات / تأكيدات ---------- */
   $$('[data-flash-close]').forEach(function (b) { b.addEventListener('click', function () { b.parentNode.remove(); }); });
+  var okEl = null;
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-confirm]');
-    if (el && !window.confirm(el.getAttribute('data-confirm'))) { e.preventDefault(); e.stopPropagation(); }
+    if (!el || el === okEl) return;
+    e.preventDefault(); e.stopPropagation();
+    var d = document.createElement('dialog'); d.className = 'ask';
+    d.innerHTML = '<p></p><form method="dialog"><button class="btn btn-primary" value="ok">تأكيد</button> <button class="btn btn-ghost" value="" autofocus>إلغاء</button></form>';
+    d.firstChild.textContent = el.getAttribute('data-confirm');
+    d.addEventListener('close', function () {
+      if (d.returnValue === 'ok') { okEl = el; el.click(); okEl = null; }
+      d.remove();
+    });
+    document.body.appendChild(d); d.showModal();
   }, true);
+
+  /* قائمة ⋮ */
+  document.addEventListener('click', function (e) {
+    $$('details.more[open]').forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
+  });
+  $$('details.more').forEach(function (m) {
+    m.addEventListener('toggle', function () {
+      if (!m.open) return;
+      var r = m.firstElementChild.getBoundingClientRect(), box = m.lastElementChild;
+      box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
+      box.style.top = (r.bottom + box.offsetHeight > innerHeight ? Math.max(8, r.top - box.offsetHeight) : r.bottom + 4) + 'px';
+    });
+  });
+  addEventListener('scroll', function () { $$('details.more[open]').forEach(function (m) { m.open = false; }); }, true);
+
+  /* تبويبات الإعدادات دون إعادة تحميل + شريط حفظ */
+  var sf = document.querySelector('form.settings');
+  if (sf) {
+    var dirty = false, bar = document.createElement('div');
+    bar.className = 'save-bar'; bar.hidden = true;
+    bar.innerHTML = '<span>لديك تعديلات غير محفوظة</span><button type="button" class="btn btn-gold">حفظ الإعدادات</button>';
+    document.body.appendChild(bar);
+    bar.lastChild.addEventListener('click', function () { sf.requestSubmit(); });
+    var mark = function () { dirty = true; bar.hidden = false; };
+    sf.addEventListener('input', mark); sf.addEventListener('change', mark);
+    sf.addEventListener('submit', function () { dirty = false; });
+    addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    var tabs = $$('.stab');
+    tabs.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        var key = new URL(a.href).searchParams.get('tab') || 'general';
+        tabs.forEach(function (t) { t.classList.toggle('is-active', t === a); });
+        $$('[data-stab]').forEach(function (s) { s.hidden = s.getAttribute('data-stab') !== key; });
+        history.replaceState(null, '', a.href);
+      });
+    });
+  }
+
 
   /* ---------- نسخ ---------- */
   $$('[data-copy]').forEach(function (b) {
@@ -63,6 +112,116 @@
     modeRadios.forEach(function (r) { r.addEventListener('change', syncMode); });
     syncMode();
   }
+
+  /* ---------- 1.8.4 ---------- */
+  window.__palette = window.__palette || [];
+  $$('.side-link').forEach(function (a) { window.__palette.push({ t: a.textContent.trim(), u: a.href, k: 'انتقال' }); });
+
+  /* ترتيب أقسام الرئيسية بالسحب */
+  var drag = null;
+  $$('input[name^="hs_order"]').forEach(function (inp) {
+    var tr = inp.closest('tr'); tr.draggable = true; tr.style.cursor = 'grab';
+    tr.addEventListener('dragstart', function (e) { drag = tr; e.dataTransfer.setData('text/plain', ''); });
+    tr.addEventListener('dragend', function () { drag = null; });
+    tr.addEventListener('dragover', function (e) {
+      if (!drag || drag === tr || drag.parentNode !== tr.parentNode) return;
+      e.preventDefault();
+      var after = e.clientY > tr.getBoundingClientRect().top + tr.offsetHeight / 2;
+      tr.parentNode.insertBefore(drag, after ? tr.nextSibling : tr);
+      [].forEach.call(tr.parentNode.querySelectorAll('input[name^="hs_order"]'), function (x, i) { x.value = i + 1; });
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
+  var coverBox = $('#cover-box');
+  if (coverBox) {
+    var images = function (list) { return [].filter.call(list || [], function (f) { return /^image\//.test(f.type); }); };
+    var note = function (msg) { alert(msg); };
+    /* سحب صورة الغلاف */
+    coverBox.addEventListener('dragover', function (e) { e.preventDefault(); coverBox.classList.add('over'); });
+    coverBox.addEventListener('dragleave', function () { coverBox.classList.remove('over'); });
+    coverBox.addEventListener('drop', function (e) {
+      e.preventDefault(); coverBox.classList.remove('over');
+      var f = images(e.dataTransfer.files)[0]; if (!f) return;
+      coverBox.textContent = 'جارٍ الرفع…';
+      uploadOne(f, null, {
+        done: function (item) {
+          var img = new Image(); img.src = item.thumb || item.url; coverBox.textContent = ''; coverBox.appendChild(img);
+          $('#cover_id').value = item.id; var c = $('[data-clear-cover]'); if (c) c.hidden = false;
+        },
+        fail: function (msg) { coverBox.textContent = msg; }
+      }, true);
+    });
+    /* لصق الصور في المحرر */
+    document.addEventListener('paste', function (e) {
+      var area = e.target.closest && e.target.closest('.ed-area'); if (!area) return;
+      var files = images(e.clipboardData.files); if (!files.length) return;
+      e.preventDefault();
+      var sel = getSelection(), range = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      files.forEach(function (f) {
+        uploadOne(f, null, {
+          done: function (item) {
+            var img = document.createElement('img'); img.src = item.url; img.alt = '';
+            if (range && area.contains(range.startContainer)) { range.deleteContents(); range.insertNode(img); range.setStartAfter(img); }
+            else area.appendChild(img);
+            area.dispatchEvent(new Event('input', { bubbles: true }));
+          },
+          fail: note
+        });
+      });
+    }, true);
+    /* طي البطاقات الثانوية */
+    $$('.panel-card').forEach(function (card) {
+      var head = card.querySelector('.side-title,.card-head');
+      if (!head || !/وسائط|مراجع|سجل|الذكاء/.test(head.textContent)) return;
+      card.classList.add('folded'); head.style.cursor = 'pointer'; head.tabIndex = 0;
+      var flip = function (e) { if (e.target.closest('button,a,input')) return; card.classList.toggle('folded'); };
+      head.addEventListener('click', flip);
+      head.addEventListener('keydown', function (e) { if (e.key === 'Enter') flip(e); });
+    });
+    /* جاهزية النشر */
+    var ready = document.createElement('p'); ready.className = 'ready'; ready.setAttribute('role', 'status');
+    coverBox.closest('.panel-card').appendChild(ready);
+    var check = function () {
+      var miss = [], v = function (s) { var el = $(s); return el ? el.value.trim() : ''; };
+      if (!+v('#cover_id')) miss.push('صورة الغلاف');
+      if (!v('#summary')) miss.push('الملخص');
+      if (!v('#tags')) miss.push('الوسوم');
+      ready.textContent = miss.length ? 'ينقص الخبر: ' + miss.join('، ') : 'الخبر جاهز للنشر ✓';
+    };
+    check(); setInterval(check, 1500);
+  }
+
+  document.addEventListener('click', function (e) {
+    var p = e.target.closest('[data-phone]');
+    if (p) {
+      var on = p.parentNode.parentNode.classList.toggle('phone');
+      p.textContent = on ? 'عرض سطح المكتب' : 'عرض الجوال'; p.setAttribute('aria-pressed', on);
+    }
+    var badge = e.target.closest('td.t-main .mini-gold, td.t-main .mini-red');
+    if (badge) {
+      var act = badge.classList.contains('mini-gold') ? 'feature' : 'breaking';
+      var i = badge.closest('tr').querySelector('input[name="action"][value="' + act + '"]');
+      if (i) i.form.requestSubmit();
+    }
+  });
+  /* تمييز/عاجل دون إعادة تحميل */
+  document.addEventListener('submit', function (e) {
+    var f = e.target, a = f.querySelector('input[name="action"]');
+    if (!a || (a.value !== 'feature' && a.value !== 'breaking') || !f.closest('tr')) return;
+    e.preventDefault();
+    var gold = a.value === 'feature', cls = gold ? 'mini-gold' : 'mini-red', btn = f.querySelector('button');
+    var toast = function (msg) { var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2000); };
+    btn.disabled = true;
+    fetch(f.action || location.href, { method: 'POST', body: new FormData(f), credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw 0;
+      var on = btn.classList.toggle('on'), cell = f.closest('tr').querySelector('td.t-main'), old = cell.querySelector('.' + cls);
+      btn.title = gold ? (on ? 'إلغاء التمييز' : 'تمييز') : (on ? 'إلغاء العاجل' : 'جعله عاجلاً');
+      if (old) old.remove();
+      if (on) { var s = document.createElement('span'); s.className = 'mini ' + cls; s.textContent = gold ? 'مميز' : 'عاجل'; cell.appendChild(s); }
+      toast('تم تحديث الخبر');
+    }).catch(function () { toast('تعذّر التحديث، أعد المحاولة'); }).then(function () { btn.disabled = false; });
+  });
 
   /* ---------- الرفع ---------- */
   function uploadOne(file, albumId, hooks, asCover) {
@@ -368,7 +527,7 @@
       document.body.classList.toggle('live-prev', on);
       if (on && !pane) {
         pane = document.createElement('aside'); pane.className = 'live-pane';
-        pane.innerHTML = '<div class="lp-head"><strong>المعاينة الحية</strong><span>تتحدّث أثناء الكتابة</span></div><iframe sandbox="" title="معاينة الخبر"></iframe>';
+        pane.innerHTML = '<div class="lp-head"><strong>المعاينة الحية</strong><span>تتحدّث أثناء الكتابة</span><button type="button" class="btn btn-ghost" data-phone aria-pressed="false">عرض الجوال</button></div><iframe sandbox="" title="معاينة الخبر"></iframe>';
         nf.appendChild(pane); frame = pane.querySelector('iframe');
         ['input', 'change'].forEach(function (ev) { nf.addEventListener(ev, function () { if (document.body.classList.contains('live-prev')) { clearTimeout(timer); timer = setTimeout(render, 450); } }); });
       }
@@ -400,14 +559,15 @@
     $$('.side-link, .side-sublink').forEach(function (a) {
       var t = (a.textContent || '').replace(/\d+\s*$/, '').trim(); if (t && a.href) items.push({ t: t, u: a.href, k: 'انتقال' });
     });
-    var extra = window.__palette || [];
+    var extra = (window.__palette || []).concat(window.__tabs || []);
     extra.forEach(function (x) { items.push(x); });
-    var box = null, inp = null, list = null, sel = 0, shown = [];
+    var found = [], timer = null, box = null, inp = null, list = null, sel = 0, shown = [];
     var norm = function (s) { return (s || '').toLowerCase().replace(/[\u064B-\u065F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); };
     function draw() {
       var q = norm(inp.value.trim());
       shown = items.filter(function (i) { return !q || norm(i.t).indexOf(q) > -1; }).slice(0, 12);
       var qq = inp.value.trim();
+      shown = shown.concat(found);
       if (qq.length > 1) shown.push({ t: 'ابحث في الأخبار عن «' + qq + '»', u: (window.__newsUrl || '') + '?q=' + encodeURIComponent(qq), k: 'بحث' });
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       list.innerHTML = '';
@@ -423,7 +583,16 @@
         box = document.createElement('div'); box.className = 'pal'; box.hidden = true;
         box.innerHTML = '<div class="pal-card" role="dialog" aria-modal="true" aria-label="لوحة الأوامر"><input type="text" class="pal-in" placeholder="اكتب للانتقال أو البحث... (Esc للإغلاق)" aria-label="بحث سريع"><div class="pal-list"></div></div>';
         document.body.appendChild(box); inp = box.querySelector('input'); list = box.querySelector('.pal-list');
-        inp.addEventListener('input', function () { sel = 0; draw(); });
+        inp.addEventListener('input', function () {
+          sel = 0; found = []; draw(); clearTimeout(timer);
+          var q = inp.value.trim(); if (q.length < 2) return;
+          timer = setTimeout(function () {
+            fetch(window.__searchApi + '?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+              if (inp.value.trim() !== q) return;
+              found = (d.items || []).map(function (x) { return { t: x.title, u: x.url, k: 'خبر منشور' }; }); draw();
+            }).catch(function () {});
+          }, 350);
+        });
         box.addEventListener('click', function (e) { if (e.target === box) hide(); });
         inp.addEventListener('keydown', function (e) {
           if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % Math.max(1, shown.length); draw(); }
@@ -431,7 +600,7 @@
           else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); location.href = shown[sel].u; }
         });
       }
-      box.hidden = false; document.body.classList.add('pal-open'); inp.value = ''; sel = 0; draw(); inp.focus();
+      box.hidden = false; document.body.classList.add('pal-open'); inp.value = ''; found = []; sel = 0; draw(); inp.focus();
     }
     function hide() { box.hidden = true; document.body.classList.remove('pal-open'); }
     document.addEventListener('keydown', function (e) {

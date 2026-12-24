@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : author.php
  *  Description : صفحة الكاتب
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -22,7 +22,7 @@ if (!$author) {
 $perPage = max(6, (int)setting('per_page', 12));
 $total = public_news_count(['author_id' => $id]);
 $pg = paginate($total, $perPage, get_int('page', 1));
-$items = $total ? public_news(['author_id' => $id, 'limit' => $perPage, 'offset' => $pg['offset']]) : [];
+$items = $total ? public_news(['author_id' => $id, 'order' => list_sort(), 'limit' => $perPage, 'offset' => $pg['offset']]) : [];
 
 $page_title = $author['name'];
 $meta_desc = $author['bio'] ?: 'أرشيف مقالات وأخبار ' . $author['name'];
@@ -35,7 +35,7 @@ require ext_partial('front_header.php');
   <div class="container">
     <nav class="crumbs crumbs-light"><a href="<?= e(url('')) ?>">الرئيسية</a><?= icon('chevron-left', 14) ?><span>فريق التحرير</span></nav>
     <div class="author-hero">
-      <span class="author-hero-av"><?= e(mb_substr((string)$author['name'], 0, 1)) ?></span>
+      <span class="author-hero-av"><?= avatar_html($id, (string)$author['name']) ?></span>
       <div>
         <h1><?= e($author['name']) ?></h1>
         <p><?= e($author['job_title'] ?: role_label($author['role'])) ?></p>
@@ -48,6 +48,7 @@ require ext_partial('front_header.php');
 
 <div class="container page-pad">
   <?php if ($items): ?>
+    <?= sort_bar() ?>
     <div class="news-grid news-grid-3"><?php foreach ($items as $n): ?><?= news_card($n) ?><?php endforeach; ?></div>
     <?= pagination($pg, ['id']) ?>
   <?php else: ?>

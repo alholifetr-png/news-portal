@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/site.js
  *  Description : سكربت الموقع العام
- *  Version     : 1.8.2 (Hooks API 1)
+ *  Version     : 1.8.5 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -190,4 +190,68 @@
     else if (e.key === 'ArrowRight') showLb(idx - 1);
     else if (e.key === 'ArrowLeft') showLb(idx + 1);
   });
+})();
+/* 1.8.4: محتويات، وضع القراءة، ألوان الأفتار، فيديو عائم */
+(function () {
+  var all = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  var make = function (tag, cls, text) { var el = document.createElement(tag); el.className = cls; if (text) el.textContent = text; return el; };
+  all('.author-av,.cmt-av,.op-av').forEach(function (a) {
+    if (a.querySelector('img')) return;
+    var key = (a.parentElement.textContent || '').trim().slice(0, 30), h = 0;
+    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 120;
+    a.style.background = 'hsl(' + (110 + h) + ' 45% 32%)'; a.style.color = '#fff';
+  });
+  var body = document.getElementById('article-body');
+  if (body) {
+    var hs = body.querySelectorAll('h2,h3');
+    if (hs.length >= 3) {
+      var toc = make('details', 'toc'); toc.open = true; toc.appendChild(make('summary', '', 'محتويات الخبر'));
+      [].forEach.call(hs, function (x, i) { x.id = x.id || 'sec-' + i; var a = make('a', '', x.textContent); a.href = '#' + x.id; toc.appendChild(a); });
+      body.parentNode.insertBefore(toc, body);
+    }
+    var z = make('button', 'zen-btn', 'وضع القراءة'); z.type = 'button';
+    z.onclick = function () {
+      var on = document.body.classList.toggle('zen'); z.textContent = on ? 'إنهاء وضع القراءة' : 'وضع القراءة';
+      body.scrollIntoView();
+    };
+    document.body.appendChild(z);
+  }
+  var frame = document.querySelector('.video-frame-lg'), media = frame && frame.querySelector('video,iframe');
+  if (media && window.IntersectionObserver) {
+    var touched = false;
+    media.addEventListener('play', function () { touched = true; });
+    addEventListener('blur', function () { if (document.activeElement === media) touched = true; });
+    new IntersectionObserver(function (e) {
+      var away = !e[0].isIntersecting && e[0].boundingClientRect.top < 0;
+      media.classList.toggle('mini', away && touched && !(media.tagName === 'VIDEO' && media.paused));
+    }).observe(frame);
+  }
+})();
+
+/* إشعارات Toast والحفظ السريع */
+(function () {
+  var K = 'newsroom_saved';
+  function read() { try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) { return []; } }
+  window.npToast = function (msg) {
+    var box = document.getElementById('np-toasts');
+    if (!box) { box = document.createElement('div'); box.id = 'np-toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+    var t = document.createElement('div'); t.textContent = msg; box.appendChild(t);
+    setTimeout(function () { t.remove(); }, 2800);
+  };
+  function paint() {
+    var ids = read();
+    document.querySelectorAll('[data-save]').forEach(function (b) {
+      var on = ids.indexOf(+b.getAttribute('data-save')) > -1, s = b.querySelector('span');
+      b.setAttribute('aria-pressed', on); b.classList.toggle('is-on', on);
+      if (s) s.textContent = on ? 'محفوظ' : 'حفظ';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-save]'); if (!b) return;
+    var id = +b.getAttribute('data-save'), ids = read(), i = ids.indexOf(id);
+    if (i > -1) ids.splice(i, 1); else ids.unshift(id);
+    try { localStorage.setItem(K, JSON.stringify(ids.slice(0, 30))); } catch (err) { npToast('تعذّر الحفظ في هذا المتصفح'); return; }
+    paint(); npToast(i > -1 ? 'أُزيل من المحفوظات' : 'حُفظ للقراءة لاحقاً');
+  });
+  paint();
 })();
