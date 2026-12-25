@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -221,6 +221,7 @@ if (!$installed && !$blocking && is_post()) {
 
                 /* الإعدادات الأساسية فقط — الباقي يؤخذ من القيم الافتراضية في الكود */
                 $settings = [
+                    'active_plugins' => '["ai-copilot"]',
                     'site_name'      => $f['site_name'],
                     'site_url'       => $siteUrl,
                     'schema_version' => '12',

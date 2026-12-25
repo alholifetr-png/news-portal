@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/reader.js
  *  Description : القارئ الصوتي للأخبار (Web Speech API)
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

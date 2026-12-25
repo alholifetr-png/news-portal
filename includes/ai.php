@@ -5,19 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/ai.php
  *  Description : الذكاء الاصطناعي: تلخيص وترجمة الأخبار عبر Claude
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
-defined('APP_ROOT') || exit;
-
-/**
- * الذكاء الاصطناعي (Groq المجاني أو Claude من Anthropic): تلخيص الأخبار وترجمتها.
- * - المفتاح يُحفظ في الإعدادات ولا يصل للمتصفح أبداً؛ كل الاستدعاءات من السيرفر.
- * - نص الخبر يؤخذ من قاعدة البيانات لا من الزائر (للقراء)، والنتائج تُخزَّن مؤقتاً لتوفير التكلفة.
- */
+defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 
 const AI_PROVIDERS = [
     'groq'      => 'Groq — خطة مجانية (موصى به للبداية)',
@@ -28,10 +22,9 @@ const AI_PROVIDERS = [
 /** نماذج كل مزوّد: [المعرّف => الوصف] (الأول هو الافتراضي). */
 const AI_MODELS_BY_PROVIDER = [
     'groq' => [
-        'llama-3.3-70b-versatile' => 'Llama 3.3 70B — جودة جيدة بالعربية (موصى به)',
-        'openai/gpt-oss-120b'     => 'GPT-OSS 120B — أقوى وأبطأ',
-        'openai/gpt-oss-20b'      => 'GPT-OSS 20B — أسرع',
-        'llama-3.1-8b-instant'    => 'Llama 3.1 8B — الأسرع والأضعف بالعربية',
+        'openai/gpt-oss-120b' => 'GPT-OSS 120B — الأقوى والأدق بالعربية (موصى به)',
+        'qwen/qwen3.8-27b'    => 'Qwen 3.8 27B — ممتاز بالعربية وسريع',
+        'openai/gpt-oss-20b'  => 'GPT-OSS 20B — الأسرع',
     ],
     'openai' => [
         'gpt-4o-mini' => 'GPT-4o mini — سريع واقتصادي',
@@ -152,7 +145,7 @@ function ai_cache_put(string $key, array $val): void
 function ai_counter_hit(string $name, int $limit, int $window): bool
 {
     if (!is_dir(ai_dir())) {
-        return true; // لا تخزين: لا نمنع، لكن الحد العام يبقى عبر المزوّد
+        return true;
     }
     $f = ai_dir() . '/r_' . sha1($name) . '.json';
     $d = json_decode((string)@file_get_contents($f), true);
@@ -181,7 +174,7 @@ function ai_gc(): void
     }
 }
 
-/* ---------- استدعاء Claude ---------- */
+/* ---------- استدعاء المزوّد ---------- */
 
 function ai_call(string $system, string $user, int $maxTokens = 1200): string
 {
@@ -189,21 +182,27 @@ function ai_call(string $system, string $user, int $maxTokens = 1200): string
         throw new RuntimeException('إضافة cURL غير مفعّلة على السيرفر.');
     }
     $provider = ai_provider();
+    $model = ai_model($provider);
     if ($provider === 'anthropic') {
         $url = rtrim((string)cfg('ai_api_base', 'https://api.anthropic.com'), '/') . '/v1/messages';
-        $headers = ['content-type: application/json', 'x-api-key: ' . ai_api_key(), 'anthropic-version: 2023-06-01'];
-        $payload = ['model' => ai_model(), 'max_tokens' => $maxTokens, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $user]]];
+        $headers = ['content-type: application/json', 'x-api-key: ' . ai_api_key($provider), 'anthropic-version: 2023-06-01'];
+        $payload = ['model' => $model, 'max_tokens' => $maxTokens, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $user]]];
     } else {
         // Groq و OpenAI يستخدمان واجهة chat/completions المتوافقة
         $base = $provider === 'openai'
             ? (string)cfg('ai_openai_base', 'https://api.openai.com/v1')
             : (string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1');
         $url = rtrim($base, '/') . '/chat/completions';
-        $headers = ['content-type: application/json', 'authorization: Bearer ' . ai_api_key()];
-        // نماذج gpt-oss تحسب «التفكير» ضمن الحد؛ نرفع الحد لها حتى لا يُقطع الجواب
-        $max = strpos(ai_model(), 'gpt-oss') !== false ? $maxTokens * 3 : $maxTokens;
-        $payload = ['model' => ai_model(), 'max_tokens' => $max, 'temperature' => 0.3,
-            'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]]];
+        $headers = ['content-type: application/json', 'authorization: Bearer ' . ai_api_key($provider)];
+        // نماذج التفكير (gpt-oss / qwen3) تستهلك توكنات للتفكير الداخلي قبل النص النهائي
+        $isReasoning = strpos($model, 'gpt-oss') !== false || strpos($model, 'qwen3') !== false;
+        $max = $isReasoning ? max(400, $maxTokens * 3) : $maxTokens;
+        $payload = [
+            'model' => $model,
+            'max_tokens' => $max,
+            'temperature' => 0.3,
+            'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
+        ];
     }
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -241,7 +240,7 @@ function ai_call(string $system, string $user, int $maxTokens = 1200): string
         throw new RuntimeException('تعذّر إكمال الطلب (' . $code . '). حاول لاحقاً.');
     }
     $text = '';
-    if ($anthropic) {
+    if ($provider === 'anthropic') {
         foreach ((array)($j['content'] ?? []) as $blk) {
             if (($blk['type'] ?? '') === 'text') {
                 $text .= (string)$blk['text'];
@@ -249,7 +248,7 @@ function ai_call(string $system, string $user, int $maxTokens = 1200): string
         }
     } else {
         $text = (string)($j['choices'][0]['message']['content'] ?? '');
-        $text = (string)preg_replace('~<think>.*?</think>~su', '', $text); // بعض النماذج تُظهر وسم التفكير
+        $text = (string)preg_replace('~<think>.*?</think>~su', '', $text);
     }
     $text = trim($text);
     if ($text === '') {

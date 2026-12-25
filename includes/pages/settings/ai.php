@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/ai.php
  *  Description : إعدادات: الذكاء الاصطناعي
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -16,14 +16,18 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
   <section class="panel-card" id="ai" data-stab="ai"<?= $stHide('ai') ?>>
     <div class="card-head"><h3>الذكاء الاصطناعي — تلخيص وترجمة الأخبار</h3></div>
     <div class="form-grid">
-      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين في محرر الخبر)</small></span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين + إضافة المدير الذكي)</small></span></label></div>
       <div class="span-2">
         <label class="lbl">مزوّد الخدمة</label>
         <select class="in" name="ai_provider" id="ai-provider">
           <?php foreach (AI_PROVIDERS as $pk => $pl): ?><option value="<?= e($pk) ?>" <?= ai_provider() === $pk ? 'selected' : '' ?>><?= e($pl) ?></option><?php endforeach; ?>
         </select>
       </div>
-      <?php foreach (['groq' => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'], 'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...']] as $pv => [$kName, $mName, $kLbl, $kHelp, $kPh]): ?>
+      <?php foreach ([
+        'groq'      => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'],
+        'openai'    => ['ai_openai_key', 'ai_model_openai', 'مفتاح OpenAI API', 'platform.openai.com/api-keys', 'sk-...'],
+        'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...'],
+      ] as $pv => [$kName, $mName, $kLbl, $kHelp, $kPh]): ?>
       <div data-ai-prov="<?= e($pv) ?>">
         <label class="lbl"><?= e($kLbl) ?> <?= $S($kName) !== '' ? '<small>(محفوظ ينتهي بـ <bdi dir="ltr">…' . e(substr($S($kName), -4)) . '</bdi> — اتركه فارغاً للإبقاء عليه)</small>' : '<small>(من <bdi dir="ltr">' . e($kHelp) . '</bdi>)</small>' ?></label>
         <input class="in" dir="ltr" type="password" name="<?= e($kName) ?>" autocomplete="new-password" placeholder="<?= e($kPh) ?>">
@@ -49,7 +53,7 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
       <div><label class="lbl">حد الطلبات لكل زائر في الساعة <small>(النتائج المخزَّنة لا تُحتسب)</small></label><input class="in" type="number" min="3" max="200" name="ai_ip_limit" value="<?= e($S('ai_ip_limit') ?: '12') ?>"></div>
       <div><label class="lbl">الحد اليومي الإجمالي لاستدعاءات الخدمة <small>(حماية من تجاوز التكلفة)</small></label><input class="in" type="number" min="10" max="100000" name="ai_daily_limit" value="<?= e($S('ai_daily_limit') ?: '300') ?>"></div>
     </div>
-    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. Groq له خطة مجانية بحدود استعمال (راجع صفحة الحدود في console.groq.com)، وAnthropic مدفوع حسب الاستعمال. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر. المفتاح يبقى على السيرفر ولا يظهر للزوار.</p>
+    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر. المفتاح يبقى على السيرفر ولا يظهر للزوار.</p>
     <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
   </section>
 

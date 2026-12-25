@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/enhance.js
  *  Description : تحسينات القارئ: متابعة القراءة، مشاركة الاقتباس، السجل، اختصارات لوحة المفاتيح
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -162,4 +162,46 @@
   /* حالة الاتصال */
   window.addEventListener('offline', function () { toast('انقطع الاتصال بالإنترنت'); });
   window.addEventListener('online', function () { toast('عاد الاتصال'); });
+})();
+
+/* ============================================================
+   حركات الظهور التدرجية عند التمرير — custom/assets/custom.js
+   ============================================================ */
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var targets = document.querySelectorAll('.card-news, .cat-block, .widget, .card-video, .album, .band-photos .photo');
+    if (!targets.length) return;
+
+    document.documentElement.classList.add('np-rev-ready');
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -30px 0px', threshold: 0.05 });
+
+    targets.forEach(function (el, idx) {
+      el.classList.add('np-reveal');
+      el.style.transitionDelay = ((idx % 4) * 55) + 'ms';
+      var r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight) {
+        el.classList.add('is-in');
+      } else {
+        io.observe(el);
+      }
+    });
+
+    // ضمان عدم بقاء أي عنصر مخفياً لأي سبب
+    setTimeout(function () {
+      document.querySelectorAll('.np-reveal:not(.is-in)').forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight + 120) el.classList.add('is-in');
+      });
+    }, 1200);
+  });
 })();

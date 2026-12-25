@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -64,6 +64,7 @@ if ($action === 'save') {
     $aCol = post_str('accent_color', '#c8a24a');
     set_setting('primary_color', preg_match('/^#[0-9a-fA-F]{6}$/', $pCol) ? $pCol : '#006838');
     set_setting('accent_color', preg_match('/^#[0-9a-fA-F]{6}$/', $aCol) ? $aCol : '#c8a24a');
+
     /* ---------- الشعار (رفع مباشر أو رابط/مسار) + الشعار البديل للخلفية الداكنة ---------- */
     $logoErrors = [];
     foreach (['site_logo' => 'logo_file', 'site_logo_dark' => 'logo_dark_file'] as $lk => $fk) {
@@ -77,9 +78,9 @@ if ($action === 'save') {
         $f = $_FILES[$fk] ?? null;
         if (is_array($f) && (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
             try {
-                $up = save_uploaded_image($f); // يحفظ الشفافية (WEBP/PNG/GIF) ويرفع إلى R2 تلقائياً إن كان مفعّلاً
+                $up = save_uploaded_image($f);
                 if (!empty($up['thumb'])) {
-                    delete_upload((string)$up['thumb']); // المصغّرة غير لازمة للشعار
+                    delete_upload((string)$up['thumb']);
                 }
                 $p = (string)$up['path'];
                 $val = is_r2_path($p) ? $p : 'uploads/' . ltrim($p, '/');
@@ -116,9 +117,10 @@ if ($action === 'save') {
         set_setting('smtp_pass', '');
     }
 
-    /* ---------- الذكاء الاصطناعي (Claude) ---------- */
+    /* ---------- الوضع الليلي ---------- */
     set_setting('night_mode_site', isset($_POST['night_mode_site']) ? '1' : '0');
     set_setting('night_mode_panel', isset($_POST['night_mode_panel']) ? '1' : '0');
+
     /* ---------- مخصّص الصفحة الرئيسية ---------- */
     if (isset($_POST['hs_present'])) {
         $rows = [];
@@ -139,26 +141,31 @@ if ($action === 'save') {
         set_setting('live_search', isset($_POST['live_search']) ? '1' : '0');
         cache_flush();
     }
+
     set_setting('newsletter_enabled', isset($_POST['newsletter_enabled']) ? '1' : '0');
     set_setting('newsletter_intro', mb_substr(post_str('newsletter_intro'), 0, 200));
     set_setting('newsletter_batch', (string)max(5, min(100, (int)post_str('newsletter_batch', '40'))));
     set_setting('breaking_alerts', isset($_POST['breaking_alerts']) ? '1' : '0');
     set_setting('breaking_poll', (string)max(30, min(600, (int)post_str('breaking_poll', '60'))));
+
+    /* ---------- الذكاء الاصطناعي (Groq / OpenAI / Anthropic) ---------- */
     set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
     $aiProv = post_str('ai_provider');
     set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'groq');
-    foreach (['ai_groq_key' => 'groq', 'ai_api_key' => 'anthropic'] as $kName => $kProv) {
+    foreach (['ai_groq_key', 'ai_openai_key', 'ai_api_key'] as $kName) {
         $kNew = trim((string)($_POST[$kName] ?? ''));
         if (isset($_POST[$kName . '_remove'])) {
             set_setting($kName, '');
-        } elseif ($kNew !== '' && preg_match('/^[A-Za-z0-9_\-]{20,300}$/', $kNew)) { // يبقى المفتاح القديم إن تُرك الحقل فارغاً
+        } elseif ($kNew !== '' && preg_match('/^[A-Za-z0-9_.\-]{20,300}$/', $kNew)) {
             set_setting($kName, $kNew);
         } elseif ($kNew !== '') {
             flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
         }
     }
     $mG = post_str('ai_model_groq');
-    set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'llama-3.3-70b-versatile');
+    set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'openai/gpt-oss-120b');
+    $mO = post_str('ai_model_openai');
+    set_setting('ai_model_openai', isset(AI_MODELS_BY_PROVIDER['openai'][$mO]) ? $mO : 'gpt-4o-mini');
     $mA = post_str('ai_model');
     set_setting('ai_model', isset(AI_MODELS_BY_PROVIDER['anthropic'][$mA]) ? $mA : 'claude-haiku-5-5');
     set_setting('ai_reader_summary', isset($_POST['ai_reader_summary']) ? '1' : '0');
@@ -179,7 +186,7 @@ if ($action === 'save') {
     }
     set_setting('google_login', isset($_POST['google_login']) ? '1' : '0');
     set_setting('google_client_id', mb_substr(post_str('google_client_id'), 0, 200));
-    if (post_str('google_client_secret') !== '') { // يبقى السر القديم إن تُرك الحقل فارغاً
+    if (post_str('google_client_secret') !== '') {
         set_setting('google_client_secret', mb_substr(post_str('google_client_secret'), 0, 200));
     }
     $cm = post_str('comments_moderation', 'all');
@@ -220,7 +227,7 @@ if ($action === 'save') {
 
     set_setting('r2_account_id', $acct);
     set_setting('r2_access_key', $ak);
-    if ($skNew !== '') { // يبقى السر القديم إن تُرك الحقل فارغاً
+    if ($skNew !== '') {
         set_setting('r2_secret_key', $skNew);
     }
     set_setting('r2_jurisdiction', in_array($juri, ['eu', 'fedramp'], true) ? $juri : '');
@@ -275,7 +282,8 @@ if ($action === 'ai_test') {
     } else {
         try {
             $r = ai_call('أجب بكلمة واحدة فقط.', 'قل: جاهز', 20);
-            flash('success', 'نجح الاتصال بـ ' . (AI_PROVIDERS[ai_provider()] ? explode(' — ', AI_PROVIDERS[ai_provider()])[0] : '') . ' (' . ai_model() . ') — الرد: ' . mb_substr($r, 0, 40));
+            $provName = explode(' — ', AI_PROVIDERS[ai_provider()] ?? '')[0];
+            flash('success', 'نجح الاتصال بـ ' . $provName . ' (' . ai_model() . ') — الرد: ' . mb_substr($r, 0, 40));
         } catch (RuntimeException $ex) {
             flash('error', 'فشل الاختبار: ' . $ex->getMessage());
         }
@@ -293,7 +301,7 @@ if ($action === 'r2_regen_key') {
     flash('success', 'تم إنشاء مفتاح كرون جديد (المفتاح القديم لم يعد يعمل).');
     redirect($tabUrl . '#r2');
 }
-if ($action === 'r2_migrate') { // دفعة نقل واحدة (تُستدعى متكررة من المتصفح)
+if ($action === 'r2_migrate') {
     $res = r2_migrate_batch(['t' => post_int('t'), 'last' => post_int('last')]);
     $res['pending'] = r2_pending_count();
     if ($res['moved'] > 0) {
@@ -586,14 +594,18 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
   <section class="panel-card" id="ai" data-stab="ai"<?= $stHide('ai') ?>>
     <div class="card-head"><h3>الذكاء الاصطناعي — تلخيص وترجمة الأخبار</h3></div>
     <div class="form-grid">
-      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين في محرر الخبر)</small></span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين + إضافة المدير الذكي)</small></span></label></div>
       <div class="span-2">
         <label class="lbl">مزوّد الخدمة</label>
         <select class="in" name="ai_provider" id="ai-provider">
           <?php foreach (AI_PROVIDERS as $pk => $pl): ?><option value="<?= e($pk) ?>" <?= ai_provider() === $pk ? 'selected' : '' ?>><?= e($pl) ?></option><?php endforeach; ?>
         </select>
       </div>
-      <?php foreach (['groq' => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'], 'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...']] as $pv => [$kName, $mName, $kLbl, $kHelp, $kPh]): ?>
+      <?php foreach ([
+        'groq'      => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'],
+        'openai'    => ['ai_openai_key', 'ai_model_openai', 'مفتاح OpenAI API', 'platform.openai.com/api-keys', 'sk-...'],
+        'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...'],
+      ] as $pv => [$kName, $mName, $kLbl, $kHelp, $kPh]): ?>
       <div data-ai-prov="<?= e($pv) ?>">
         <label class="lbl"><?= e($kLbl) ?> <?= $S($kName) !== '' ? '<small>(محفوظ ينتهي بـ <bdi dir="ltr">…' . e(substr($S($kName), -4)) . '</bdi> — اتركه فارغاً للإبقاء عليه)</small>' : '<small>(من <bdi dir="ltr">' . e($kHelp) . '</bdi>)</small>' ?></label>
         <input class="in" dir="ltr" type="password" name="<?= e($kName) ?>" autocomplete="new-password" placeholder="<?= e($kPh) ?>">
@@ -619,7 +631,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div><label class="lbl">حد الطلبات لكل زائر في الساعة <small>(النتائج المخزَّنة لا تُحتسب)</small></label><input class="in" type="number" min="3" max="200" name="ai_ip_limit" value="<?= e($S('ai_ip_limit') ?: '12') ?>"></div>
       <div><label class="lbl">الحد اليومي الإجمالي لاستدعاءات الخدمة <small>(حماية من تجاوز التكلفة)</small></label><input class="in" type="number" min="10" max="100000" name="ai_daily_limit" value="<?= e($S('ai_daily_limit') ?: '300') ?>"></div>
     </div>
-    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. Groq له خطة مجانية بحدود استعمال (راجع صفحة الحدود في console.groq.com)، وAnthropic مدفوع حسب الاستعمال. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر. المفتاح يبقى على السيرفر ولا يظهر للزوار.</p>
+    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. Groq له خطة مجانية بحدود استعمال (راجع صفحة الحدود في console.groq.com)، وOpenAI وAnthropic مدفوعان حسب الاستعمال. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر.</p>
     <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
   </section>
 
@@ -788,7 +800,6 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
     document.getElementById('lp-tag').textContent=tg?tg.value:'';
   }
   form.addEventListener('input',render); form.addEventListener('change',render);
-  /* أزرار المعاينة وقراءة أبعاد الصورة المختارة */
   var night=document.getElementById('lp-night');
   function mode(m){
     night.checked=(m==='night');
@@ -858,7 +869,6 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
 </section>
 <script>
 (function () {
-  var cb = document.getElementById('r2_enabled'), body = document.getElementById('r2_body');
   var btn = document.getElementById('r2-migrate');
   if (!btn) return;
   var out = document.getElementById('r2-migrate-out'), pend = document.getElementById('r2-pending');

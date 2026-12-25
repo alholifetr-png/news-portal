@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -258,7 +258,7 @@ if ($cmd === 'build') {
         $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
         $skip = $rel === 'includes/config.php' || (bool)preg_match('/\.sqlite(-wal|-shm)?$/i', $rel);
         foreach ($skipPrefix as $pre) {
-            if (strpos($rel, $pre) === 0 && !in_array($rel, $keep, true)) {
+            if (strpos($rel, $pre) === 0 && !in_array($rel, $keep, true) && strpos($rel, 'custom/plugins/ai-copilot/') !== 0) {
                 $skip = true;
             }
         }
