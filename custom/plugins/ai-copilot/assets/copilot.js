@@ -42,11 +42,6 @@
     return postFormData(fd);
   }
 
-  /* ---------- المهام الدورية في الخلفية (بعد اكتمال الصفحة) ---------- */
-  if (cfg.tick) {
-    setTimeout(function () { postOp('tick', {}).catch(function () {}); }, 1500);
-  }
-
   /* ---------- معاينة الصور المحددة (حتى 3 صور) ---------- */
   function renderVisPreview(inputEl, previewEl) {
     if (!inputEl || !previewEl) return;
@@ -211,12 +206,6 @@
       head.appendChild(badge);
       head.appendChild(runBtn);
       card.appendChild(head);
-
-      var real = document.createElement('div');
-      real.className = 'aic-action-summary';
-      real.style.whiteSpace = 'pre-line';
-      real.textContent = 'سيُنفَّذ فعلياً: ' + (act.detail || act.type);
-      card.appendChild(real);
 
       if (act.summary) {
         var sum = document.createElement('div');

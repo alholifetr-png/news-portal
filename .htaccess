@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess
 # Description : قواعد الاستضافة: روابط جميلة وحماية الملفات الحساسة
-# Version     : 2.0.0 (Hooks API 1)
+# Version     : 1.5.1 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -14,13 +14,6 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # حماية المجلدات والملفات الحساسة عبر Rewrite لأن OpenLiteSpeed يتجاهل Require/Deny
-  RewriteRule ^(includes|database|cache|docs|tools)(/|$) - [F,L]
-  RewriteRule ^custom/.*\.(php[0-9]?|phtml|phar|inc|sql|log|json|md|txt)$ - [F,L,NC]
-  RewriteRule ^custom/(.*/)?DISABLE_PLUGINS$ - [F,L]
-  RewriteRule ^uploads/.*\.(php[0-9]?|phtml|phar)$ - [F,L,NC]
-  RewriteRule \.(sql|sqlite|sqlite-wal|sqlite-shm|log|bak|old|orig|swp|ini|sh|dist)$ - [F,L,NC]
-  RewriteRule (^|/)\.(?!well-known/) - [F,L]
   # robots.txt ديناميكي
   RewriteRule ^robots\.txt$ robots.php [L]
 
@@ -33,7 +26,7 @@ DirectoryIndex index.php
 </IfModule>
 
 # حماية ملفات حساسة
-<FilesMatch "(^\.git|\.(sql|sqlite|log|bak|old|orig|swp|ini|sh|dist)$|composer\.(json|lock)$|^integrity\.json$)">
+<FilesMatch "(^\.git|\.sql$|\.sqlite$|composer\.(json|lock)$)">
   <IfModule mod_authz_core.c>Require all denied</IfModule>
   <IfModule !mod_authz_core.c>Order allow,deny
   Deny from all</IfModule>

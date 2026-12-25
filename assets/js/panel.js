@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -21,12 +21,9 @@
   $$('[data-side-open]').forEach(function (b) { b.addEventListener('click', function () { document.body.classList.add('side-open'); }); });
   $$('[data-side-close]').forEach(function (b) { b.addEventListener('click', function () { document.body.classList.remove('side-open'); }); });
 
-  /* ---------- تنبيهات / تأكيدات ---------- */
+  /* ---------- تنبيهات ---------- */
   $$('[data-flash-close]').forEach(function (b) { b.addEventListener('click', function () { b.parentNode.remove(); }); });
-  document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-confirm]');
-    if (el && !window.confirm(el.getAttribute('data-confirm'))) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
+  // تأكيدات [data-confirm] تُعالج لاحقاً بنافذة dialog موحّدة (تجنب تعارض confirm المزدوج الذي يمنع الحفظ)
 
   /* ---------- نسخ ---------- */
   $$('[data-copy]').forEach(function (b) {
@@ -240,6 +237,15 @@
     form.addEventListener('submit', function () { dirty = false; document.dispatchEvent(new Event('np:clean')); });
     window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
+  // مزامنة كل المحررات contentEditable قبل إرسال أي نموذج (capture)
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.querySelector) return;
+    f.querySelectorAll('textarea[data-editor]').forEach(function (ta) {
+      var area = ta.parentNode && ta.parentNode.querySelector('.ed-area');
+      if (area) ta.value = area.innerHTML;
+    });
+  }, true);
 
   $$('textarea[data-editor]').forEach(function (ta) {
     var wrap = document.createElement('div'); wrap.className = 'ed';
@@ -553,6 +559,28 @@
     }
     form.addEventListener('input', markDirty);
     form.addEventListener('change', markDirty);
+    form.addEventListener('submit', function () {
+      form.setAttribute('data-dirty', '0');
+      document.body.classList.remove('settings-dirty');
+      // تأكيد أن زر الشريط العائم داخل النموذج يرسل action=save
+      if (!form.querySelector('input[name="action"]')) {
+        var h = document.createElement('input');
+        h.type = 'hidden'; h.name = 'action'; h.value = 'save';
+        form.appendChild(h);
+      }
+    });
+    // إن وُجد شريط الحفظ خارج تدفق النموذج لسبب CSS، اربط الأزرار يدوياً
+    if (bar) {
+      bar.querySelectorAll('button[type="submit"]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (!form.contains(btn)) {
+            e.preventDefault();
+            if (form.requestSubmit) form.requestSubmit();
+            else form.submit();
+          }
+        });
+      });
+    }
   })();
 
   /* نافذة تأكيد مخصصة بدل confirm() */

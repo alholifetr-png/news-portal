@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -266,6 +266,9 @@ if ($action === 'save') {
     set_setting('r2_enabled', ($r2Want && !$r2Errors) ? '1' : '0');
 
     log_activity('settings.update', 'settings', null, 'تحديث إعدادات الموقع');
+    if (function_exists('cache_flush')) {
+        cache_flush();
+    }
     flash('success', 'تم حفظ الإعدادات.');
     foreach ($logoErrors as $le) {
         flash('error', $le);

@@ -59,7 +59,7 @@ add_action('dashboard_widgets', function (array $user): void {
     }
 
     echo '<div class="btn-row" style="margin-top:12px">'
-        . ($user['role'] === 'admin' ? '<button type="button" class="btn btn-gold btn-sm" id="aic-dash-brief"' . (aic_ready() ? '' : ' disabled') . '>' . icon('sparkles', 15) . ' توليد تقرير تنفيذي الآن</button>' : '')
+        . '<button type="button" class="btn btn-gold btn-sm" id="aic-dash-brief"' . (aic_ready() ? '' : ' disabled') . '>' . icon('sparkles', 15) . ' توليد تقرير تنفيذي الآن</button>'
         . '<a class="btn btn-soft btn-sm" href="' . e(ext_panel_url(AIC_SLUG) . '#ahli-radar') . '">' . icon('globe', 15) . ' رادار الأهلي السعودي</a>'
         . '<a class="btn btn-soft btn-sm" href="' . e(ext_panel_url(AIC_SLUG) . '#compose-media') . '">' . icon('image', 15) . ' خبر من صور ونقاط</a>'
         . '<button type="button" class="btn btn-ghost btn-sm" data-aic-open-drawer>' . icon('message', 15) . ' محادثة</button>'
@@ -90,19 +90,6 @@ register_panel_page(AIC_SLUG, function (array $user): void {
         csrf_guard(true);
         $op = post_str('op');
 
-        // المهام الدورية تعمل في طلب خلفي مستقل، لا أثناء تحميل الصفحات
-        if ($op === 'tick') {
-            aic_run_in_background(static function (): void {
-                aic_run_scheduler(false, false);
-            });
-        }
-
-        // تثبيت مفتاح المحادثة ثم تحرير قفل الجلسة قبل أي اتصال خارجي بطيء
-        aic_chat_session_key($uid);
-        if ($op !== 'chat_reset') {
-            session_write_close();
-        }
-
         if ($op === 'ahli_fetch') {
             $region = in_array(post_str('region', 'all'), ['all', 'saudi', 'global', 'media'], true)
                 ? post_str('region', 'all') : 'all';
@@ -110,7 +97,7 @@ register_panel_page(AIC_SLUG, function (array $user): void {
             $refresh = post_str('refresh') === '1';
 
             try {
-                $sync = $refresh ? aic_ahli_sync_feeds(true, $region) : ['skipped' => true];
+                $sync = $refresh ? aic_ahli_sync_feeds(true, $region) : aic_ahli_sync_feeds(false, 'all');
                 $rows = aic_ahli_query(['region' => $region, 'q' => $q, 'limit' => 24]);
                 $digest = aic_ahli_digest(48);
 
@@ -242,9 +229,6 @@ register_panel_page(AIC_SLUG, function (array $user): void {
             }
 
             if ($op === 'daily_report') {
-                if ($user['role'] !== 'admin') {
-                    aic_json_out(['ok' => false, 'error' => 'التقرير التنفيذي للمدير فقط.'], 403);
-                }
                 $rep = aic_generate_daily_report(true);
                 aic_json_out(['ok' => true, 'title' => $rep['title'] ?? 'التقرير التنفيذي', 'body' => $rep['body'] ?? '']);
             }
@@ -534,11 +518,33 @@ add_action('panel_footer', function (): void {
         return;
     }
 
+    $csrfField = 'csrf_token';
+    if (function_exists('csrf_field')) {
+        try {
+            $rf = new ReflectionFunction('csrf_field');
+            $rt = $rf->getReturnType();
+            $isVoid = $rt instanceof ReflectionNamedType && $rt->getName() === 'void';
+            ob_start();
+            $ret = $isVoid ? null : csrf_field();
+            if ($isVoid) {
+                csrf_field();
+            }
+            $buf = (string)ob_get_clean();
+            $html = trim($buf) !== '' ? $buf : (string)$ret;
+            if (preg_match('/name=["\']([^"\']+)["\']/i', $html, $m)) {
+                $csrfField = $m[1];
+            }
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+        }
+    }
+
     $cfg = [
         'endpoint'  => ext_panel_url(AIC_SLUG),
         'csrf'      => csrf_token(),
-        'csrfField' => '_csrf',
-        'tick'      => aic_job_due('tick', 600, false),
+        'csrfField' => $csrfField,
         'ready'     => aic_ready(),
         'role'      => (string)$u['role'],
         'canCreate' => can('news.create'),

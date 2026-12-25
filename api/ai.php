@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : api/ai.php
  *  Description : API الذكاء الاصطناعي (تلخيص وترجمة الأخبار)
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,7 +41,6 @@ try {
         if (!ai_counter_hit('u' . (int)$u['id'], 60, 3600) || !ai_counter_hit('day' . date('Ymd'), $daily, 86400)) {
             json_out(['ok' => false, 'error' => 'تجاوزت الحد المسموح من الطلبات حالياً. حاول لاحقاً.'], 429);
         }
-        session_write_close(); // لا تُقفل الجلسة أثناء انتظار المزوّد
         $out = $action === 'summary' ? ai_summarize($title, $text) : ai_translate($title, $text, $lang);
         log_activity('ai.' . $action, 'news', null, $action === 'translate' ? $lang : '');
         json_out(['ok' => true, 'text' => $out, 'cached' => false]);
@@ -72,7 +71,6 @@ try {
     if (mb_strlen($text) < 40) {
         $text = trim((string)$n['summary'] . "\n\n" . $text);
     }
-    session_write_close();
     $out = $action === 'summary' ? ai_summarize((string)$n['title'], $text) : ai_translate((string)$n['title'], $text, $lang);
     ai_cache_put($key, ['text' => $out, 'truncated' => $truncated && $action === 'translate']);
     json_out(['ok' => true, 'text' => $out, 'truncated' => $truncated && $action === 'translate', 'cached' => false]);

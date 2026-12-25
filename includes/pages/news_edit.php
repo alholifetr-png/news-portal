@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -176,6 +176,7 @@ if (is_post()) {
         }
         sync_news_tags($newsId, $f['tags']);
         do_action('news_saved', $newsId, $data, $news ?? null, $act);
+        if (function_exists('cache_flush')) { cache_flush(); }
         if ($act === 'submit' && function_exists('notify_panel')) {
             notify_panel(
                 'news.submit',

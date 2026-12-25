@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.9.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -255,11 +255,27 @@ function setting(string $key, $default = null)
 
 function set_setting(string $key, string $value): void
 {
-    $exists = db_val('SELECT COUNT(*) FROM settings WHERE skey = ?', [$key]);
-    if ((int)$exists > 0) {
-        db_update('settings', ['svalue' => $value], 'skey = ?', [$key]);
-    } else {
-        db_insert('settings', ['skey' => $key, 'svalue' => $value]);
+    set_settings([$key => $value]);
+}
+
+/**
+ * حفظ إعدادات متعددة: كتابة مباشرة بدون cache_flush لكل صف، ثم تحديث كاش الذاكرة مرة واحدة.
+ */
+function set_settings(array $pairs): void
+{
+    if ($pairs === []) {
+        return;
+    }
+    $all = settings_all();
+    foreach ($pairs as $key => $value) {
+        $key = (string)$key;
+        $value = (string)$value;
+        if (array_key_exists($key, $all)) {
+            dbq('UPDATE settings SET svalue = ? WHERE skey = ?', [$value, $key]);
+        } else {
+            dbq('INSERT INTO settings (skey, svalue) VALUES (?, ?)', [$key, $value]);
+        }
     }
     settings_all(true);
+    // لا نفرغ كل كاش الصفحات هنا — يُستدعى cache_flush يدوياً عند الحاجة (مثل أقسام الرئيسية)
 }

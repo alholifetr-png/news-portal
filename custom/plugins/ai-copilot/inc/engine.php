@@ -436,11 +436,6 @@ function aic_agent_converse(array $user, string $userMessage): array
             }
         }
 
-        foreach ($actions as &$a) {
-            $a['detail'] = aic_describe_action((string)$a['type'], is_array($a['params'] ?? null) ? $a['params'] : []);
-        }
-        unset($a);
-
         aic_chat_save($uid, $sid, 'user', $userMessage);
         aic_chat_save($uid, $sid, 'assistant', $reply, $actions ? ['actions' => $actions, 'tools' => $usedTools] : null);
 

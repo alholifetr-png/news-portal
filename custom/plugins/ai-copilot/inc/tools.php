@@ -514,32 +514,3 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
 
     throw new RuntimeException('الإجراء غير معروف.');
 }
-
-/* وصف حقيقي للإجراء يولّده الخادم (لا النموذج) ليراه المستخدم قبل التأكيد */
-function aic_describe_action(string $type, array $params): string
-{
-    $names = [
-        'create_reminder' => 'إنشاء تذكير', 'create_draft' => 'إنشاء مسودة خبر',
-        'publish_or_schedule_news' => 'نشر أو جدولة خبر', 'return_news_to_author' => 'إرجاع خبر للكاتب',
-        'toggle_news_flags' => 'تغيير تمييز/عاجل لخبر', 'moderate_comment' => 'اعتماد أو رفض تعليقات',
-        'prepare_newsletter' => 'تجهيز حملة نشرة بريدية', 'flush_cache' => 'تفريغ الكاش', 'create_category' => 'إنشاء تصنيف',
-        'draft_from_ahli_news' => 'صياغة مسودة من رادار الأهلي',
-    ];
-    $lines = [$names[$type] ?? $type];
-    if (!empty($params['news_id'])) {
-        $title = (string)db_val('SELECT title FROM news WHERE id = ?', [(int)$params['news_id']]);
-        $lines[] = 'الخبر #' . (int)$params['news_id'] . ': ' . ($title !== '' ? $title : 'غير موجود');
-    }
-    if (!empty($params['ahli_id'])) {
-        $title = (string)db_val('SELECT title FROM ' . plugin_table(AIC_SLUG, 'ahli_news') . ' WHERE id = ?', [(int)$params['ahli_id']]);
-        $lines[] = 'خبر الرادار #' . (int)$params['ahli_id'] . ': ' . ($title !== '' ? $title : 'غير موجود');
-    }
-    foreach ($params as $k => $v) {
-        if ($k === 'news_id') {
-            continue;
-        }
-        $v = is_scalar($v) ? (string)$v : (string)json_encode($v, JSON_UNESCAPED_UNICODE);
-        $lines[] = $k . ': ' . str_limit($v, 160);
-    }
-    return implode("\n", $lines);
-}

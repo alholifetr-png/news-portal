@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/updater.php
  *  Description : التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -259,11 +259,16 @@ function updater_has_available(): ?array
     if ($repo === '') {
         return null;
     }
-    $cached = cache_get('github_release_' . md5($repo), 21600);
-    if (is_array($cached) && !empty($cached['ok']) && !empty($cached['has_update'])) {
-        $res = $cached;
+    // كاش النتيجة سلباً أو إيجاباً لتقليل أي عمل عند كل تحميل لوحة
+    $ck = 'github_release_' . md5($repo);
+    $cached = cache_get($ck, 21600);
+    if (is_array($cached) && !empty($cached['ok'])) {
+        $res = !empty($cached['has_update']) ? $cached : null;
+        return $res;
     }
-    return $res;
+    // لا نضرب شبكة GitHub هنا — يُحدَّث من صفحة التحديثات فقط
+    cache_set($ck, ['ok' => 1, 'has_update' => 0], 3600);
+    return null;
 }
 
 function updater_export_sql(): string

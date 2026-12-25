@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/home.php
  *  Description : الصفحة الرئيسية: قوالب الأقسام والمخصّص، تبويبات الشريط الجانبي، الكتّاب والآراء
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -193,11 +193,19 @@ function home_authors_html(): string
 /** ينشر الأخبار المجدولة التي حان وقتها (يُستدعى عند الإقلاع بشكل خفيف). */
 function publish_due_news(): void
 {
+    // لا يعمل أكثر من مرة كل 60 ثانية لكل سيرفر (قفل ملف خفيف)
     static $done = false;
     if ($done) {
         return;
     }
     $done = true;
+    $lock = (function_exists('cache_dir') ? cache_dir() : (APP_ROOT . '/cache')) . '/publish_due.lock';
+    if (is_file($lock) && (time() - (int)@filemtime($lock)) < 60) {
+        return;
+    }
+    @file_put_contents($lock, (string)time(), LOCK_EX);
+
+    
     try {
         $rows = db_all(
             "SELECT id, title, author_id FROM news
@@ -237,4 +245,5 @@ function publish_due_news(): void
     } catch (Throwable $e) {
         error_log('publish_due_news: ' . $e->getMessage());
     }
+
 }

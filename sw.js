@@ -4,12 +4,12 @@
  * --------------------------------------------------------------
  *  File        : sw.js
  *  Description : Service Worker (تخزين مؤقت للأصول)
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 1.10.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
-var CACHE = 'newsportal-v5';
+var CACHE = 'newsportal-v4';
 var OFFLINE = new URL('offline.html', self.registration.scope).href;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.add(OFFLINE); }).catch(function () {}));
