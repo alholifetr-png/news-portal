@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : admin/subscribers.php
  *  Description : لوحة المدير: مشتركو النشرة البريدية
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

@@ -1,8 +1,8 @@
 <?php
 /**
  * أدوات «المدير الذكي»:
- * - 10 أدوات قراءة وتحليل فوري (ينفذها المساعد تلقائياً أثناء المحادثة)
- * - 9 أدوات تنفيذية محمية (تُعرض كبطاقة تأكيد ولا تُنفّذ إلا بضغطة زر مع فحص CSRF و can())
+ * - 12 أداة قراءة وتحليل فوري (ينفذها المساعد تلقائياً أثناء المحادثة)
+ * - 10 أدوات تنفيذية محمية (تُعرض كبطاقة تأكيد ولا تُنفّذ إلا بضغطة زر مع فحص CSRF و can())
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
@@ -14,11 +14,13 @@ function aic_read_tools_schema(array $user): array
 {
     $tools = [
         'get_overview'          => 'نظرة عامة شاملة على أعداد الأخبار والوسائط والمشاهدات والمهام.',
-        'search_news'           => 'البحث في الأخبار. args: {q?, status?(draft|pending|published|archived|scheduled), category_id?, limit?(1..15)}',
+        'search_news'           => 'البحث في الأخبار المحلية بالموقع. args: {q?, status?(draft|pending|published|archived|scheduled), category_id?, limit?(1..15)}',
         'get_news_detail'       => 'قراءة تفاصيل خبر محدد ونصه وملاحظات المراجعة. args: {news_id}',
         'get_top_news'          => 'الأخبار الأكثر قراءة. args: {days?(1|7|30), limit?(1..10)}',
         'get_categories_report' => 'تقرير أداء التصنيفات وعدد الأخبار والمشاهدات لكل تصنيف.',
         'get_reminders'         => 'عرض قائمة التذكيرات والمهام الحالية للمستخدم. args: {include_done?(bool)}',
+        'fetch_ahli_news'       => 'جلب أخبار النادي الأهلي السعودي من الصحافة السعودية والصحافة العالمية ووسائل الإعلام. args: {region?(all|saudi|global|media), q?, limit?(1..20), refresh?(bool)}',
+        'get_ahli_digest'       => 'تقرير موجز لأحدث أخبار الأهلي السعودي موزعة حسب الصحافة السعودية والعالمية ووسائل الإعلام. args: {hours?(48)}',
     ];
 
     if (can('news.view_all')) {
@@ -44,7 +46,8 @@ function aic_write_tools_schema(array $user): array
     ];
 
     if (can('news.create')) {
-        $tools['create_draft'] = 'إنشاء مسودة خبر جديدة. params: {title, summary?, body, category_id?, tags?(مفصولة بفاصلة عربية)}';
+        $tools['create_draft']         = 'إنشاء مسودة خبر جديدة. params: {title, summary?, body, category_id?, tags?(مفصولة بفاصلة عربية)}';
+        $tools['draft_from_ahli_news'] = 'صياغة مسودة خبر عربي احترافي من أحد أخبار النادي الأهلي السعودي (مع الترجمة ونسبة المصدر). params: {ahli_id(رقم الخبر من fetch_ahli_news) أو title+source_name+url+summary}';
     }
     if (can('news.publish')) {
         $tools['publish_or_schedule_news'] = 'نشر خبر فوراً أو جدولته لوقت مستقبلي. params: {news_id, published_at?(اختياري للجدولة YYYY-MM-DD HH:MM:SS)}';
@@ -99,7 +102,57 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
             if (can('comment.moderate')) {
                 $out['pending_comments'] = comments_pending_count();
             }
+            try {
+                $out['ahli_radar_total'] = (int)db_val('SELECT COUNT(*) FROM ' . plugin_table(AIC_SLUG, 'ahli_news'));
+            } catch (Throwable $e) {
+            }
             return $out;
+
+        case 'fetch_ahli_news':
+            $region = in_array((string)($args['region'] ?? 'all'), ['all', 'saudi', 'global', 'media'], true)
+                ? (string)$args['region'] : 'all';
+            $q = trim((string)($args['q'] ?? ''));
+            $lim = max(1, min(20, (int)($args['limit'] ?? 12)));
+            $refresh = !empty($args['refresh']);
+
+            $sync = aic_ahli_sync_feeds($refresh, $region);
+            $rows = aic_ahli_query(['region' => $region, 'q' => $q, 'limit' => $lim]);
+            if (!$rows && !$refresh) {
+                $sync = aic_ahli_sync_feeds(true, $region);
+                $rows = aic_ahli_query(['region' => $region, 'q' => $q, 'limit' => $lim]);
+            }
+
+            $items = [];
+            foreach ($rows as $r) {
+                $items[] = [
+                    'id'           => (int)$r['id'],
+                    'region'       => (string)$r['region'],
+                    'region_label' => aic_ahli_region_label((string)$r['region']),
+                    'lang'         => (string)$r['lang'],
+                    'source_name'  => (string)$r['source_name'],
+                    'title'        => (string)$r['title'],
+                    'summary'      => $r['summary'] ? mb_substr((string)$r['summary'], 0, 260) : null,
+                    'url'          => (string)$r['url'],
+                    'published_at' => (string)$r['published_at'],
+                    'is_drafted'   => (bool)(int)$r['is_saved_draft'],
+                ];
+            }
+            return [
+                'region' => $region,
+                'count'  => count($items),
+                'sync'   => $sync,
+                'items'  => $items,
+            ];
+
+        case 'get_ahli_digest':
+            $hours = max(6, min(168, (int)($args['hours'] ?? 48)));
+            aic_ahli_sync_feeds(false, 'all');
+            $digest = aic_ahli_digest($hours);
+            if (($digest['counts']['total'] ?? 0) === 0) {
+                aic_ahli_sync_feeds(true, 'all');
+                $digest = aic_ahli_digest($hours);
+            }
+            return $digest;
 
         case 'search_news':
             $q = trim((string)($args['q'] ?? ''));
@@ -250,10 +303,10 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
                 return ['error' => 'للمدير فقط'];
             }
             return [
-                'enabled'          => newsletter_enabled(),
-                'counts'           => newsletter_counts(),
-                'last_subject'     => (string)setting('newsletter_subject', ''),
-                'pending_send'     => newsletter_remaining(),
+                'enabled'      => newsletter_enabled(),
+                'counts'       => newsletter_counts(),
+                'last_subject' => (string)setting('newsletter_subject', ''),
+                'pending_send' => newsletter_remaining(),
             ];
 
         case 'get_reminders':
@@ -281,6 +334,9 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
     }
 
     switch ($type) {
+        case 'draft_from_ahli_news':
+            return aic_ahli_create_draft($user, $params);
+
         case 'create_draft':
             $title = mb_substr(trim((string)($params['title'] ?? '')), 0, 255);
             if (mb_strlen($title) < 5) {
@@ -467,11 +523,16 @@ function aic_describe_action(string $type, array $params): string
         'publish_or_schedule_news' => 'نشر أو جدولة خبر', 'return_news_to_author' => 'إرجاع خبر للكاتب',
         'toggle_news_flags' => 'تغيير تمييز/عاجل لخبر', 'moderate_comment' => 'اعتماد أو رفض تعليقات',
         'prepare_newsletter' => 'تجهيز حملة نشرة بريدية', 'flush_cache' => 'تفريغ الكاش', 'create_category' => 'إنشاء تصنيف',
+        'draft_from_ahli_news' => 'صياغة مسودة من رادار الأهلي',
     ];
     $lines = [$names[$type] ?? $type];
     if (!empty($params['news_id'])) {
         $title = (string)db_val('SELECT title FROM news WHERE id = ?', [(int)$params['news_id']]);
         $lines[] = 'الخبر #' . (int)$params['news_id'] . ': ' . ($title !== '' ? $title : 'غير موجود');
+    }
+    if (!empty($params['ahli_id'])) {
+        $title = (string)db_val('SELECT title FROM ' . plugin_table(AIC_SLUG, 'ahli_news') . ' WHERE id = ?', [(int)$params['ahli_id']]);
+        $lines[] = 'خبر الرادار #' . (int)$params['ahli_id'] . ': ' . ($title !== '' ? $title : 'غير موجود');
     }
     foreach ($params as $k => $v) {
         if ($k === 'news_id') {

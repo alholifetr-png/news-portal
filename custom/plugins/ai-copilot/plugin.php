@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: المساعد الذكي الشامل — مدير الموقع (AI Copilot Pro)
- * Description: مدير موقع ذكي متكامل: تدقيق إملائي وأسلوبي، تقييم جودة المقال، كشف التكرار، باقة SEO، سوشيال، مراقبة التعليقات والأمان، تذكيرات ذكية، ومساعد تنفيذي بـ 19 أداة.
- * Version: 2.0.1
+ * Description: مدير موقع ذكي متكامل: تدقيق إملائي وأسلوبي، تقييم جودة المقال، كشف التكرار، باقة SEO، سوشيال، مراقبة التعليقات والأمان، تذكيرات ذكية، رادار أخبار الأهلي السعودي، ومساعد تنفيذي.
+ * Version: 2.2.0
  * Author: alrase.site
  * Requires API: 1
  * Requires Core: 1.8.7
@@ -82,12 +82,52 @@ plugin_migrate(AIC_SLUG, [
             }
         }
     },
+
+    2 => function (PDO $pdo, bool $sqlite): void {
+        $pk = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+        $eng = $sqlite ? '' : ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+
+        // 5) جدول أخبار النادي الأهلي السعودي المجلوبة من الصحافة السعودية والعالمية ووسائل الإعلام
+        $tAhli = plugin_table(AIC_SLUG, 'ahli_news');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS {$tAhli} (
+            id {$pk},
+            item_hash VARCHAR(64) NOT NULL,
+            region VARCHAR(20) NOT NULL DEFAULT 'saudi',
+            lang VARCHAR(10) NOT NULL DEFAULT 'ar',
+            source_name VARCHAR(150) NOT NULL,
+            title VARCHAR(350) NOT NULL,
+            summary TEXT NULL,
+            url VARCHAR(700) NOT NULL,
+            image_url VARCHAR(700) NULL,
+            published_at DATETIME NULL,
+            fetched_at DATETIME NOT NULL,
+            is_saved_draft TINYINT NOT NULL DEFAULT 0,
+            news_id INT NULL
+        ){$eng}");
+
+        $idx = [
+            "uniq_aic_ahli_hash" => [$tAhli . ' (item_hash)', true],
+            "idx_aic_ahli_reg"   => [$tAhli . ' (region, published_at)', false],
+            "idx_aic_ahli_fetch" => [$tAhli . ' (fetched_at)', false],
+        ];
+        foreach ($idx as $name => [$def, $unique]) {
+            try {
+                if ($unique) {
+                    $pdo->exec($sqlite ? "CREATE UNIQUE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE UNIQUE INDEX {$name} ON {$def}");
+                } else {
+                    $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE INDEX {$name} ON {$def}");
+                }
+            } catch (Throwable $e) {
+            }
+        }
+    },
 ]);
 
 /* ============================================================
  *  تحميل الوحدات البرمجية للإضافة
  * ============================================================ */
 require_once AIC_DIR . '/inc/engine.php';
+require_once AIC_DIR . '/inc/ahli_news.php';
 require_once AIC_DIR . '/inc/tools.php';
 require_once AIC_DIR . '/inc/guard.php';
 require_once AIC_DIR . '/inc/scheduler.php';
@@ -100,3 +140,4 @@ require_once AIC_DIR . '/inc/ui.php';
 enqueue_style('ai-copilot', plugin_asset_url(AIC_SLUG, 'copilot.css'), 'panel');
 enqueue_script('ai-copilot', plugin_asset_url(AIC_SLUG, 'copilot.js'), 'panel');
 enqueue_script('ai-copilot-editor', plugin_asset_url(AIC_SLUG, 'editor-ai.js'), 'panel');
+enqueue_script('ai-copilot-ahli', plugin_asset_url(AIC_SLUG, 'ahli-radar.js'), 'panel');

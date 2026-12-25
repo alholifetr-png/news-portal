@@ -42,6 +42,11 @@
     return postFormData(fd);
   }
 
+  /* ---------- المهام الدورية في الخلفية (بعد اكتمال الصفحة) ---------- */
+  if (cfg.tick) {
+    setTimeout(function () { postOp('tick', {}).catch(function () {}); }, 1500);
+  }
+
   /* ---------- معاينة الصور المحددة (حتى 3 صور) ---------- */
   function renderVisPreview(inputEl, previewEl) {
     if (!inputEl || !previewEl) return;

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/version.php
  *  Description : هوية النظام ورقم الإصدار وإعدادات التحديث
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,7 +20,7 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 const APP_NAME = 'نيوز بورتال';
 
 const APP_HOME_URL = 'https://alrase.site';
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '2.0.0';
 
 /**
  * واجهة الإضافات (Hooks API). يرتفع الرقم فقط عند تغيير يكسر التوافق (حذف خطاف/تغيير توقيعه).

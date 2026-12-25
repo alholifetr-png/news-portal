@@ -5,13 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
-defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
+defined('APP_ROOT') || exit;
 
 function db_driver(): string
 {
@@ -148,7 +148,9 @@ function settings_defaults(): array
         'night_mode_site'   => '1',
         'night_mode_panel'  => '1',
         'ai_enabled'        => '0',
-        'ai_provider'       => 'groq',
+        'ai_provider'       => 'gemini',
+        'ai_gemini_key'     => '',
+        'ai_model_gemini'   => 'gemini-3.8-flash',
         'ai_groq_key'       => '',
         'ai_model_groq'     => 'openai/gpt-oss-120b',
         'ai_openai_key'     => '',
@@ -228,7 +230,6 @@ function settings_all(bool $refresh = false): array
     static $cache = null;
     if ($cache === null || $refresh) {
         $cache = [];
-        // قبل التنصيب لا توجد إعدادات اتصال: لا نحاول فتح القاعدة (db() تنهي الطلب بخطأ 500)
         if (cfg('db') === null) {
             return $cache;
         }

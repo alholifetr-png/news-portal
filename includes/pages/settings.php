@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -148,11 +148,11 @@ if ($action === 'save') {
     set_setting('breaking_alerts', isset($_POST['breaking_alerts']) ? '1' : '0');
     set_setting('breaking_poll', (string)max(30, min(600, (int)post_str('breaking_poll', '60'))));
 
-    /* ---------- الذكاء الاصطناعي (Groq / OpenAI / Anthropic) ---------- */
+    /* ---------- الذكاء الاصطناعي (Google Gemini / Groq / OpenAI / Anthropic) ---------- */
     set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
     $aiProv = post_str('ai_provider');
-    set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'groq');
-    foreach (['ai_groq_key', 'ai_openai_key', 'ai_api_key'] as $kName) {
+    set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'gemini');
+    foreach (['ai_gemini_key', 'ai_groq_key', 'ai_openai_key', 'ai_api_key'] as $kName) {
         $kNew = trim((string)($_POST[$kName] ?? ''));
         if (isset($_POST[$kName . '_remove'])) {
             set_setting($kName, '');
@@ -162,12 +162,15 @@ if ($action === 'save') {
             flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
         }
     }
+    $mGem = post_str('ai_model_gemini');
+    set_setting('ai_model_gemini', isset(AI_MODELS_BY_PROVIDER['gemini'][$mGem]) ? $mGem : 'gemini-3.8-flash');
     $mG = post_str('ai_model_groq');
     set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'openai/gpt-oss-120b');
     $mO = post_str('ai_model_openai');
     set_setting('ai_model_openai', isset(AI_MODELS_BY_PROVIDER['openai'][$mO]) ? $mO : 'gpt-4o-mini');
     $mA = post_str('ai_model');
     set_setting('ai_model', isset(AI_MODELS_BY_PROVIDER['anthropic'][$mA]) ? $mA : 'claude-haiku-5-5');
+
     set_setting('ai_reader_summary', isset($_POST['ai_reader_summary']) ? '1' : '0');
     set_setting('ai_reader_translate', isset($_POST['ai_reader_translate']) ? '1' : '0');
     $aiLangs = array_values(array_filter((array)($_POST['ai_langs'] ?? []), fn($c) => is_string($c) && isset(ai_languages()[$c])));
@@ -602,6 +605,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
         </select>
       </div>
       <?php foreach ([
+        'gemini'    => ['ai_gemini_key', 'ai_model_gemini', 'مفتاح Google Gemini API', 'aistudio.google.com/apikey', 'AIza...'],
         'groq'      => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'],
         'openai'    => ['ai_openai_key', 'ai_model_openai', 'مفتاح OpenAI API', 'platform.openai.com/api-keys', 'sk-...'],
         'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...'],
@@ -631,7 +635,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div><label class="lbl">حد الطلبات لكل زائر في الساعة <small>(النتائج المخزَّنة لا تُحتسب)</small></label><input class="in" type="number" min="3" max="200" name="ai_ip_limit" value="<?= e($S('ai_ip_limit') ?: '12') ?>"></div>
       <div><label class="lbl">الحد اليومي الإجمالي لاستدعاءات الخدمة <small>(حماية من تجاوز التكلفة)</small></label><input class="in" type="number" min="10" max="100000" name="ai_daily_limit" value="<?= e($S('ai_daily_limit') ?: '300') ?>"></div>
     </div>
-    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. Groq له خطة مجانية بحدود استعمال (راجع صفحة الحدود في console.groq.com)، وOpenAI وAnthropic مدفوعان حسب الاستعمال. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر.</p>
+    <p class="hint"><strong>Google Gemini (AI Studio)</strong> مجاني بدون بطاقة ائتمان ويدعم الصور والعربية بحدود مريحة جداً. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر لنفس الخبر.</p>
     <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
   </section>
 

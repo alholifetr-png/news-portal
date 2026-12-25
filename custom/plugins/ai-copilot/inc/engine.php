@@ -1,9 +1,9 @@
 <?php
 /**
  * محرك الذكاء الاصطناعي للمساعد:
- * - اتصال موحد (Groq / OpenAI / Anthropic) للنصوص والرؤية البصرية (Vision)
- * - استخراج JSON بأمان
- * - إدارة ذاكرة المحادثات وحلقة تنفيذ الأدوات الذكية
+ * - اتصال موحد عبر نقطة Gemini الأصلية (تدعم مفاتيح AQ. و AIza) + Groq + OpenAI + Anthropic
+ * - الرؤية البصرية (Vision) حتى 3 صور
+ * - استخراج JSON بأمان + ذاكرة المحادثات + حلقة الأدوات الذكية
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
@@ -45,6 +45,19 @@ function aic_log(string $kind, string $summary, string $details = '', string $se
     }
 }
 
+function aic_openai_base(string $provider): string
+{
+    return $provider === 'openai'
+        ? (string)cfg('ai_openai_base', 'https://api.openai.com/v1')
+        : (string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1');
+}
+
+function aic_gemini_url(string $model): string
+{
+    $base = rtrim((string)cfg('ai_gemini_base', 'https://generativelanguage.googleapis.com/v1beta'), '/');
+    return $base . '/models/' . rawurlencode($model) . ':generateContent';
+}
+
 /**
  * استدعاء مباشر لمزود الذكاء الاصطناعي (نصوص).
  */
@@ -61,7 +74,18 @@ function aic_call(string $system, string $userPrompt, int $maxTokens = 1600, flo
     $model = ai_model($provider);
     $key = ai_api_key($provider);
 
-    if ($provider === 'anthropic') {
+    if ($provider === 'gemini') {
+        $url = aic_gemini_url($model);
+        $headers = ['content-type: application/json', 'x-goog-api-key: ' . $key];
+        $payload = [
+            'systemInstruction' => ['parts' => [['text' => $system]]],
+            'contents'          => [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
+            'generationConfig'  => [
+                'temperature'     => $temperature,
+                'maxOutputTokens' => max(800, $maxTokens * 3),
+            ],
+        ];
+    } elseif ($provider === 'anthropic') {
         $url = rtrim((string)cfg('ai_api_base', 'https://api.anthropic.com'), '/') . '/v1/messages';
         $headers = [
             'content-type: application/json',
@@ -76,16 +100,16 @@ function aic_call(string $system, string $userPrompt, int $maxTokens = 1600, flo
             'messages'    => [['role' => 'user', 'content' => $userPrompt]],
         ];
     } else {
-        $base = $provider === 'openai'
-            ? (string)cfg('ai_openai_base', 'https://api.openai.com/v1')
-            : (string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1');
-        $url = rtrim($base, '/') . '/chat/completions';
+        $url = rtrim(aic_openai_base($provider), '/') . '/chat/completions';
         $headers = [
             'content-type: application/json',
             'authorization: Bearer ' . $key,
         ];
         $isReasoning = strpos($model, 'gpt-oss') !== false || strpos($model, 'qwen3') !== false;
         $max = $isReasoning ? max(400, $maxTokens * 3) : $maxTokens;
+        if ($provider === 'groq' && strpos($model, 'qwen3') !== false) {
+            $max = min(900, $max);
+        }
         $payload = [
             'model'       => $model,
             'max_tokens'  => $max,
@@ -101,7 +125,7 @@ function aic_call(string $system, string $userPrompt, int $maxTokens = 1600, flo
 }
 
 /**
- * تصغير الصورة مؤقتاً بالذاكرة (حد 896px) وإرجاعها كـ Base64 JPEG للتحليل البصري.
+ * تصغير الصورة مؤقتاً بالذاكرة (حد 1024px) وإرجاعها كـ Base64 JPEG للتحليل البصري.
  */
 function aic_image_to_base64(string $filePath): array
 {
@@ -115,7 +139,7 @@ function aic_image_to_base64(string $filePath): array
     }
     $w = imagesx($img);
     $h = imagesy($img);
-    $maxDim = 896;
+    $maxDim = 1024;
     if (max($w, $h) > $maxDim) {
         $r = $maxDim / max($w, $h);
         $img = gd_resize($img, max(1, (int)round($w * $r)), max(1, (int)round($h * $r)), false);
@@ -123,16 +147,15 @@ function aic_image_to_base64(string $filePath): array
         $img = gd_resize($img, $w, $h, false);
     }
     ob_start();
-    imagejpeg($img, null, 80);
+    imagejpeg($img, null, 82);
     $jpeg = (string)ob_get_clean();
     return ['mime' => 'image/jpeg', 'b64' => base64_encode($jpeg)];
 }
 
 /**
  * استدعاء نموذج الرؤية البصرية (Vision) مع 1..3 صور وإرجاع JSON.
- * على Groq يستخدم qwen/qwen3.8-27b مع reasoning_effort=none للالتزام بحد 8000 TPM.
  */
-function aic_call_vision_json(string $system, string $userPrompt, array $imagesB64, int $maxTokens = 1300): array
+function aic_call_vision_json(string $system, string $userPrompt, array $imagesB64, int $maxTokens = 2200): array
 {
     if (!aic_ready()) {
         throw new RuntimeException('الذكاء الاصطناعي غير مفعّل.');
@@ -145,7 +168,30 @@ function aic_call_vision_json(string $system, string $userPrompt, array $imagesB
     $key = ai_api_key($provider);
     $sys = $system . "\nأعد JSON صالحاً فقط دون أي نص خارجه ودون ```json.";
 
-    if ($provider === 'anthropic') {
+    if ($provider === 'gemini') {
+        $model = ai_model('gemini');
+        $url = aic_gemini_url($model);
+        $headers = ['content-type: application/json', 'x-goog-api-key: ' . $key];
+        $parts = [];
+        foreach ($imagesB64 as $im) {
+            $parts[] = [
+                'inline_data' => [
+                    'mime_type' => $im['mime'],
+                    'data'      => $im['b64'],
+                ],
+            ];
+        }
+        $parts[] = ['text' => $userPrompt];
+        $payload = [
+            'systemInstruction' => ['parts' => [['text' => $sys]]],
+            'contents'          => [['role' => 'user', 'parts' => $parts]],
+            'generationConfig'  => [
+                'temperature'      => 0.25,
+                'maxOutputTokens'  => max(2600, $maxTokens * 2),
+                'responseMimeType' => 'application/json',
+            ],
+        ];
+    } elseif ($provider === 'anthropic') {
         $model = ai_model('anthropic');
         $url = rtrim((string)cfg('ai_api_base', 'https://api.anthropic.com'), '/') . '/v1/messages';
         $headers = [
@@ -169,11 +215,8 @@ function aic_call_vision_json(string $system, string $userPrompt, array $imagesB
             'messages'    => [['role' => 'user', 'content' => $content]],
         ];
     } else {
-        $model = $provider === 'groq' ? 'qwen/qwen3.8-27b' : ai_model('openai');
-        $base = $provider === 'openai'
-            ? (string)cfg('ai_openai_base', 'https://api.openai.com/v1')
-            : (string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1');
-        $url = rtrim($base, '/') . '/chat/completions';
+        $model = $provider === 'groq' ? 'qwen/qwen3.8-27b' : ai_model($provider);
+        $url = rtrim(aic_openai_base($provider), '/') . '/chat/completions';
         $headers = [
             'content-type: application/json',
             'authorization: Bearer ' . $key,
@@ -185,7 +228,7 @@ function aic_call_vision_json(string $system, string $userPrompt, array $imagesB
                 'image_url' => ['url' => 'data:' . $im['mime'] . ';base64,' . $im['b64']],
             ];
         }
-        $vMax = ($provider === 'groq' && count($imagesB64) >= 3) ? 1300 : max(1200, min(2000, $maxTokens));
+        $vMax = ($provider === 'groq') ? 900 : max(2400, $maxTokens * 2);
         $payload = [
             'model'       => $model,
             'max_tokens'  => $vMax,
@@ -225,18 +268,24 @@ function aic_http_ai_request(string $url, array $headers, array $payload, string
     }
     $j = json_decode((string)$res, true);
     if ($code !== 200 || !is_array($j)) {
-        $msg = trim((string)($j['error']['message'] ?? ''));
-        if ($code === 401 || $code === 403) {
-            throw new RuntimeException('مفتاح الذكاء الاصطناعي غير صالح أو لا يملك صلاحية.');
+        $msg = trim((string)($j['error']['message'] ?? ($j[0]['error']['message'] ?? '')));
+        if ($code === 401 || $code === 403 || stripos($msg, 'API key') !== false) {
+            throw new RuntimeException('مفتاح الذكاء الاصطناعي غير صالح أو لا يملك صلاحية' . ($msg !== '' ? ' (' . mb_substr($msg, 0, 120) . ')' : '.'));
         }
         if ($code === 429 || $code === 413) {
-            throw new RuntimeException('تجاوز حد الطلبات/التوكن المسموح في الدقيقة لدى المزوّد' . ($msg !== '' ? ' (' . mb_substr($msg, 0, 180) . ')' : '. انتظر نصف دقيقة أو قلّل الصور إلى 2.'));
+            throw new RuntimeException('تجاوز حد الطلبات/التوكن المسموح لدى المزوّد' . ($msg !== '' ? ' (' . mb_substr($msg, 0, 180) . ')' : '. حاول بعد قليل.'));
         }
         throw new RuntimeException('خطأ من المزوّد (HTTP ' . $code . ')' . ($msg !== '' ? ': ' . mb_substr($msg, 0, 180) : ''));
     }
 
     $text = '';
-    if ($provider === 'anthropic') {
+    if ($provider === 'gemini') {
+        foreach ((array)($j['candidates'][0]['content']['parts'] ?? []) as $part) {
+            if (isset($part['text']) && empty($part['thought'])) {
+                $text .= (string)$part['text'];
+            }
+        }
+    } elseif ($provider === 'anthropic') {
         foreach ((array)($j['content'] ?? []) as $blk) {
             if (($blk['type'] ?? '') === 'text') {
                 $text .= (string)$blk['text'];
@@ -270,9 +319,6 @@ function aic_decode_json_text(string $raw): array
     throw new RuntimeException('تعذّر تحليل رد الذكاء الاصطناعي كـ JSON: ' . mb_substr($clean, 0, 140));
 }
 
-/**
- * استدعاء يُلزم النموذج بإرجاع JSON سليم.
- */
 function aic_call_json(string $system, string $userPrompt, int $maxTokens = 1800): array
 {
     $sys = $system . "\nالتزم بإرجاع كائن JSON صالح 100% فقط دون أي نص قبله أو بعده ودون ```json.";

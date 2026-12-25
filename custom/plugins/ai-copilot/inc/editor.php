@@ -70,6 +70,17 @@ add_action('news_saved', function (int $newsId, array $data, $oldNews, string $a
     if ($act !== 'publish' || !aic_ready() || plugin_option(AIC_SLUG, 'auto_social_on_publish', '0') !== '1') {
         return;
     }
+    $uid = (int)(current_user()['id'] ?? 0) ?: null;
+    // يُنفَّذ بعد إرسال رد الحفظ حتى لا ينتظر المحرر مزوّد الذكاء الاصطناعي
+    register_shutdown_function(static function () use ($newsId, $data, $uid): void {
+    session_write_close();
+    ignore_user_abort(true);
+    @set_time_limit(120);
+    if (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } elseif (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
     try {
         $text = ai_plain((string)($data['body'] ?? ''), 3000);
         if (mb_strlen($text) < 40) {
@@ -86,7 +97,7 @@ add_action('news_saved', function (int $newsId, array $data, $oldNews, string $a
                 'منشور جاهز للنشر: ' . mb_substr((string)$data['title'], 0, 70),
                 $postText,
                 panel_url('news_edit.php?id=' . $newsId),
-                (int)(current_user()['id'] ?? 0) ?: null,
+                $uid,
                 null,
                 'news',
                 $newsId
@@ -94,7 +105,9 @@ add_action('news_saved', function (int $newsId, array $data, $oldNews, string $a
         }
         aic_log('social', 'منشور ترويجي تلقائي للخبر #' . $newsId, $postText);
     } catch (Throwable $e) {
+        error_log('ai-copilot social: ' . $e->getMessage());
     }
+    });
 }, 20, 4);
 
 /**

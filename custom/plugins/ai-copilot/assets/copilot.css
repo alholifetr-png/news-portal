@@ -76,6 +76,7 @@
   background: var(--g-50);
   font-size: 13.5px;
   line-height: 1.75;
+  white-space: pre-line;
 }
 .aic-out[hidden] { display: none !important; }
 .aic-out h4 {
@@ -165,6 +166,114 @@
   color: var(--g-600);
 }
 [data-theme="dark"] .aic-dup-item a { color: var(--gold-light); }
+
+/* رادار أخبار الأهلي السعودي */
+.aic-ahli-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.badge.b-blue {
+  background: rgba(37, 99, 235, .12);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, .24);
+}
+[data-theme="dark"] .badge.b-blue {
+  background: rgba(96, 165, 250, .18);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, .3);
+}
+.aic-ahli-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.aic-ahli-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aic-ahli-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  justify-content: flex-end;
+}
+.aic-ahli-controls .in {
+  min-width: 190px;
+  max-width: 280px;
+  flex: 1;
+}
+.aic-ahli-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.aic-ahli-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  transition: border-color .15s, transform .15s;
+}
+.aic-ahli-card:hover {
+  border-color: var(--g-500);
+}
+.aic-ahli-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.aic-ahli-src {
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.aic-ahli-meta small {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.aic-ahli-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  margin: 0;
+}
+.aic-ahli-title a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.aic-ahli-title a:hover {
+  color: var(--g-600);
+  text-decoration: underline;
+}
+[data-theme="dark"] .aic-ahli-title a:hover {
+  color: var(--gold-light);
+}
+.aic-ahli-sum {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 0;
+}
+.aic-ahli-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 6px;
+}
 
 /* ودجت لوحة المعلومات */
 .aic-dash-metrics {
@@ -398,6 +507,8 @@
 @media (max-width: 640px) {
   .aic-fab { bottom: 16px; inset-inline-end: 14px; width: 48px; height: 48px; }
   .aic-drawer { bottom: 74px; inset-inline-end: 12px; }
+  .aic-ahli-controls { justify-content: stretch; }
+  .aic-ahli-controls .in { max-width: none; }
 }
 @media print {
   .aic-fab, .aic-drawer, .aic-box { display: none !important; }

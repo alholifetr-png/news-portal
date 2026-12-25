@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/ai.php
  *  Description : إعدادات: الذكاء الاصطناعي
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -24,6 +24,7 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
         </select>
       </div>
       <?php foreach ([
+        'gemini'    => ['ai_gemini_key', 'ai_model_gemini', 'مفتاح Google Gemini API', 'aistudio.google.com/apikey', 'AIza...'],
         'groq'      => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'],
         'openai'    => ['ai_openai_key', 'ai_model_openai', 'مفتاح OpenAI API', 'platform.openai.com/api-keys', 'sk-...'],
         'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...'],
@@ -53,7 +54,7 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
       <div><label class="lbl">حد الطلبات لكل زائر في الساعة <small>(النتائج المخزَّنة لا تُحتسب)</small></label><input class="in" type="number" min="3" max="200" name="ai_ip_limit" value="<?= e($S('ai_ip_limit') ?: '12') ?>"></div>
       <div><label class="lbl">الحد اليومي الإجمالي لاستدعاءات الخدمة <small>(حماية من تجاوز التكلفة)</small></label><input class="in" type="number" min="10" max="100000" name="ai_daily_limit" value="<?= e($S('ai_daily_limit') ?: '300') ?>"></div>
     </div>
-    <p class="hint">تُرسل نصوص الأخبار إلى المزوّد المختار لمعالجتها. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر تكلفتها لنفس الخبر. المفتاح يبقى على السيرفر ولا يظهر للزوار.</p>
+    <p class="hint"><strong>Google Gemini (AI Studio)</strong> مجاني بدون بطاقة ائتمان ويدعم الصور والعربية بحدود مريحة جداً. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر لنفس الخبر.</p>
     <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
   </section>
 

@@ -1,13 +1,54 @@
 <?php
 /**
- * محرك التذكيرات والأتمتة والتقرير التنفيذي اليومي:
+ * محرك التذكيرات والأتمتة والتقرير التنفيذي اليومي + مزامنة رادار الأهلي السعودي:
  * - إرسال تذكيرات الفريق والمهام المتكررة (يومي/أسبوعي/شهري)
  * - مراقبة الأخبار المعلّقة، المسودات المعادة، وتراكم التعليقات
- * - رصد هبوط المشاهدات أو محاولات الاختراق
+ * - رصد محاولات الدخول الفاشلة
  * - توليد التقرير التنفيذي اليومي وحفظه
+ * - المزامنة الدورية لأخبار النادي الأهلي السعودي من الصحافة السعودية والعالمية ووسائل الإعلام
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
+
+/**
+ * مؤقّت المهام الدورية. يُحفظ في ملفات .stamp لأن cache_flush() (تُستدعى مع كل حفظ)
+ * تمسح ملفات *.json، فكانت كل المهام تُعاد بعد كل عملية حفظ وتعلّق الصفحة التالية.
+ */
+function aic_job_file(string $name): string
+{
+    return cache_dir() . '/aic_' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $name) . '.stamp';
+}
+
+/** هل حان موعد المهمة؟ مع $claim تُحجز فوراً فلا ينفذها طلبان معاً. */
+function aic_job_due(string $name, int $ttl, bool $claim = true): bool
+{
+    if (!cache_ready()) {
+        return false;
+    }
+    $f = aic_job_file($name);
+    clearstatcache(true, $f);
+    if (!$claim) {
+        return !is_file($f) || time() - (int)@filemtime($f) >= $ttl;
+    }
+    $h = @fopen($f, 'c+');
+    if (!$h) {
+        return false;
+    }
+    $due = false;
+    if (flock($h, LOCK_EX | LOCK_NB)) {
+        $st = fstat($h);
+        if ($st['size'] === 0 || time() - $st['mtime'] >= $ttl) {
+            ftruncate($h, 0);
+            rewind($h);
+            fwrite($h, (string)time());
+            fflush($h);
+            $due = true;
+        }
+        flock($h, LOCK_UN);
+    }
+    fclose($h);
+    return $due;
+}
 
 function aic_next_repeat_time(string $currentDatetime, string $mode): ?string
 {
@@ -83,14 +124,14 @@ function aic_generate_daily_report(bool $force = false): ?array
 }
 
 /**
- * المنفّذ الدوري للخلفية (التذكيرات + المراقبة + التقرير اليومي).
+ * المنفّذ الدوري للخلفية (التذكيرات + المراقبة + التقرير اليومي + رادار الأهلي).
  */
 function aic_run_scheduler(bool $force = false, bool $forceReport = false): array
 {
-    if (!$force && cache_get('aic_sched_tick', 1800) !== null) {
+    $due = aic_job_due('tick', 600);
+    if (!$force && !$due) {
         return ['skipped' => true];
     }
-    cache_set('aic_sched_tick', 1, 1800);
 
     $sent = 0;
     $now = now();
@@ -125,8 +166,7 @@ function aic_run_scheduler(bool $force = false, bool $forceReport = false): arra
     }
 
     // 2. مراقبة التحرير والتعليقات والأمان (كل 6 ساعات)
-    if ($force || cache_get('aic_watch_6h', 21600) === null) {
-        cache_set('aic_watch_6h', 1, 21600);
+    if (aic_job_due('watch', 21600)) {
         try {
             // أ) أخبار بانتظار المراجعة أكثر من المدة المضبوطة
             $hours = max(1, (int)plugin_option(AIC_SLUG, 'pending_hours', '4'));
@@ -166,9 +206,12 @@ function aic_run_scheduler(bool $force = false, bool $forceReport = false): arra
         }
     }
 
-    // 3. التقرير التنفيذي اليومي التلقائي
-    if ($forceReport || (plugin_option(AIC_SLUG, 'auto_daily_report', '1') === '1' && cache_get('aic_daily_rep_' . date('Ymd'), 86400) === null)) {
-        cache_set('aic_daily_rep_' . date('Ymd'), 1, 86400);
+    // 3. التقرير التنفيذي اليومي التلقائي (عند الفشل تُعاد المحاولة بعد ساعة)
+    $autoReport = plugin_option(AIC_SLUG, 'auto_daily_report', '1') === '1'
+        && aic_ready()
+        && !db_val('SELECT id FROM ' . plugin_table(AIC_SLUG, 'reports') . ' WHERE report_date = ?', [date('Y-m-d')])
+        && aic_job_due('daily_report', 3600);
+    if ($forceReport || $autoReport) {
         try {
             if (aic_generate_daily_report($forceReport)) {
                 $sent++;
@@ -178,12 +221,47 @@ function aic_run_scheduler(bool $force = false, bool $forceReport = false): arra
         }
     }
 
+    // 4. مزامنة رادار أخبار النادي الأهلي السعودي
+    if (plugin_option(AIC_SLUG, 'ahli_auto_sync', '1') === '1' && function_exists('aic_ahli_sync_feeds')) {
+        try {
+            $ahliRes = aic_ahli_sync_feeds(false, 'all');
+            $sent += (int)($ahliRes['inserted'] ?? 0);
+        } catch (Throwable $e) {
+            error_log('ai-copilot ahli sync: ' . $e->getMessage());
+        }
+    }
+
     return ['skipped' => false, 'dispatched' => $sent];
 }
 
-add_action('panel_notices', function (): void {
-    $u = current_user();
-    if ($u && is_staff_role((string)$u['role'])) {
-        aic_run_scheduler(false, false);
+/**
+ * تشغيل عمل بطيء بعد إرسال الرد: تُحرَّر الجلسة أولاً حتى لا تنتظر
+ * بقية صفحات المستخدم (قفل ملف الجلسة) انتهاء هذا العمل.
+ */
+function aic_run_in_background(callable $job): never
+{
+    session_write_close();
+    ignore_user_abort(true);
+    @set_time_limit(240);
+    $body = '{"ok":true}';
+    while (ob_get_level() > 0) {
+        ob_end_clean();
     }
-});
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('Content-Length: ' . strlen($body));
+    echo $body;
+    if (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } elseif (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } else {
+        flush();
+    }
+    try {
+        $job();
+    } catch (Throwable $e) {
+        error_log('ai-copilot background: ' . $e->getMessage());
+    }
+    exit;
+}
