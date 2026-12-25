@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -372,11 +372,25 @@ $hasDemo = trim((string)setting('demo_ids', '')) !== '';
 $S = fn(string $k) => (string)setting($k, '');
 panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settings');
 ?>
-<nav class="stabs" aria-label="أقسام الإعدادات" id="settings-stabs" data-base="<?= e(panel_url('settings.php')) ?>">
-<?php foreach ($settingsTabs as $tk => [$tl, $ti]): ?>
-  <button type="button" class="stab<?= $tk === $tab ? ' is-active' : '' ?>" data-stab-btn="<?= e($tk) ?>"><?= icon($ti, 16) ?><span><?= e($tl) ?></span></button>
-<?php endforeach; ?>
-</nav>
+<div class="set-layout">
+<aside class="set-side">
+  <div class="input-ic set-search"><?= icon('search', 17) ?><input type="search" id="set-q" placeholder="ابحث في الإعدادات..." aria-label="ابحث في الإعدادات" autocomplete="off"></div>
+  <nav class="stabs" aria-label="أقسام الإعدادات" id="settings-stabs" data-base="<?= e(panel_url('settings.php')) ?>">
+  <?php
+  $setGroups = ['الموقع' => ['general', 'appearance', 'home'], 'التواصل' => ['social', 'newsletter', 'alerts'], 'الأعضاء والأمان' => ['members'], 'الخدمات' => ['ai', 'storage', 'ads'], 'النظام' => ['maintenance']];
+  $known = array_merge(...array_values($setGroups));
+  $extra = array_values(array_diff(array_keys($settingsTabs), $known));
+  if ($extra) { $setGroups['أخرى'] = $extra; }
+  foreach ($setGroups as $gl => $keys): ?>
+    <div class="stab-group"><?= e($gl) ?></div>
+    <?php foreach ($keys as $tk): if (!isset($settingsTabs[$tk])) { continue; } [$tl, $ti] = $settingsTabs[$tk]; ?>
+      <button type="button" class="stab<?= $tk === $tab ? ' is-active' : '' ?>" data-stab-btn="<?= e($tk) ?>"><?= icon($ti, 16) ?><span><?= e($tl) ?></span></button>
+    <?php endforeach; ?>
+  <?php endforeach; ?>
+  </nav>
+</aside>
+<div class="set-main">
+<p class="muted-center" id="set-none" hidden>لا توجد إعدادات مطابقة.</p>
 <form method="post" class="settings" id="settings-form" autocomplete="off" enctype="multipart/form-data" data-dirty="0" novalidate>
   <?= csrf_field() ?><input type="hidden" name="action" value="save">
   <input type="hidden" name="active_tab" id="active-tab" value="<?= e($tab) ?>">
@@ -985,4 +999,6 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
     <button class="btn btn-danger" type="submit" data-confirm="سيتم حذف الأخبار والصور والألبومات التجريبية فقط. متابعة؟"><?= icon('trash', 17) ?> حذف المحتوى التجريبي</button></form>
 </section>
 <?php endif; ?>
+</div>
+</div>
 <?php panel_end(); ?>

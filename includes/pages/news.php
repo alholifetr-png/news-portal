@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -284,12 +284,23 @@ $authors = $seeAll ? db_all("SELECT id, name FROM users WHERE role <> 'member' O
 
 $tabs = ['' => 'الكل', 'published' => 'منشور', 'pending' => 'بانتظار المراجعة', 'draft' => 'مسودات', 'scheduled' => 'مجدول', 'archived' => 'مؤرشف'];
 
+// عدّاد لكل تبويب (ضمن صلاحية المستخدم)
+$own = $seeAll ? '1=1' : 'author_id = ' . $uid;
+$tabCount = [
+    '' => (int)db_val("SELECT COUNT(*) FROM news WHERE {$own}"),
+    'published' => (int)db_val("SELECT COUNT(*) FROM news WHERE {$own} AND status = 'published' AND published_at <= ?", [now()]),
+    'pending' => (int)db_val("SELECT COUNT(*) FROM news WHERE {$own} AND status = 'pending'"),
+    'draft' => (int)db_val("SELECT COUNT(*) FROM news WHERE {$own} AND status = 'draft'"),
+    'scheduled' => (int)db_val("SELECT COUNT(*) FROM news WHERE {$own} AND (status = 'scheduled' OR (status = 'published' AND published_at > ?))", [now()]),
+    'archived' => (int)db_val("SELECT COUNT(*) FROM news WHERE {$own} AND status = 'archived'"),
+];
+
 panel_begin($seeAll ? 'إدارة الأخبار' : 'أخباري', 'news');
 ?>
 <div class="toolbar">
   <div class="tabs">
     <?php foreach ($tabs as $k => $lbl): $qs = $_GET; unset($qs['page']); $k ? $qs['status'] = $k : $qs = array_diff_key($qs, ['status' => 1]); ?>
-      <a class="tab <?= $status === $k ? 'is-active' : '' ?>" href="?<?= e(http_build_query($qs)) ?>"><?= e($lbl) ?></a>
+      <a class="tab <?= $status === $k ? 'is-active' : '' ?>" href="?<?= e(http_build_query($qs)) ?>"><?= e($lbl) ?> <em class="tab-n"><?= number_format($tabCount[$k]) ?></em></a>
     <?php endforeach; ?>
   </div>
   <a class="btn btn-primary" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a>
@@ -331,7 +342,7 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
 <section class="panel-card flush">
 <?php if ($rows): ?>
   <div class="table-wrap">
-  <table class="table">
+  <table class="table table-news">
     <thead><tr><th class="t-chk"><input type="checkbox" id="bulk-all" aria-label="تحديد الكل"></th><th>الخبر</th><th>التصنيف</th><?php if ($seeAll): ?><th>الكاتب</th><?php endif; ?><th>الحالة</th><th>المشاهدات</th><th>آخر تحديث</th><th class="t-end">إجراءات</th></tr></thead>
     <tbody>
     <?php foreach ($rows as $n): $ds = news_display_status($n); $own = (int)$n['author_id'] === $uid; ?>
@@ -348,11 +359,11 @@ $bulkOpts += ['submit' => 'إرسال للمراجعة', 'delete' => 'حذف ا�
             </div>
           </div>
         </td>
-        <td><?= $n['category_name'] ? '<span class="cat-dot" style="--c:' . e($n['category_color']) . '"></span>' . e($n['category_name']) : '<span class="muted">—</span>' ?></td>
-        <?php if ($seeAll): ?><td><?= e($n['author_name']) ?></td><?php endif; ?>
-        <td><?= status_badge($ds) ?></td>
-        <td><?= e(number_format((int)$n['views'])) ?></td>
-        <td class="nowrap"><?= e(time_ago($n['updated_at'])) ?></td>
+        <td data-l="التصنيف"><?= $n['category_name'] ? '<span class="cat-dot" style="--c:' . e($n['category_color']) . '"></span>' . e($n['category_name']) : '<span class="muted">—</span>' ?></td>
+        <?php if ($seeAll): ?><td data-l="الكاتب"><?= e($n['author_name']) ?></td><?php endif; ?>
+        <td data-l="الحالة"><?= status_badge($ds) ?></td>
+        <td data-l="المشاهدات"><?= e(number_format((int)$n['views'])) ?></td>
+        <td class="nowrap" data-l="التحديث"><?= e(time_ago($n['updated_at'])) ?></td>
         <td class="t-end">
           <div class="row-actions">
             <?php if (can('news.edit', $n)): ?><a class="ib" title="تعديل" href="<?= e(panel_url('news_edit.php?id=' . (int)$n['id'])) ?>"><?= icon('edit', 17) ?></a><?php endif; ?>

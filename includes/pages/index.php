@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -139,51 +139,18 @@ if ($isAdmin) {
 
 panel_begin('لوحة المعلومات', 'dashboard');
 ?>
-<section class="welcome">
+<section class="dash-head">
   <div>
     <h2>أهلاً <?= e(explode(' ', trim((string)$user['name']))[0]) ?> 👋</h2>
     <p><?= $isAdmin ? 'نظرة شاملة على نشاط الموقع والفريق اليوم.' : ($seeAll ? 'إليك الأخبار التي تنتظر مراجعتك ونشاط الفريق.' : 'تابع أخبارك وحالتها وابدأ بكتابة خبر جديد.') ?></p>
   </div>
-  <a class="btn btn-gold" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a>
+  <div class="dash-actions">
+    <?php if (can('news.create')): ?><a class="btn btn-gold" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a><?php endif; ?>
+    <a class="btn btn-glass" href="<?= e(panel_url('media.php')) ?>"><?= icon('image', 17) ?> رفع صور</a>
+    <a class="btn btn-glass" href="<?= e(panel_url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
+    <?php if ($isAdmin): ?><a class="btn btn-glass" href="<?= e(panel_url('settings.php')) ?>"><?= icon('settings', 17) ?> الإعدادات</a><?php endif; ?>
+  </div>
 </section>
-
-<?php if (can('news.create')): ?>
-<section class="panel-card quick-draft">
-  <div class="card-head"><h3>مسودة سريعة</h3><small class="muted">فكرة؟ احفظها الآن وأكملها لاحقاً</small></div>
-  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="quick_draft">
-    <div class="qd-row">
-      <input class="in" name="title" maxlength="255" placeholder="عنوان الخبر..." aria-label="عنوان المسودة" required>
-      <select class="in" name="category_id" aria-label="التصنيف"><option value="0">التصنيف (اختياري)</option><?php foreach ($qdCats as $qc): ?><option value="<?= (int)$qc['id'] ?>"><?= e($qc['name']) ?></option><?php endforeach; ?></select>
-    </div>
-    <textarea class="in" name="body" rows="3" placeholder="ملاحظات أو بداية النص (اختياري)" aria-label="نص المسودة"></textarea>
-    <div class="btn-row"><button class="btn btn-primary" type="submit"><?= icon('plus', 17) ?> حفظ كمسودة وفتحها</button></div>
-  </form>
-</section>
-<?php endif; ?>
-
-<?php if ($isAdmin): $health = admin_health_checks(); if ($health):
-  $lv = ['danger' => 0, 'warn' => 0, 'info' => 0]; foreach ($health as $h) { $lv[$h[0]]++; }
-  $lblMap = ['danger' => 'مهم', 'warn' => 'تنبيه', 'info' => 'تحسين'];
-  usort($health, fn($a, $b) => array_search($a[0], ['danger', 'warn', 'info']) <=> array_search($b[0], ['danger', 'warn', 'info']));
-?>
-<section class="panel-card health" aria-label="الأمان والجاهزية">
-  <details <?= $lv['danger'] || $lv['warn'] ? 'open' : '' ?>>
-    <summary class="health-head">
-      <span class="health-title"><?= icon('shield', 20) ?> الأمان والجاهزية</span>
-      <span class="health-counts">
-        <?php if ($lv['danger']): ?><em class="hc hc-danger"><?= (int)$lv['danger'] ?> مهم</em><?php endif; ?>
-        <?php if ($lv['warn']): ?><em class="hc hc-warn"><?= (int)$lv['warn'] ?> تنبيه</em><?php endif; ?>
-        <?php if ($lv['info']): ?><em class="hc hc-info"><?= (int)$lv['info'] ?> تحسين</em><?php endif; ?>
-      </span>
-    </summary>
-    <ul class="health-list">
-      <?php foreach ($health as [$lvl, $msg, $link]): ?>
-        <li class="health-item health-<?= e($lvl) ?>"><span class="health-ic"><?= icon($lvl === 'info' ? 'info' : 'alert', 17) ?></span><span class="health-msg"><b><?= e($lblMap[$lvl]) ?>:</b> <?= $msg /* نصوص ثابتة داخلية */ ?></span><?php if ($link): ?><a class="health-fix" href="<?= e($link) ?>">إصلاح</a><?php endif; ?></li>
-      <?php endforeach; ?>
-    </ul>
-  </details>
-</section>
-<?php endif; endif; ?>
 
 <section class="stats">
   <?= stat_card('خبر منشور', $stats['published'], 'check', 'green', panel_url('news.php?status=published')) ?>
@@ -196,25 +163,8 @@ panel_begin('لوحة المعلومات', 'dashboard');
   <?php do_action('dashboard_stats', $user); ?>
 </section>
 
-<div class="grid-2">
-  <section class="panel-card">
-    <div class="card-head"><h3><?= $isAdmin ? 'المشاهدات اليومية (14 يوماً)' : 'الأخبار المنشورة خلال 14 يوماً' ?></h3>
-      <?php if ($isAdmin && $viewsWow !== null): ?>
-        <span class="wow-pill <?= $viewsWow >= 0 ? 'up' : 'down' ?>" title="مقارنة بمجموع مشاهدات الأسبوع السابق"><?= $viewsWow >= 0 ? '+' : '' ?><?= (int)$viewsWow ?>%</span>
-      <?php endif; ?>
-    </div>
-    <?php $chart = $isAdmin ? $viewDays : $days; $maxV = $isAdmin ? $maxView : $maxDay; ?>
-    <div class="bars" role="img" aria-label="مخطط النشاط اليومي">
-      <?php foreach ($chart as $d => $c): ?>
-        <div class="bar-col" data-tip="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>" title="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
-          <span class="bar-val"><?= $c ? e(format_num($c)) : '' ?></span>
-          <span class="bar-fill" style="height:<?= (int)round($c / $maxV * 100) ?>%"></span>
-          <span class="bar-lbl"><?= (int)date('j', strtotime($d)) ?></span>
-        </div>
-      <?php endforeach; ?>
-    </div>
-  </section>
-
+<div class="dash-grid">
+<div class="dash-col">
   <section class="panel-card">
     <div class="card-head"><h3><?= $seeAll ? 'تحتاج مراجعتك' : 'أخبار أُعيدت للتعديل' ?></h3></div>
     <?php if ($attention): ?>
@@ -239,24 +189,24 @@ panel_begin('لوحة المعلومات', 'dashboard');
       <p class="muted-center"><?= icon('check', 28) ?><br>لا شيء ينتظر إجراءً الآن.</p>
     <?php endif; ?>
   </section>
-</div>
-
-<?php if ($isAdmin): $wmax = max(1, (int)($weekTop[0]['wv'] ?? 1)); ?>
-<section class="panel-card">
-  <div class="card-head"><h3>الأكثر قراءة خلال 7 أيام</h3></div>
-  <?php if ($weekTop): ?>
-    <ol class="week-top">
-      <?php foreach ($weekTop as $i => $w): ?>
-        <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$w['id'])) ?>"><span class="wt-n"><?= $i + 1 ?></span><span class="wt-t"><?= e($w['title']) ?></span><span class="wt-b"><i style="width:<?= (int)round((int)$w['wv'] / $wmax * 100) ?>%"></i></span><b><?= e(number_format((int)$w['wv'])) ?></b></a></li>
+  <section class="panel-card">
+    <div class="card-head"><h3><?= $isAdmin ? 'المشاهدات اليومية (14 يوماً)' : 'الأخبار المنشورة خلال 14 يوماً' ?></h3>
+      <?php if ($isAdmin && $viewsWow !== null): ?>
+        <span class="wow-pill <?= $viewsWow >= 0 ? 'up' : 'down' ?>" title="مقارنة بمجموع مشاهدات الأسبوع السابق"><?= $viewsWow >= 0 ? '+' : '' ?><?= (int)$viewsWow ?>%</span>
+      <?php endif; ?>
+    </div>
+    <?php $chart = $isAdmin ? $viewDays : $days; $maxV = $isAdmin ? $maxView : $maxDay; ?>
+    <div class="bars" role="img" aria-label="مخطط النشاط اليومي">
+      <?php foreach ($chart as $d => $c): ?>
+        <div class="bar-col" data-tip="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>" title="<?= e(ar_date($d)) ?>: <?= number_format($c) ?>">
+          <span class="bar-val"><?= $c ? e(format_num($c)) : '' ?></span>
+          <span class="bar-fill" style="height:<?= (int)round($c / $maxV * 100) ?>%"></span>
+          <span class="bar-lbl"><?= (int)date('j', strtotime($d)) ?></span>
+        </div>
       <?php endforeach; ?>
-    </ol>
-  <?php else: ?>
-    <p class="muted-center">ستظهر هنا الأخبار الأكثر قراءة بعد تسجيل المشاهدات (تبدأ من هذا الإصدار).</p>
-  <?php endif; ?>
-</section>
-<?php endif; ?>
+    </div>
+  </section>
 
-<div class="grid-2">
   <section class="panel-card">
     <div class="card-head"><h3>آخر النشاط على الأخبار</h3><a href="<?= e(panel_url('news.php')) ?>">عرض الكل</a></div>
     <?php if ($recent): ?>
@@ -273,18 +223,24 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php else: ?><p class="muted-center">لا توجد أخبار بعد. ابدأ بإضافة أول خبر.</p><?php endif; ?>
   </section>
 
-  <section class="panel-card">
-    <div class="card-head"><h3>الأكثر مشاهدة</h3></div>
-    <?php if ($top): ?>
-      <ol class="top-list">
-        <?php foreach ($top as $i => $n): ?>
-          <li><span class="top-n"><?= $i + 1 ?></span><a href="<?= e(news_url($n)) ?>" target="_blank" rel="noopener"><?= e(str_limit((string)$n['title'], 62)) ?></a><span class="top-v"><?= icon('eye', 14) ?> <?= e(format_num($n['views'])) ?></span></li>
-        <?php endforeach; ?>
-      </ol>
-    <?php else: ?><p class="muted-center">لا توجد بيانات مشاهدات بعد.</p><?php endif; ?>
-  </section>
-</div>
+<?php if ($isAdmin): $wmax = max(1, (int)($weekTop[0]['wv'] ?? 1)); ?>
+<section class="panel-card">
+  <div class="card-head"><h3>الأكثر قراءة خلال 7 أيام</h3></div>
+  <?php if ($weekTop): ?>
+    <ol class="week-top">
+      <?php foreach ($weekTop as $i => $w): ?>
+        <li><a href="<?= e(panel_url('news_edit.php?id=' . (int)$w['id'])) ?>"><span class="wt-n"><?= $i + 1 ?></span><span class="wt-t"><?= e($w['title']) ?></span><span class="wt-b"><i style="width:<?= (int)round((int)$w['wv'] / $wmax * 100) ?>%"></i></span><b><?= e(number_format((int)$w['wv'])) ?></b></a></li>
+      <?php endforeach; ?>
+    </ol>
+  <?php else: ?>
+    <p class="muted-center">ستظهر هنا الأخبار الأكثر قراءة بعد تسجيل المشاهدات.</p>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
+<?php do_action('dashboard_widgets', $user); ?>
+</div>
+<div class="dash-col">
 <?php if (!empty($pendingComments)): ?>
 <section class="panel-card">
   <div class="card-head"><h3>تعليقات بانتظار الموافقة</h3><a href="<?= e(panel_url('comments.php?status=pending')) ?>">عرض الكل</a></div>
@@ -307,6 +263,54 @@ panel_begin('لوحة المعلومات', 'dashboard');
 </section>
 <?php endif; ?>
 
+<?php if (can('news.create')): ?>
+<section class="panel-card quick-draft">
+  <div class="card-head"><h3>مسودة سريعة</h3><small class="muted">فكرة؟ احفظها الآن وأكملها لاحقاً</small></div>
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="quick_draft">
+    <div class="qd-row">
+      <input class="in" name="title" maxlength="255" placeholder="عنوان الخبر..." aria-label="عنوان المسودة" required>
+      <select class="in" name="category_id" aria-label="التصنيف"><option value="0">التصنيف (اختياري)</option><?php foreach ($qdCats as $qc): ?><option value="<?= (int)$qc['id'] ?>"><?= e($qc['name']) ?></option><?php endforeach; ?></select>
+    </div>
+    <textarea class="in" name="body" rows="3" placeholder="ملاحظات أو بداية النص (اختياري)" aria-label="نص المسودة"></textarea>
+    <div class="btn-row"><button class="btn btn-primary" type="submit"><?= icon('plus', 17) ?> حفظ كمسودة وفتحها</button></div>
+  </form>
+</section>
+<?php endif; ?>
+
+<?php if ($isAdmin): $health = admin_health_checks(); if ($health):
+  $lv = ['danger' => 0, 'warn' => 0, 'info' => 0]; foreach ($health as $h) { $lv[$h[0]]++; }
+  $lblMap = ['danger' => 'مهم', 'warn' => 'تنبيه', 'info' => 'تحسين'];
+  usort($health, fn($a, $b) => array_search($a[0], ['danger', 'warn', 'info']) <=> array_search($b[0], ['danger', 'warn', 'info']));
+?>
+<section class="panel-card health" aria-label="الأمان والجاهزية">
+  <details <?= $lv['danger'] ? 'open' : '' ?>>
+    <summary class="health-head">
+      <span class="health-title"><?= icon('shield', 20) ?> الأمان والجاهزية</span>
+      <span class="health-counts">
+        <?php if ($lv['danger']): ?><em class="hc hc-danger"><?= (int)$lv['danger'] ?> مهم</em><?php endif; ?>
+        <?php if ($lv['warn']): ?><em class="hc hc-warn"><?= (int)$lv['warn'] ?> تنبيه</em><?php endif; ?>
+        <?php if ($lv['info']): ?><em class="hc hc-info"><?= (int)$lv['info'] ?> تحسين</em><?php endif; ?>
+      </span>
+    </summary>
+    <ul class="health-list">
+      <?php foreach ($health as [$lvl, $msg, $link]): ?>
+        <li class="health-item health-<?= e($lvl) ?>"><span class="health-ic"><?= icon($lvl === 'info' ? 'info' : 'alert', 17) ?></span><span class="health-msg"><b><?= e($lblMap[$lvl]) ?>:</b> <?= $msg /* نصوص ثابتة داخلية */ ?></span><?php if ($link): ?><a class="health-fix" href="<?= e($link) ?>">إصلاح</a><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ul>
+  </details>
+</section>
+<?php endif; endif; ?>
+
+  <section class="panel-card">
+    <div class="card-head"><h3>الأكثر مشاهدة</h3></div>
+    <?php if ($top): ?>
+      <ol class="top-list">
+        <?php foreach ($top as $i => $n): ?>
+          <li><span class="top-n"><?= $i + 1 ?></span><a href="<?= e(news_url($n)) ?>" target="_blank" rel="noopener"><?= e(str_limit((string)$n['title'], 62)) ?></a><span class="top-v"><?= icon('eye', 14) ?> <?= e(format_num($n['views'])) ?></span></li>
+        <?php endforeach; ?>
+      </ol>
+    <?php else: ?><p class="muted-center">لا توجد بيانات مشاهدات بعد.</p><?php endif; ?>
+  </section>
 <?php if ($isAdmin && $activity): ?>
 <section class="panel-card">
   <div class="card-head"><h3>آخر نشاط الفريق</h3><a href="<?= e(panel_url('activity.php')) ?>">السجل الكامل</a></div>
@@ -317,5 +321,6 @@ panel_begin('لوحة المعلومات', 'dashboard');
   </ul>
 </section>
 <?php endif; ?>
-<?php do_action('dashboard_widgets', $user); ?>
+</div>
+</div>
 <?php panel_end(); ?>

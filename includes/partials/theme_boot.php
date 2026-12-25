@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/theme_boot.php
  *  Description : تهيئة الوضع الليلي قبل الرسم
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

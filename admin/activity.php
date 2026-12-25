@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : admin/activity.php
  *  Description : لوحة المدير: سجل النشاط
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

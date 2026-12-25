@@ -5,13 +5,19 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
+
+/** مجموعات القائمة الجانبية بترتيب ظهورها. */
+function panel_menu_groups(): array
+{
+    return ['main' => 'المحتوى', 'library' => 'الوسائط', 'engage' => 'التفاعل', 'admin' => 'الإدارة', 'system' => 'النظام', 'plugins' => 'الإضافات', 'account' => 'الحساب'];
+}
 
 function panel_menu(): array
 {
@@ -35,22 +41,22 @@ function panel_menu(): array
         $m[] = ['video_albums.php', 'video_albums', 'ألبومات الفيديو', 'folder', 0, 'library'];
     }
     if (can('comment.moderate')) {
-        $m[] = ['comments.php', 'comments', 'التعليقات', 'message', comments_pending_count(), 'main'];
+        $m[] = ['comments.php', 'comments', 'التعليقات', 'message', comments_pending_count(), 'engage'];
     }
     if ($role === 'admin') {
         $updBadge = (function_exists('updater_has_available') && updater_has_available()) ? 1 : 0;
-        $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'admin'];
+        $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'main'];
         $m[] = ['users.php', 'users', 'المستخدمون', 'users', 0, 'admin'];
         if (newsletter_enabled()) {
-            $m[] = ['subscribers.php', 'subscribers', 'مشتركو النشرة', 'mail', 0, 'admin'];
+            $m[] = ['subscribers.php', 'subscribers', 'مشتركو النشرة', 'mail', 0, 'engage'];
         }
         $m[] = ['activity.php', 'activity', 'سجل النشاط', 'activity', 0, 'admin'];
-        $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'admin'];
-        $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'admin'];
+        $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'system'];
+        $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'system'];
     }
     $m[] = ['profile.php', 'profile', 'ملفي الشخصي', 'user', 0, 'account'];
     if ($role === 'admin') {
-        $m[] = ['plugins.php', 'plugins', 'الإضافات', 'layers', 0, 'admin'];
+        $m[] = ['plugins.php', 'plugins', 'الإضافات', 'layers', 0, 'system'];
     }
     foreach ($GLOBALS['__ext_pages']['panel'] as $slug => $pg) {
         if (!empty($pg['opts']['menu']) && ext_panel_page_allowed($pg, (string)$role, defined('PANEL') ? PANEL : 'admin')) {
@@ -58,7 +64,15 @@ function panel_menu(): array
         }
     }
     $m = apply_filters('panel_menu', $m, $role);
-    usort($m, fn($a, $b) => array_search($a[5], ['main', 'library', 'admin', 'plugins', 'account']) <=> array_search($b[5], ['main', 'library', 'admin', 'plugins', 'account']));
+    // مجموعة غير معروفة (من إضافة خارجية) تُدرج ضمن «الإضافات»
+    $order = array_keys(panel_menu_groups());
+    foreach ($m as &$it) {
+        if (!in_array($it[5], $order, true)) {
+            $it[5] = 'plugins';
+        }
+    }
+    unset($it);
+    usort($m, fn($a, $b) => array_search($a[5], $order, true) <=> array_search($b[5], $order, true));
     return $m;
 }
 
@@ -73,7 +87,7 @@ function panel_begin(string $title, string $active = ''): void
 
     $u = current_user();
     $panelName = PANEL === 'admin' ? 'لوحة المدير' : 'لوحة الفريق التحريري';
-    $groups = ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'plugins' => 'الإضافات', 'account' => 'الحساب'];
+    $groups = panel_menu_groups();
     $menu = panel_menu();
     $updAvail = (PANEL === 'admin' && ($u['role'] ?? '') === 'admin' && function_exists('updater_has_available')) ? updater_has_available() : null;
     ?><!doctype html>
@@ -94,30 +108,28 @@ function panel_begin(string $title, string $active = ''): void
 <?= theme_custom_head() ?>
 </head>
 <body class="panel panel-<?= e(PANEL) ?>">
+<script>try{if(localStorage.getItem('np-side')==='mini')document.body.classList.add('side-mini')}catch(e){}</script>
 <div class="shell">
   <aside class="side" id="side">
     <div class="side-brand" data-logo="<?= e(logo_opt('logo_display')) ?>">
       <?= site_logo_wrap('panel') ?>
       <div class="<?= logo_opt('logo_display') === 'logo' ? 'sr-only' : '' ?>"><strong><?= e(setting('site_name')) ?></strong><small><?= e($panelName) ?> · v<?= e(APP_VERSION) ?></small></div>
     </div>
+    <?php if (can('news.create')): ?>
+      <a class="side-cta<?= $active === 'news_new' ? ' is-active' : '' ?>" href="<?= e(panel_url('news_edit.php')) ?>" title="خبر جديد"><?= icon('plus', 19) ?><span>خبر جديد</span></a>
+    <?php endif; ?>
     <nav class="side-nav" aria-label="القائمة">
-      <?php $lastG = ''; foreach ($menu as [$file, $key, $label, $ic, $badge, $g]): ?>
+      <?php $lastG = ''; foreach ($menu as [$file, $key, $label, $ic, $badge, $g]): if ($key === 'news_new') { continue; } ?>
         <?php if ($g !== $lastG): $lastG = $g; ?><div class="side-group"><?= e($groups[$g]) ?></div><?php endif; ?>
-        <a class="side-link <?= $active === $key ? 'is-active' : '' ?>" href="<?= e(panel_url($key === 'news' && $badge ? 'news.php?status=pending' : $file)) ?>">
+        <a class="side-link <?= $active === $key ? 'is-active' : '' ?>" href="<?= e(panel_url($key === 'news' && $badge ? 'news.php?status=pending' : $file)) ?>" title="<?= e($label) ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
           <?= icon($ic, 19) ?><span><?= e($label) ?></span>
           <?php if ($badge): ?><em class="badge-count"><?= (int)$badge ?></em><?php endif; ?>
         </a>
-        <?php if ($key === 'settings' && $active === 'settings'): $__st = get_str('tab', 'general'); ?>
-          <div class="side-sub">
-            <?php foreach (settings_tabs() as $__k => [$__l, $__i]): ?>
-              <a class="side-sublink<?= $__k === $__st ? ' is-active' : '' ?>" href="<?= e(panel_url('settings.php') . ($__k === 'general' ? '' : '?tab=' . $__k)) ?>"><?= e($__l) ?></a>
-            <?php endforeach; ?>
-          </div>
-        <?php endif; ?>
       <?php endforeach; ?>
     </nav>
     <div class="side-foot">
-      <a class="side-link" href="<?= e(url('')) ?>" target="_blank" rel="noopener"><?= icon('external', 19) ?><span>معاينة الموقع</span></a>
+      <a class="side-link" href="<?= e(url('')) ?>" target="_blank" rel="noopener" title="معاينة الموقع"><?= icon('external', 19) ?><span>معاينة الموقع</span></a>
+      <button class="side-link side-collapse" type="button" data-side-mini title="طي / توسيع القائمة"><?= icon('menu', 19) ?><span>طي القائمة</span></button>
     </div>
   </aside>
   <div class="side-backdrop" data-side-close></div>
@@ -125,7 +137,11 @@ function panel_begin(string $title, string $active = ''): void
   <div class="main">
     <header class="topbar-p">
       <button class="burger" type="button" aria-label="القائمة" data-side-open><?= icon('menu', 24) ?></button>
-      <h1><?= e($title) ?></h1>
+      <div class="page-head">
+        <?php $crumb = ''; foreach ($menu as $it) { if ($it[1] === $active) { $crumb = $groups[$it[5]]; break; } } ?>
+        <?php if ($crumb !== ''): ?><nav class="crumbs" aria-label="مسار التنقل"><a href="<?= e(panel_url('index.php')) ?>">الرئيسية</a><i aria-hidden="true">‹</i><span><?= e($crumb) ?></span></nav><?php endif; ?>
+        <h1><?= e($title) ?></h1>
+      </div>
       <div class="top-user">
         <?php
           $__notifCount = function_exists('panel_notifications_count') ? panel_notifications_count() : 0;
@@ -150,14 +166,20 @@ function panel_begin(string $title, string $active = ''): void
           <span class="theme-ic-moon"><?= icon('moon', 18) ?></span>
           <span class="theme-ic-sun"><?= icon('sun', 18) ?></span>
         </button>
-        <a class="user-chip" href="<?= e(panel_url('profile.php')) ?>">
-          <?= avatar_html((string)$u['name'], $u['avatar_path'] ?? null, 'avatar') ?>
-          <span class="user-info"><b><?= e($u['name']) ?></b><small><?= e(role_label($u['role'])) ?></small></span>
-        </a>
-        <form method="post" action="<?= e(url('logout.php')) ?>">
-          <?= csrf_field() ?>
-          <button class="logout" type="submit" title="تسجيل الخروج" aria-label="تسجيل الخروج"><?= icon('logout', 19) ?></button>
-        </form>
+        <details class="user-menu">
+          <summary class="user-chip" aria-label="قائمة الحساب">
+            <?= avatar_html((string)$u['name'], $u['avatar_path'] ?? null, 'avatar') ?>
+            <span class="user-info"><b><?= e($u['name']) ?></b><small><?= e(role_label($u['role'])) ?></small></span>
+          </summary>
+          <div class="user-drop">
+            <a class="menu-item" href="<?= e(panel_url('profile.php')) ?>"><?= icon('user', 16) ?> ملفي الشخصي</a>
+            <a class="menu-item" href="<?= e(url('')) ?>" target="_blank" rel="noopener"><?= icon('external', 16) ?> معاينة الموقع</a>
+            <form method="post" action="<?= e(url('logout.php')) ?>">
+              <?= csrf_field() ?>
+              <button class="menu-item danger" type="submit"><?= icon('logout', 16) ?> تسجيل الخروج</button>
+            </form>
+          </div>
+        </details>
       </div>
     </header>
     <div class="content">
@@ -180,20 +202,23 @@ function panel_end(): void
     ?>
     </div>
 
-    <footer class="panel-footer" aria-label="حقوق التطوير والترخيص">
-      <div class="pf-info">
-        <span class="pf-badge"><?= icon('shield', 14) ?> <?= e(defined('APP_NAME') ? APP_NAME : 'برمجة مؤسسية خاصة') ?> · v<?= e(APP_VERSION) ?></span>
-        <p class="pf-title">هذا السكربت برمجة خاصة طُوّرت خصيصاً لصالح <strong dir="ltr">alrase.site</strong> وفق أعلى معايير الأداء والأمان.</p>
-        <p class="pf-meta">هندسة وتطوير البرمجيات: <strong>خضر الحليفي</strong> &nbsp;·&nbsp; بوابة الدعم الفني والتطوير: <a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site/dev</a></p>
-      </div>
-      <div class="pf-actions">
-        <button class="btn btn-soft pf-btn" type="button" onclick="document.getElementById('credit-modal').showModal()"><?= icon('info', 16) ?> حقوق التصميم والملكية</button>
-        <a class="btn btn-ghost pf-btn" href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer"><?= icon('send', 15) ?> الدعم الفني</a>
-        <a class="btn btn-gold pf-btn" href="https://alrase.site" target="_blank" rel="noopener noreferrer"><?= icon('external', 15) ?> alrase.site</a>
+    <footer class="panel-footer pf-slim" aria-label="حقوق التطوير والترخيص">
+      <p><strong><?= e(defined('APP_NAME') ? APP_NAME : 'برمجة مؤسسية خاصة') ?></strong> v<?= e(APP_VERSION) ?> · برمجة خاصة لصالح <a href="https://alrase.site" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site</a> · تطوير خضر الحليفي</p>
+      <div class="pf-links">
+        <button type="button" onclick="document.getElementById('credit-modal').showModal()">حقوق التصميم والملكية</button>
+        <a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer">الدعم الفني</a>
       </div>
     </footer>
   </div>
 </div>
+
+<nav class="dock" aria-label="تنقل سريع">
+  <a href="<?= e(panel_url('index.php')) ?>"><?= icon('dashboard', 21) ?><span>الرئيسية</span></a>
+  <a href="<?= e(panel_url('news.php')) ?>"><?= icon('news', 21) ?><span>الأخبار</span></a>
+  <?php if (can('news.create')): ?><a class="dock-new" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 22) ?><span>جديد</span></a><?php endif; ?>
+  <a href="<?= e(panel_url('media.php')) ?>"><?= icon('image', 21) ?><span>الصور</span></a>
+  <button type="button" data-side-open><?= icon('menu', 21) ?><span>القائمة</span></button>
+</nav>
 
 <dialog class="modal" id="credit-modal" onclick="if(event.target===this)this.close()">
   <div class="modal-body">
@@ -224,13 +249,20 @@ $__pal = array_values(array_filter([
     ['t' => 'عرض الموقع', 'u' => url(''), 'k' => 'إجراء'],
     ['t' => 'ملفي الشخصي', 'u' => panel_url('profile.php'), 'k' => 'انتقال'],
 ]));
-if (($user['role'] ?? '') === 'admin') {
+if ((current_user()['role'] ?? '') === 'admin') {
     foreach (settings_tabs() as $__tk => [$__tl, $__ti]) {
         $__pal[] = [
             't' => 'إعدادات: ' . $__tl,
             'u' => panel_url('settings.php') . ($__tk === 'general' ? '' : '?tab=' . $__tk),
             'k' => 'إعدادات',
         ];
+    }
+}
+?>
+<?php
+foreach (panel_menu() as [$__f, $__k, $__l]) {
+    if (!in_array($__k, ['news_new', 'profile'], true)) {
+        $__pal[] = ['t' => $__l, 'u' => panel_url($__f), 'k' => 'انتقال'];
     }
 }
 ?>

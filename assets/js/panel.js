@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 2.0.6 (Hooks API 1)
+ *  Version     : 2.0.7 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,6 +20,44 @@
   /* ---------- القائمة الجانبية ---------- */
   $$('[data-side-open]').forEach(function (b) { b.addEventListener('click', function () { document.body.classList.add('side-open'); }); });
   $$('[data-side-close]').forEach(function (b) { b.addEventListener('click', function () { document.body.classList.remove('side-open'); }); });
+  $$('[data-side-mini]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var mini = document.body.classList.toggle('side-mini');
+      try { localStorage.setItem('np-side', mini ? 'mini' : 'full'); } catch (e) {}
+    });
+  });
+  // إغلاق قائمة الحساب عند النقر خارجها أو بزر Esc
+  document.addEventListener('click', function (e) {
+    var um = $('.user-menu[open]');
+    if (um && !um.contains(e.target)) um.removeAttribute('open');
+  });
+  document.addEventListener('keydown', function (e) {
+    var um = $('.user-menu[open]');
+    if (um && e.key === 'Escape') um.removeAttribute('open');
+  });
+
+  /* ---------- البحث في الإعدادات ---------- */
+  (function () {
+    var q = $('#set-q'), nav = $('#settings-stabs');
+    if (!q || !nav) return;
+    var norm = function (s) { return s.toLowerCase().replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); };
+    function current() { var a = $('.stab.is-active', nav); return a ? a.getAttribute('data-stab-btn') : 'general'; }
+    function apply() {
+      var v = norm(q.value.trim()), active = current(), hits = 0;
+      $$('.set-main section[data-stab]').forEach(function (s) {
+        var show = v ? norm(s.textContent).indexOf(v) !== -1 : s.getAttribute('data-stab') === active;
+        s.hidden = !show;
+        if (show) hits++;
+      });
+      $('#set-none').hidden = !v || hits > 0;
+    }
+    q.addEventListener('input', apply);
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    nav.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-stab-btn]') || !q.value) return;
+      q.value = ''; $('#set-none').hidden = true;
+    });
+  })();
 
   /* ---------- تنبيهات ---------- */
   $$('[data-flash-close]').forEach(function (b) { b.addEventListener('click', function () { b.parentNode.remove(); }); });
