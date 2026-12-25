@@ -5,18 +5,13 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 2.0.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 
-/**
- * مثبّت النظام — يعمل مرة واحدة فقط.
- * ينشئ الجداول، التصنيفات الافتراضية، الإعدادات الأساسية، حساب المدير الأول، ثم يكتب includes/config.php.
- * بعد نجاح التنصيب يتوقف تلقائياً (لوجود config.php) ويُنصح بحذف هذا المجلد.
- */
 define('APP_INSTALLING', true);
 require dirname(__DIR__) . '/includes/bootstrap.php';
 
@@ -61,10 +56,9 @@ $done = false;
 function install_tables(): array
 {
     return ['activity_log', 'albums', 'categories', 'comments', 'daily_stats', 'email_verifications', 'login_attempts', 'login_codes', 'media', 'news',
-        'news_revisions', 'news_tags', 'news_views_daily', 'password_resets', 'settings', 'subscribers', 'tags', 'users', 'videos', 'video_albums'];
+        'news_revisions', 'news_tags', 'news_views_daily', 'panel_notifications', 'password_resets', 'settings', 'subscribers', 'tags', 'users', 'videos', 'video_albums'];
 }
 
-/** تنفيذ ملف SQL جملة بجملة (كل جملة تنتهي بـ ; في نهاية سطر). */
 function install_run_sql(PDO $pdo, string $sql, bool $tolerateFulltext = true, ?bool &$fulltext = null): void
 {
     $buf = '';
@@ -108,7 +102,6 @@ if (!$installed && !$blocking && is_post()) {
     $pass2 = (string)($_POST['a_pass2'] ?? '');
     $f['db_pass'] = (string)($_POST['db_pass'] ?? '');
     $sqlite = $f['driver'] === 'sqlite';
-    // اسم ملف SQLite عشوائي غير قابل للتخمين (دفاع إضافي إن لم يمنع السيرفر الوصول لمجلد database/)
     $sqliteRel = 'database/data_' . bin2hex(random_bytes(8)) . '.sqlite';
 
     if (!$sqlite) {
@@ -169,7 +162,6 @@ if (!$installed && !$blocking && is_post()) {
 
         if ($pdo) {
             try {
-                /* قاعدة غير فارغة: نتوقف إن وُجد مستخدمون، وإلا نعتبرها محاولة سابقة فاشلة ونعيد البناء */
                 $existing = [];
                 foreach (install_tables() as $t) {
                     try {
@@ -207,7 +199,6 @@ if (!$installed && !$blocking && is_post()) {
                     "INSERT INTO {$table} (" . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')'
                 )->execute(array_values($row));
 
-                /* التصنيفات الافتراضية */
                 $cats = [
                     ['أخبار محلية', '#0c7048'], ['أخبار دولية', '#1d6f9f'], ['اقتصاد', '#b58a25'],
                     ['رياضة', '#d46a2a'], ['تقنية', '#7a4fa3'], ['ثقافة ومجتمع', '#b53a4a'],
@@ -219,12 +210,10 @@ if (!$installed && !$blocking && is_post()) {
                     ]);
                 }
 
-                /* الإعدادات الأساسية فقط — الباقي يؤخذ من القيم الافتراضية في الكود */
                 $settings = [
-                    'active_plugins' => '["ai-copilot"]',
                     'site_name'      => $f['site_name'],
                     'site_url'       => $siteUrl,
-                    'schema_version' => '12',
+                    'schema_version' => '15',
                     'has_fulltext'   => ($sqlite || !$fulltext) ? '0' : '1',
                     'login_mode'     => 'password',
                 ];
@@ -232,14 +221,12 @@ if (!$installed && !$blocking && is_post()) {
                     $ins('settings', ['skey' => $k, 'svalue' => $v]);
                 }
 
-                /* المدير الأول */
                 $ins('users', [
                     'name' => $f['a_name'], 'username' => $f['a_user'], 'email' => $f['a_email'],
                     'password_hash' => hash_password($pass1), 'role' => 'admin',
                     'is_active' => 1, 'created_at' => $now, 'job_title' => 'مدير النظام', 'email_verified_at' => $now,
                 ]);
 
-                /* كتابة ملف الإعداد آخراً: وجوده يعني اكتمال التنصيب */
                 $tz = in_array($f['timezone'], DateTimeZone::listIdentifiers(), true) ? $f['timezone'] : 'UTC';
                 if (@file_put_contents($configFile, install_config_php($dbCfg, $tz), LOCK_EX) === false) {
                     throw new RuntimeException('تعذّرت كتابة includes/config.php. تأكد من صلاحيات الكتابة على المجلد includes/.');

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -132,6 +132,7 @@ if (is_post()) {
         $pubAt = $news['published_at'] ?? null;
         $note = $news['reject_note'] ?? null;
         $logAct = $news ? 'news.update' : 'news.create';
+        $hasScheduledCol = (int)setting('schema_version', '1') >= 14;
 
         if ($act === 'submit') {
             $status = 'pending';
@@ -143,11 +144,17 @@ if (is_post()) {
             $ts = $f['published_at'] !== '' ? strtotime($f['published_at']) : false;
             $pubAt = $ts ? date('Y-m-d H:i:s', $ts) : (($news['status'] ?? '') === 'published' && $pubAt ? $pubAt : now());
             $logAct = 'news.publish';
-        } elseif ($canPublish && ($news['status'] ?? '') === 'published' && $f['published_at'] !== '') {
+        } elseif ($canPublish && in_array($news['status'] ?? '', ['published', 'scheduled'], true) && $f['published_at'] !== '') {
             $ts = strtotime($f['published_at']);
             if ($ts) {
                 $pubAt = date('Y-m-d H:i:s', $ts);
+                $status = ($hasScheduledCol && $ts > time()) ? 'scheduled' : 'published';
             }
+        }
+
+        $isScheduled = $status === 'published' && $pubAt && strtotime((string)$pubAt) > time();
+        if ($isScheduled && $hasScheduledCol) {
+            $status = 'scheduled';
         }
 
         $data = [
@@ -157,6 +164,9 @@ if (is_post()) {
             'source' => $f['source'] ?: null, 'status' => $status, 'published_at' => $pubAt, 'reject_note' => $note,
             'updated_at' => now(),
         ];
+        if ($hasScheduledCol) {
+            $data['scheduled_at'] = $status === 'scheduled' ? $pubAt : null;
+        }
         if ($canPublish) {
             $data['is_featured'] = $f['is_featured'];
             $data['is_breaking'] = $f['is_breaking'];
@@ -176,7 +186,6 @@ if (is_post()) {
         }
         sync_news_tags($newsId, $f['tags']);
         do_action('news_saved', $newsId, $data, $news ?? null, $act);
-        if (function_exists('cache_flush')) { cache_flush(); }
         if ($act === 'submit' && function_exists('notify_panel')) {
             notify_panel(
                 'news.submit',
@@ -199,12 +208,9 @@ if (is_post()) {
                 $newsId
             );
         }
-        if ($act === 'publish' && ($pubAt && strtotime((string)$pubAt) > time()) && function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
-            db_update('news', ['status' => 'scheduled', 'scheduled_at' => $pubAt], 'id = ?', [$newsId]);
-        }
         log_activity($logAct, 'news', $newsId, $f['title']);
 
-        $msgs = ['submit' => 'أُرسل الخبر للمراجعة بنجاح.', 'publish' => ($pubAt && strtotime((string)$pubAt) > time()) ? 'تمت جدولة الخبر للنشر في الوقت المحدد.' : 'تم نشر الخبر.'];
+        $msgs = ['submit' => 'أُرسل الخبر للمراجعة بنجاح.', 'publish' => $status === 'scheduled' ? 'تمت جدولة الخبر للنشر في الوقت المحدد.' : 'تم نشر الخبر.'];
         flash('success', $msgs[$act] ?? 'تم حفظ الخبر.');
         if ($act === 'save') {
             redirect(panel_url('news_edit.php?id=' . $newsId . '&saved=1'));
@@ -426,7 +432,6 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       if(status)status.textContent='(تم الحفظ تلقائياً)';
     }catch(e){}
   },15000);
-  form.addEventListener('submit',function(){try{localStorage.removeItem(key);}catch(e){}});
 
   /* ---------- الكلمات المفتاحية (وسوم) ---------- */
   var MAX_TAGS = 12;
@@ -441,7 +446,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   var STOP = {
     'في':1,'من':1,'على':1,'إلى':1,'الى':1,'عن':1,'مع':1,'هذا':1,'هذه':1,'ذلك':1,'تلك':1,'التي':1,'الذي':1,'الذين':1,
     'ان':1,'أن':1,'إن':1,'كان':1,'كانت':1,'يكون':1,'تكون':1,'بعد':1,'قبل':1,'بين':1,'خلال':1,'حتى':1,'عند':1,'لدى':1,
-    'لم':1,'لن':1,'لا':1,'ما':1,'قد':1,'هل':1,'او':1,'أو':1,'ثم':1,'ايضا':1,'أيضا':1,'كذلك':1,'حيث':1,'وقد':1,'وقد':1,
+    'لم':1,'لن':1,'لا':1,'ما':1,'قد':1,'هل':1,'او':1,'أو':1,'ثم':1,'ايضا':1,'أيضا':1,'كذلك':1,'حيث':1,'وقد':1,
     'وقال':1,'قالت':1,'أضاف':1,'اضاف':1,'بحسب':1,'وفق':1,'حول':1,'ضد':1,'نحو':1,'امام':1,'أمام':1,'خلف':1,
     'اليوم':1,'أمس':1,'غدا':1,'هنا':1,'هناك':1,'كل':1,'بعض':1,'غير':1,'سوى':1,'فقط':1,'جدا':1,'أكثر':1,'اقل':1,'أقل':1,
     'the':1,'and':1,'for':1,'with':1,'from':1,'that':1,'this':1,'are':1,'was':1,'were':1,'have':1,'has':1,'not':1,'but':1
@@ -513,7 +518,6 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
     }).slice(0, MAX_TAGS);
   }
 
-  // init from existing value
   parseRaw(tagsHidden.value).forEach(function(t){ addTag(t, true); });
 
   if(tagsInput){
@@ -544,7 +548,6 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
         alert('لم يُعثر على كلمات كافية. اكتب العنوان أو النص أولاً.');
         return;
       }
-      // أضف المقترحات دون مسح الموجود (يمكن حذف ما لا تريد)
       addMany(suggested);
     });
   }
@@ -555,11 +558,15 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       renderChips();
     });
   }
+
+  /* مزامنة المحرر المرئي والوسوم قبل أي إرسال للنموذج */
   form.addEventListener('submit', function(){
-    // التأكد من مزامنة الحقل المخفي قبل الإرسال
+    var ed = form.querySelector('.ed-area');
+    if(ed && body) body.value = ed.innerHTML;
     if(tagsInput && tagsInput.value.trim()) addTag(tagsInput.value);
     syncHidden();
-  });
+    try{localStorage.removeItem(key);}catch(e){}
+  }, true);
 })();
 </script>
 <?php panel_end(); ?>
@@ -588,12 +595,11 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   function all(){ if(mt)meter(mt,title.value); if(ms)meter(ms,sum.value); stats(); }
   form.addEventListener('input',all); form.addEventListener('keyup',all); setInterval(stats,2000); all();
 
-  /* Ctrl+S / Cmd+S = حفظ (مسودة/تعديلات) دون إرسال المتصفح لحفظ الصفحة */
   document.addEventListener('keydown',function(e){
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==='s'||e.key==='S'||e.key==='س')){
       e.preventDefault();
       var b=form.querySelector('button[name="action"][value="save"]')||form.querySelector('button[name="action"][type="submit"]');
-      if(b&&!b.disabled){b.classList.add('is-busy');b.click();}
+      if(b&&!b.disabled){b.click();}
     }
   });
 

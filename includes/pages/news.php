@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -19,11 +19,11 @@ require_once dirname(__DIR__) . '/bootstrap.php';
 $user = require_panel(PANEL);
 $uid = (int)$user['id'];
 $seeAll = can('news.view_all');
+$hasScheduledCol = (int)setting('schema_version', '1') >= 14;
 
 /* ---------- الإجراءات ---------- */
 $action = panel_post_action();
 
-/* ---------- الإجراءات الجماعية (آمنة: CSRF + صلاحية كل خبر على حدة + سقف 100 + تسجيل نشاط) ---------- */
 if ($action === 'quick') {
     $qid = post_int('id');
     $qn = db_row('SELECT * FROM news WHERE id = ?', [$qid]);
@@ -47,7 +47,6 @@ if ($action === 'quick') {
         save_news_revision($qn, $uid);
     }
     db_update('news', $upd, 'id = ?', [$qid]);
-    cache_flush();
     log_activity('news.update', 'news', $qid, 'تعديل سريع: ' . $qt);
     flash('success', 'تم حفظ التعديل السريع.');
     panel_back('news.php');
@@ -74,12 +73,15 @@ if ($action === 'bulk') {
     foreach (db_all('SELECT * FROM news WHERE id IN (' . in_placeholders($ids) . ')', $ids) as $bn) {
         $bid = (int)$bn['id'];
         $isOwn = (int)$bn['author_id'] === $uid;
-        $ok = ($seeAll || $isOwn); // المراسل لا يمسّ إلا أخباره
+        $ok = ($seeAll || $isOwn);
         $upd = null;
         switch ($bulkAct) {
             case 'publish':
                 $ok = $ok && can('news.publish') && $bn['status'] !== 'published';
                 $upd = ['status' => 'published', 'published_at' => ($bn['published_at'] && strtotime((string)$bn['published_at'])) ? $bn['published_at'] : now(), 'reject_note' => null];
+                if ($hasScheduledCol) {
+                    $upd['scheduled_at'] = null;
+                }
                 break;
             case 'unpublish':
                 $ok = $ok && can('news.publish') && $bn['status'] === 'published';
@@ -154,6 +156,9 @@ if ($action !== '') {
             $copy['views'] = 0;
             $copy['reject_note'] = null;
             $copy['published_at'] = null;
+            if ($hasScheduledCol) {
+                $copy['scheduled_at'] = null;
+            }
             $copy['author_id'] = $uid;
             $copy['created_at'] = $copy['updated_at'] = now();
             $newId = db_insert('news', $copy);
@@ -184,7 +189,11 @@ if ($action !== '') {
                 deny();
             }
             $pub = $n['published_at'] && strtotime((string)$n['published_at']) ? $n['published_at'] : now();
-            db_update('news', ['status' => 'published', 'published_at' => $pub, 'reject_note' => null, 'updated_at' => now()], 'id = ?', [$id]);
+            $upd = ['status' => 'published', 'published_at' => $pub, 'reject_note' => null, 'updated_at' => now()];
+            if ($hasScheduledCol) {
+                $upd['scheduled_at'] = null;
+            }
+            db_update('news', $upd, 'id = ?', [$id]);
             log_activity('news.publish', 'news', $id, $t);
             flash('success', 'تم نشر الخبر.');
             break;
@@ -201,7 +210,11 @@ if ($action !== '') {
                 deny();
             }
             $note = mb_substr(post_str('note'), 0, 500);
-            db_update('news', ['status' => 'draft', 'reject_note' => $note !== '' ? $note : 'يرجى مراجعة الخبر وتعديله.', 'updated_at' => now()], 'id = ?', [$id]);
+            $noteFinal = $note !== '' ? $note : 'يرجى مراجعة الخبر وتعديله.';
+            db_update('news', ['status' => 'draft', 'reject_note' => $noteFinal, 'updated_at' => now()], 'id = ?', [$id]);
+            if (function_exists('notify_panel') && !empty($n['author_id'])) {
+                notify_panel('news.return', 'أُعيد خبرك للتعديل: ' . mb_substr($t, 0, 70), $noteFinal, panel_url('news_edit.php?id=' . $id), (int)$n['author_id'], null, 'news', $id);
+            }
             log_activity('news.return', 'news', $id, $t);
             flash('success', 'أُعيد الخبر للكاتب مع الملاحظة.');
             break;
@@ -243,7 +256,7 @@ if (!$seeAll) {
     $params[] = $authorId;
 }
 if ($status === 'scheduled') {
-    $where[] = "n.status = 'published' AND n.published_at > ?";
+    $where[] = "(n.status = 'scheduled' OR (n.status = 'published' AND n.published_at > ?))";
     $params[] = now();
 } elseif ($status === 'published') {
     $where[] = "n.status = 'published' AND n.published_at <= ?";

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/home.php
  *  Description : الصفحة الرئيسية: قوالب الأقسام والمخصّص، تبويبات الشريط الجانبي، الكتّاب والآراء
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -23,7 +23,6 @@ function home_templates(): array
     ];
 }
 
-/** أقسام التصنيفات في الرئيسية: [[category, template], ...] بحسب المخصّص أو افتراضياً أول 6 بقوالب متنوعة. */
 function home_sections_config(array $cats): array
 {
     $byId = [];
@@ -104,7 +103,6 @@ function home_section_html(array $c, array $items, string $tpl): string
     return $h . '</section>';
 }
 
-/** تبويبات الشريط الجانبي: $tabs = [ ['id'=>..,'label'=>..,'html'=>..], ... ] (الفارغ يُحذف). */
 function sidebar_tabs(array $tabs): string
 {
     $tabs = array_values(array_filter($tabs, fn($t) => trim((string)$t['html']) !== ''));
@@ -164,18 +162,20 @@ function home_authors_html(): string
 {
     $authors = home_authors(8);
     $opCat = (int)setting('home_opinion_cat', '0');
-    $op = ($opCat && setting('home_show_opinion', '1') === '1') ? cache_remember('home_opinion_' . $opCat, 300, fn() => public_news(['category_id' => $opCat, 'limit' => 4])) : [];
+    $op = ($opCat && setting('home_show_opinion', '1') === '1')
+        ? cache_remember('home_opinion_' . $opCat, 300, fn() => public_news(['category_id' => $opCat, 'limit' => 4]))
+        : [];
     $showAuth = setting('home_show_authors', '1') === '1' && count($authors) >= 2;
     if (!$showAuth && !$op) {
         return '';
     }
     $h = '<section class="band band-authors"><div class="container">';
     if ($op) {
-        $name = (string)(db_val('SELECT name FROM categories WHERE id = ?', [$opCat]) ?: 'آراء ومقالات');
-        $h .= section_head($name, category_url(['id' => $opCat, 'slug' => (string)db_val('SELECT slug FROM categories WHERE id = ?', [$opCat])]), 'المزيد') . '<div class="op-grid">';
+        $catInfo = cache_remember('home_opinion_cat_' . $opCat, 600, fn() => db_row('SELECT id, name, slug FROM categories WHERE id = ?', [$opCat]) ?: ['id' => $opCat, 'name' => 'آراء ومقالات', 'slug' => '']);
+        $h .= section_head((string)($catInfo['name'] ?: 'آراء ومقالات'), category_url($catInfo), 'المزيد') . '<div class="op-grid">';
         foreach ($op as $n) {
             $nm = (string)($n['author_name'] ?: 'التحرير');
-            $h .= '<a class="op-card" href="' . e(news_url($n)) . '"><span class="op-av" style="' . e(avatar_style($nm)) . '">' . e(mb_substr($nm, 0, 1)) . '</span><span class="op-by">' . e($nm) . '</span><strong>' . e($n['title']) . '</strong></a>';
+            $h .= '<a class="op-card" href="' . e(news_url($n)) . '">' . avatar_html($nm, $n['author_avatar'] ?? null, 'op-av') . '<span class="op-by">' . e($nm) . '</span><strong>' . e($n['title']) . '</strong></a>';
         }
         $h .= '</div>';
     }
@@ -189,11 +189,9 @@ function home_authors_html(): string
     return $h . '</div></section>';
 }
 
-
-/** ينشر الأخبار المجدولة التي حان وقتها (يُستدعى عند الإقلاع بشكل خفيف). */
+/** ينشر الأخبار المجدولة التي حان وقتها (بقفل 60 ثانية دون استعلامات زائدة). */
 function publish_due_news(): void
 {
-    // لا يعمل أكثر من مرة كل 60 ثانية لكل سيرفر (قفل ملف خفيف)
     static $done = false;
     if ($done) {
         return;
@@ -205,45 +203,37 @@ function publish_due_news(): void
     }
     @file_put_contents($lock, (string)time(), LOCK_EX);
 
-    
+    if ((int)setting('schema_version', '1') < 14) {
+        return;
+    }
     try {
-        $rows = db_all(
-            "SELECT id, title, author_id FROM news
-             WHERE status = 'published' AND published_at IS NOT NULL AND published_at <= ? AND published_at > ?
-             LIMIT 20",
-            [now(), date('Y-m-d H:i:s', time() - 86400)]
+        $due = db_all(
+            "SELECT id, title, author_id, scheduled_at FROM news
+             WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ?
+             LIMIT 30",
+            [now()]
         );
-        // الأخبار المجدولة تُحفظ status=published مع published_at مستقبلي — لا حاجة لتحديث status.
-        // نستخدم scheduled_at إن وُجد:
-        if (function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
-            $due = db_all(
-                "SELECT id, title, author_id FROM news
-                 WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ?
-                 LIMIT 30",
-                [now()]
-            );
-            foreach ($due as $r) {
-                db_update('news', [
-                    'status' => 'published',
-                    'published_at' => (string)(db_val('SELECT scheduled_at FROM news WHERE id = ?', [(int)$r['id']]) ?: now()),
-                ], 'id = ?', [(int)$r['id']]);
-                if (function_exists('notify_panel')) {
-                    notify_panel(
-                        'news.published',
-                        'نُشر خبر مجدول: ' . mb_substr((string)$r['title'], 0, 80),
-                        null,
-                        panel_url('news_edit.php?id=' . (int)$r['id']),
-                        (int)($r['author_id'] ?? 0) ?: null,
-                        'editor',
-                        'news',
-                        (int)$r['id']
-                    );
-                }
-                do_action('news_auto_published', (int)$r['id']);
+        foreach ($due as $r) {
+            db_update('news', [
+                'status'       => 'published',
+                'published_at' => (string)($r['scheduled_at'] ?: now()),
+                'scheduled_at' => null,
+            ], 'id = ?', [(int)$r['id']]);
+            if (function_exists('notify_panel')) {
+                notify_panel(
+                    'news.published',
+                    'نُشر خبر مجدول: ' . mb_substr((string)$r['title'], 0, 80),
+                    null,
+                    panel_url('news_edit.php?id=' . (int)$r['id']),
+                    (int)($r['author_id'] ?? 0) ?: null,
+                    'editor',
+                    'news',
+                    (int)$r['id']
+                );
             }
+            do_action('news_auto_published', (int)$r['id']);
         }
     } catch (Throwable $e) {
         error_log('publish_due_news: ' . $e->getMessage());
     }
-
 }

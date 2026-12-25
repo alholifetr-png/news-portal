@@ -2,8 +2,9 @@
 /**
  * ==============================================================
  *  المساعد الذكي الشامل (AI Copilot Pro)
+ *  Version     : 2.0.6
  *  تشغيل المهام الخلفية والمراقبة والتقارير اليومية عبر Cron (CLI فقط)
- *  مثال (كل 30 دقيقة): */30 * * * * php /path/to/news-portal/custom/plugins/ai-copilot/cron.php
+ *  مثال (كل 30 دقيقة): 0,30 * * * * php /path/to/news-portal/custom/plugins/ai-copilot/cron.php
  * ==============================================================
  */
 declare(strict_types=1);

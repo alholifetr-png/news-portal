@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : install/schema_sqlite.sql
 -- Description : هيكل قاعدة بيانات SQLite
--- Version     : 2.0.0 (Hooks API 1)
+-- Version     : 2.0.6 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — SQLite schema (schema_version 12) — بنية فقط بدون بيانات
+-- News Portal — SQLite schema (schema_version 15) — بنية فقط بدون بيانات
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NULL, action VARCHAR(60) NOT NULL, entity VARCHAR(40) NULL, entity_id INT NULL, details VARCHAR(500) NULL, ip VARCHAR(45) NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_activity_created ON activity_log (created_at);
 CREATE INDEX idx_activity_user ON activity_log (user_id);
@@ -32,7 +32,7 @@ CREATE INDEX idx_lc_user ON login_codes (user_id);
 CREATE TABLE media (id INTEGER PRIMARY KEY AUTOINCREMENT, title VARCHAR(190) NOT NULL DEFAULT '', alt VARCHAR(255) NULL, caption VARCHAR(500) NULL, path VARCHAR(255) NOT NULL, thumb_path VARCHAR(255) NOT NULL, width INT NOT NULL DEFAULT 0, height INT NOT NULL DEFAULT 0, size INT NOT NULL DEFAULT 0, mime VARCHAR(60) NOT NULL, album_id INT NULL, uploaded_by INT NULL, is_cover TINYINT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL);
 CREATE INDEX idx_media_album ON media (album_id);
 CREATE INDEX idx_media_created ON media (created_at);
-CREATE TABLE news (id INTEGER PRIMARY KEY AUTOINCREMENT, title VARCHAR(255) NOT NULL, slug VARCHAR(255) NOT NULL DEFAULT '', summary TEXT NULL, body TEXT NULL, category_id INT NULL, cover_id INT NULL, video_id INT NULL, author_id INT NOT NULL, source VARCHAR(190) NULL, status VARCHAR(12) NOT NULL DEFAULT 'draft', is_featured INT NOT NULL DEFAULT 0, is_breaking INT NOT NULL DEFAULT 0, views INT NOT NULL DEFAULT 0, reject_note TEXT NULL, published_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, album_id INT NULL);
+CREATE TABLE news (id INTEGER PRIMARY KEY AUTOINCREMENT, title VARCHAR(255) NOT NULL, slug VARCHAR(255) NOT NULL DEFAULT '', summary TEXT NULL, body TEXT NULL, category_id INT NULL, cover_id INT NULL, video_id INT NULL, author_id INT NOT NULL, source VARCHAR(190) NULL, status VARCHAR(12) NOT NULL DEFAULT 'draft', is_featured INT NOT NULL DEFAULT 0, is_breaking INT NOT NULL DEFAULT 0, views INT NOT NULL DEFAULT 0, reject_note TEXT NULL, published_at DATETIME NULL, scheduled_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, album_id INT NULL);
 CREATE INDEX idx_news_status ON news (status, published_at);
 CREATE INDEX idx_news_category ON news (category_id);
 CREATE INDEX idx_news_author ON news (author_id);
@@ -51,7 +51,7 @@ CREATE INDEX idx_pr_tok ON password_resets (token_hash);
 CREATE INDEX idx_pr_user ON password_resets (user_id);
 CREATE TABLE settings (skey VARCHAR(100) PRIMARY KEY, svalue TEXT NULL);
 CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(80) NOT NULL, slug VARCHAR(90) NOT NULL UNIQUE, created_at DATETIME NOT NULL);
-CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(120) NOT NULL, username VARCHAR(60) NOT NULL, email VARCHAR(190) NOT NULL, password_hash VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL DEFAULT 'reporter', is_active INT NOT NULL DEFAULT 1, last_login_at DATETIME NULL, created_at DATETIME NOT NULL, job_title VARCHAR(120) NULL, bio TEXT NULL, email_verified_at DATETIME NULL, google_id VARCHAR(64) NULL, avatar_path VARCHAR(255) NULL);
+CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(120) NOT NULL, username VARCHAR(60) NOT NULL, email VARCHAR(190) NOT NULL, password_hash VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL DEFAULT 'reporter', is_active INT NOT NULL DEFAULT 1, last_login_at DATETIME NULL, created_at DATETIME NOT NULL, job_title VARCHAR(120) NULL, bio TEXT NULL, email_verified_at DATETIME NULL, google_id VARCHAR(64) NULL, avatar_path VARCHAR(255) NULL, totp_secret VARCHAR(64) NULL, totp_enabled INT NOT NULL DEFAULT 0);
 CREATE INDEX idx_users_google ON users (google_id);
 CREATE UNIQUE INDEX uq_users_username ON users (username);
 CREATE UNIQUE INDEX uq_users_email ON users (email);

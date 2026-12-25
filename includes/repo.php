@@ -5,19 +5,19 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
-defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
+defined('APP_ROOT') || exit;
 
 function news_base_sql(): string
 {
     return 'SELECT n.*, c.name AS category_name, c.slug AS category_slug, c.color AS category_color,
                    m.path AS cover_path, m.thumb_path AS cover_thumb, m.width AS cover_w, m.height AS cover_h,
-                   u.name AS author_name, u.job_title AS author_title, u.bio AS author_bio, u.role AS author_role
+                   u.name AS author_name, u.job_title AS author_title, u.bio AS author_bio, u.role AS author_role, u.avatar_path AS author_avatar
             FROM news n
             LEFT JOIN categories c ON c.id = n.category_id
             LEFT JOIN media m ON m.id = n.cover_id
@@ -88,7 +88,6 @@ function public_news_where(array $o): array
             array_push($p, $like, $like, $like);
         }
     }
-    // للإضافات: عدّل [شرط SQL, معاملات] (استخدم معاملات مرتبطة ? فقط)
     return apply_filters('public_news_where', [implode(' AND ', $w), $p], $o);
 }
 

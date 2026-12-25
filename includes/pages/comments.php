@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/comments.php
  *  Description : صفحة إشراف التعليقات (قبول/رفض/حذف) للمدير والمحرر
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -102,7 +102,7 @@ panel_begin('التعليقات', 'comments');
       <a class="tab <?= $status === $k ? 'is-active' : '' ?>" href="?<?= e(http_build_query($qs)) ?>"><?= e($lbl) ?><?= $k !== 'all' ? ' (' . (int)$counts[$k] . ')' : '' ?></a>
     <?php endforeach; ?>
   </div>
-  <a class="btn btn-soft" href="<?= e(panel_url(PANEL === 'admin' ? 'settings.php#members' : 'comments.php')) ?>"><?= icon('settings', 17) ?> <?= PANEL === 'admin' ? 'إعدادات التعليقات' : 'النمط: ' . e(['off' => 'نشر فوري', 'new' => 'موافقة الأعضاء الجدد', 'all' => 'موافقة على الكل'][comment_moderation_mode()]) ?></a>
+  <a class="btn btn-soft" href="<?= e(panel_url(PANEL === 'admin' ? 'settings.php?tab=members#members' : 'comments.php')) ?>"><?= icon('settings', 17) ?> <?= PANEL === 'admin' ? 'إعدادات التعليقات' : 'النمط: ' . e(['off' => 'نشر فوري', 'new' => 'موافقة الأعضاء الجدد', 'all' => 'موافقة على الكل'][comment_moderation_mode()]) ?></a>
 </div>
 
 <form class="filters" method="get">

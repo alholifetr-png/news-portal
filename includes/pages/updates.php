@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/updates.php
  *  Description : صفحة التحديثات والنسخ الاحتياطي وحماية التخصيصات
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -253,19 +253,19 @@ panel_begin('التحديثات والنسخ الاحتياطي', 'updates');
       <?php if (!empty($info['has_update'])): ?>
         <div class="flash flash-warn" style="margin-bottom:14px">
           <?= icon('bolt', 18) ?>
-          <span>يتوفر إصدار جديد: <strong><?= e($info['tag']) ?></strong> (الحالي: v<?= e(APP_VERSION) ?>)</span>
+          <span>يتوفر إصدار جديد: <strong><?= e($info['tag'] ?? '') ?></strong> (الحالي: v<?= e(APP_VERSION) ?>)</span>
         </div>
         <?php if (!empty($info['notes'])): ?>
           <p class="hint" style="white-space:pre-line;margin-bottom:14px"><?= e(str_limit((string)$info['notes'], 500)) ?></p>
         <?php endif; ?>
         <div class="btn-row">
           <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="update_github">
-            <button class="btn btn-primary" type="submit" data-confirm="سيتم أخذ نسخة احتياطية كاملة (ملفات + قاعدة بيانات) ثم التحديث إلى <?= e($info['tag']) ?>. متابعة؟"><?= icon('download', 17) ?> تحديث تلقائي الآن</button>
+            <button class="btn btn-primary" type="submit" data-confirm="سيتم أخذ نسخة احتياطية كاملة (ملفات + قاعدة بيانات) ثم التحديث إلى <?= e($info['tag'] ?? '') ?>. متابعة؟"><?= icon('download', 17) ?> تحديث تلقائي الآن</button>
           </form>
           <?php if (!empty($info['html_url'])): ?><a class="btn btn-ghost" href="<?= e($info['html_url']) ?>" target="_blank" rel="noopener">عرض في GitHub</a><?php endif; ?>
         </div>
       <?php else: ?>
-        <div class="flash flash-success" style="margin-bottom:14px"><?= icon('check', 18) ?><span>أنت على أحدث إصدار متوفر (<?= e($info['tag']) ?>).</span></div>
+        <div class="flash flash-success" style="margin-bottom:14px"><?= icon('check', 18) ?><span>أنت على أحدث إصدار متوفر (<?= e($info['tag'] ?? '') ?>).</span></div>
       <?php endif; ?>
     <?php elseif ($info && empty($info['ok'])): ?>
       <div class="flash flash-error" style="margin-bottom:14px"><?= icon('alert', 18) ?><span><?= e($info['error']) ?></span></div>

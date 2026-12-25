@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -255,27 +255,70 @@ function setting(string $key, $default = null)
 
 function set_setting(string $key, string $value): void
 {
+    if (isset($GLOBALS['__settings_batch']) && is_array($GLOBALS['__settings_batch'])) {
+        $GLOBALS['__settings_batch'][(string)$key] = (string)$value;
+        return;
+    }
     set_settings([$key => $value]);
 }
 
+function settings_begin_batch(): void
+{
+    $GLOBALS['__settings_batch'] = [];
+}
+
+function settings_end_batch(): void
+{
+    if (!isset($GLOBALS['__settings_batch']) || !is_array($GLOBALS['__settings_batch'])) {
+        return;
+    }
+    $pairs = $GLOBALS['__settings_batch'];
+    unset($GLOBALS['__settings_batch']);
+    if ($pairs !== []) {
+        set_settings($pairs, true);
+    }
+}
+
 /**
- * حفظ إعدادات متعددة: كتابة مباشرة بدون cache_flush لكل صف، ثم تحديث كاش الذاكرة مرة واحدة.
+ * حفظ إعدادات متعددة داخل معاملة واحدة (Transaction) للسرعة ومنع تضارب الذاكرة المؤقتة.
  */
-function set_settings(array $pairs): void
+function set_settings(array $pairs, bool $reloadCache = true): void
 {
     if ($pairs === []) {
         return;
     }
-    $all = settings_all();
-    foreach ($pairs as $key => $value) {
-        $key = (string)$key;
-        $value = (string)$value;
-        if (array_key_exists($key, $all)) {
-            dbq('UPDATE settings SET svalue = ? WHERE skey = ?', [$value, $key]);
-        } else {
-            dbq('INSERT INTO settings (skey, svalue) VALUES (?, ?)', [$key, $value]);
-        }
+    $pdo = db();
+    $known = settings_all();
+    $ownTx = count($pairs) > 1 && !$pdo->inTransaction();
+    if ($ownTx) {
+        $pdo->beginTransaction();
     }
-    settings_all(true);
-    // لا نفرغ كل كاش الصفحات هنا — يُستدعى cache_flush يدوياً عند الحاجة (مثل أقسام الرئيسية)
+    try {
+        $stUpd = $pdo->prepare('UPDATE settings SET svalue = ? WHERE skey = ?');
+        $stIns = $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?)');
+        foreach ($pairs as $key => $value) {
+            $key = (string)$key;
+            $value = (string)$value;
+            if (array_key_exists($key, $known)) {
+                $stUpd->execute([$value, $key]);
+            } else {
+                try {
+                    $stIns->execute([$key, $value]);
+                } catch (PDOException $e) {
+                    $stUpd->execute([$value, $key]);
+                }
+            }
+        }
+        if ($ownTx) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($ownTx && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    if ($reloadCache) {
+        settings_all(true);
+    }
 }

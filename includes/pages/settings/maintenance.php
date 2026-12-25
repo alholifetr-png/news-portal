@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/maintenance.php
  *  Description : إعدادات: الصيانة
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -24,9 +24,11 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
   </div>
 </section>
 
+<?php if ($hasDemo): ?>
 <section class="panel-card danger-zone" data-stab="maintenance"<?= $stHide('maintenance') ?>>
   <div class="card-head"><h3>المحتوى التجريبي</h3></div>
   <p>أُضيف محتوى تجريبي أثناء التثبيت (أخبار وصور وألبومات). احذفه قبل الإطلاق الفعلي للموقع.</p>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="delete_demo">
     <button class="btn btn-danger" type="submit" data-confirm="سيتم حذف الأخبار والصور والألبومات التجريبية فقط. متابعة؟"><?= icon('trash', 17) ?> حذف المحتوى التجريبي</button></form>
 </section>
+<?php endif; ?>

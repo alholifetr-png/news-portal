@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 1.9.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -44,231 +44,234 @@ $adSlots = [
 ];
 
 $settingsTabs = settings_tabs();
-$tab = get_str('tab', 'general');
+$tab = is_post() ? post_str('active_tab', get_str('tab', 'general')) : get_str('tab', 'general');
 if (!isset($settingsTabs[$tab])) {
     $tab = 'general';
 }
-$tabUrl = panel_url('settings.php') . ($tab === 'general' ? '' : '?tab=' . $tab);
+$tabUrl = panel_url('settings.php') . ($tab === 'general' ? '' : '?tab=' . rawurlencode($tab));
 $stHide = fn(string $g): string => $g === $tab ? '' : ' hidden';
 
 $action = panel_post_action();
 if ($action === 'save') {
-    $text = ['site_name' => 120, 'site_tagline' => 160, 'site_description' => 300, 'footer_about' => 400, 'footer_text' => 200, 'contact_email' => 160];
-    foreach ($text as $k => $max) {
-        set_setting($k, mb_substr(post_str($k), 0, $max));
-    }
-    $siteUrl = rtrim(post_str('site_url'), '/');
-    set_setting('site_url', preg_match('~^https?://[^\s/]+(/[^\s]*)?$~i', $siteUrl) ? $siteUrl : '');
-
-    $pCol = post_str('primary_color', '#006838');
-    $aCol = post_str('accent_color', '#c8a24a');
-    set_setting('primary_color', preg_match('/^#[0-9a-fA-F]{6}$/', $pCol) ? $pCol : '#006838');
-    set_setting('accent_color', preg_match('/^#[0-9a-fA-F]{6}$/', $aCol) ? $aCol : '#c8a24a');
-
-    /* ---------- الشعار (رفع مباشر أو رابط/مسار) + الشعار البديل للخلفية الداكنة ---------- */
     $logoErrors = [];
-    foreach (['site_logo' => 'logo_file', 'site_logo_dark' => 'logo_dark_file'] as $lk => $fk) {
-        $val = ltrim(post_str($lk), '/');
-        if (isset($_POST['remove_' . $lk])) {
-            $val = '';
+    $r2Errors = [];
+    $r2Want = isset($_POST['r2_enabled']);
+
+    settings_begin_batch();
+    try {
+        $text = ['site_name' => 120, 'site_tagline' => 160, 'site_description' => 300, 'footer_about' => 400, 'footer_text' => 200, 'contact_email' => 160];
+        foreach ($text as $k => $max) {
+            set_setting($k, mb_substr(post_str($k), 0, $max));
         }
-        if (!preg_match('~^https?://~i', $val) && !($val === '' || (strpos($val, '..') === false && preg_match('~^(r2:)?[A-Za-z0-9_.\-/]+\.(png|jpe?g|webp|svg|gif)$~i', $val)))) {
-            $val = '';
-        }
-        $f = $_FILES[$fk] ?? null;
-        if (is_array($f) && (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            try {
-                $up = save_uploaded_image($f);
-                if (!empty($up['thumb'])) {
-                    delete_upload((string)$up['thumb']);
+        $siteUrl = rtrim(post_str('site_url'), '/');
+        set_setting('site_url', preg_match('~^https?://[^\s/]+(/[^\s]*)?$~i', $siteUrl) ? $siteUrl : '');
+
+        $pCol = post_str('primary_color', '#006838');
+        $aCol = post_str('accent_color', '#c8a24a');
+        set_setting('primary_color', preg_match('/^#[0-9a-fA-F]{6}$/', $pCol) ? $pCol : '#006838');
+        set_setting('accent_color', preg_match('/^#[0-9a-fA-F]{6}$/', $aCol) ? $aCol : '#c8a24a');
+
+        /* ---------- الشعار (رفع مباشر أو رابط/مسار) + الشعار البديل للخلفية الداكنة ---------- */
+        foreach (['site_logo' => 'logo_file', 'site_logo_dark' => 'logo_dark_file'] as $lk => $fk) {
+            $val = ltrim(post_str($lk), '/');
+            if (isset($_POST['remove_' . $lk])) {
+                $val = '';
+            }
+            if (!preg_match('~^https?://~i', $val) && !($val === '' || (strpos($val, '..') === false && preg_match('~^(r2:)?[A-Za-z0-9_.\-/]+\.(png|jpe?g|webp|svg|gif)$~i', $val)))) {
+                $val = '';
+            }
+            $f = $_FILES[$fk] ?? null;
+            if (is_array($f) && (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                try {
+                    $up = save_uploaded_image($f);
+                    if (!empty($up['thumb'])) {
+                        delete_upload((string)$up['thumb']);
+                    }
+                    $p = (string)$up['path'];
+                    $val = is_r2_path($p) ? $p : 'uploads/' . ltrim($p, '/');
+                } catch (Throwable $ex) {
+                    $logoErrors[] = ($lk === 'site_logo' ? 'الشعار' : 'الشعار البديل') . ': ' . $ex->getMessage();
                 }
-                $p = (string)$up['path'];
-                $val = is_r2_path($p) ? $p : 'uploads/' . ltrim($p, '/');
-            } catch (Throwable $ex) {
-                $logoErrors[] = ($lk === 'site_logo' ? 'الشعار' : 'الشعار البديل') . ': ' . $ex->getMessage();
+            }
+            set_setting($lk, mb_substr($val, 0, 255));
+        }
+        foreach (logo_choices() as $ck => $allowed) {
+            $cv = post_str($ck, $allowed[0]);
+            set_setting($ck, in_array($cv, $allowed, true) ? $cv : $allowed[0]);
+        }
+
+        foreach (array_keys($socialFields) as $s) {
+            $v = post_str('social_' . $s);
+            set_setting('social_' . $s, preg_match('~^https?://~i', $v) ? mb_substr($v, 0, 250) : '');
+        }
+        set_setting('per_page', (string)min(48, max(6, post_int('per_page', 12))));
+        set_setting('max_image_mb', (string)min(30, max(1, post_int('max_image_mb', 8))));
+        set_setting('max_video_mb', (string)min(2000, max(5, post_int('max_video_mb', 200))));
+        set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
+
+        $lm = post_str('login_mode', 'password');
+        set_setting('login_mode', in_array($lm, ['otp_2fa', 'totp_2fa'], true) ? $lm : 'password');
+        $mf = post_str('mail_from');
+        set_setting('mail_from', filter_var($mf, FILTER_VALIDATE_EMAIL) ? $mf : '');
+        set_setting('smtp_host', mb_substr(post_str('smtp_host'), 0, 150));
+        set_setting('smtp_port', (string)min(65535, max(1, post_int('smtp_port', 587))));
+        set_setting('smtp_user', mb_substr(post_str('smtp_user'), 0, 150));
+        if (isset($_POST['smtp_pass']) && (string)$_POST['smtp_pass'] !== '') {
+            set_setting('smtp_pass', (string)$_POST['smtp_pass']);
+        } elseif (post_str('smtp_host') === '') {
+            set_setting('smtp_pass', '');
+        }
+
+        /* ---------- الوضع الليلي ---------- */
+        set_setting('night_mode_site', isset($_POST['night_mode_site']) ? '1' : '0');
+        set_setting('night_mode_panel', isset($_POST['night_mode_panel']) ? '1' : '0');
+
+        /* ---------- مخصّص الصفحة الرئيسية ---------- */
+        if (isset($_POST['hs_present'])) {
+            $rows = [];
+            $tplKeys = array_keys(home_templates());
+            foreach (array_filter(all_categories(), fn($c) => empty($c['link_url'])) as $c) {
+                $cid = (int)$c['id'];
+                $t = (string)($_POST['hs_tpl'][$cid] ?? 'split');
+                $rows[] = ['c' => $cid, 't' => in_array($t, $tplKeys, true) ? $t : 'split', 's' => isset($_POST['hs_show'][$cid]) ? 1 : 0, 'o' => (int)($_POST['hs_order'][$cid] ?? 99)];
+            }
+            usort($rows, fn($a, $b) => $a['o'] <=> $b['o']);
+            set_setting('home_sections', json_encode(array_map(fn($r) => ['c' => $r['c'], 't' => $r['t'], 's' => $r['s']], $rows), JSON_UNESCAPED_UNICODE));
+            set_setting('home_show_authors', isset($_POST['home_show_authors']) ? '1' : '0');
+            set_setting('home_show_opinion', isset($_POST['home_show_opinion']) ? '1' : '0');
+            set_setting('home_opinion_cat', (string)max(0, (int)($_POST['home_opinion_cat'] ?? 0)));
+            set_setting('nav_more_after', (string)max(0, min(30, (int)post_str('nav_more_after', '7'))));
+            $ts = (string)($_POST['ticker_style'] ?? 'scroll');
+            set_setting('ticker_style', in_array($ts, ['scroll', 'rotate', 'off'], true) ? $ts : 'scroll');
+            set_setting('live_search', isset($_POST['live_search']) ? '1' : '0');
+        }
+
+        set_setting('newsletter_enabled', isset($_POST['newsletter_enabled']) ? '1' : '0');
+        set_setting('newsletter_intro', mb_substr(post_str('newsletter_intro'), 0, 200));
+        set_setting('newsletter_batch', (string)max(5, min(100, (int)post_str('newsletter_batch', '40'))));
+        set_setting('breaking_alerts', isset($_POST['breaking_alerts']) ? '1' : '0');
+        set_setting('breaking_poll', (string)max(30, min(600, (int)post_str('breaking_poll', '60'))));
+
+        /* ---------- الذكاء الاصطناعي ---------- */
+        set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
+        $aiProv = post_str('ai_provider');
+        set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'gemini');
+        foreach (['ai_gemini_key', 'ai_groq_key', 'ai_openai_key', 'ai_api_key'] as $kName) {
+            $kNew = trim((string)($_POST[$kName] ?? ''));
+            if (isset($_POST[$kName . '_remove'])) {
+                set_setting($kName, '');
+            } elseif ($kNew !== '' && preg_match('/^[A-Za-z0-9_.\-]{20,300}$/', $kNew)) {
+                set_setting($kName, $kNew);
+            } elseif ($kNew !== '') {
+                flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
             }
         }
-        set_setting($lk, mb_substr($val, 0, 255));
-    }
-    foreach (logo_choices() as $ck => $allowed) {
-        $cv = post_str($ck, $allowed[0]);
-        set_setting($ck, in_array($cv, $allowed, true) ? $cv : $allowed[0]);
-    }
+        $mGem = post_str('ai_model_gemini');
+        set_setting('ai_model_gemini', isset(AI_MODELS_BY_PROVIDER['gemini'][$mGem]) ? $mGem : 'gemini-3.8-flash');
+        $mG = post_str('ai_model_groq');
+        set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'openai/gpt-oss-120b');
+        $mO = post_str('ai_model_openai');
+        set_setting('ai_model_openai', isset(AI_MODELS_BY_PROVIDER['openai'][$mO]) ? $mO : 'gpt-4o-mini');
+        $mA = post_str('ai_model');
+        set_setting('ai_model', isset(AI_MODELS_BY_PROVIDER['anthropic'][$mA]) ? $mA : 'claude-haiku-5-5');
 
-    foreach (array_keys($socialFields) as $s) {
-        $v = post_str('social_' . $s);
-        set_setting('social_' . $s, preg_match('~^https?://~i', $v) ? mb_substr($v, 0, 250) : '');
-    }
-    set_setting('per_page', (string)min(48, max(6, post_int('per_page', 12))));
-    set_setting('max_image_mb', (string)min(30, max(1, post_int('max_image_mb', 8))));
-    set_setting('max_video_mb', (string)min(2000, max(5, post_int('max_video_mb', 200))));
-    set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
+        set_setting('ai_reader_summary', isset($_POST['ai_reader_summary']) ? '1' : '0');
+        set_setting('ai_reader_translate', isset($_POST['ai_reader_translate']) ? '1' : '0');
+        $aiLangs = array_values(array_filter((array)($_POST['ai_langs'] ?? []), fn($c) => is_string($c) && isset(ai_languages()[$c])));
+        set_setting('ai_langs', implode(',', $aiLangs ?: ['en']));
+        set_setting('ai_daily_limit', (string)min(100000, max(10, post_int('ai_daily_limit', 300))));
+        set_setting('ai_ip_limit', (string)min(200, max(3, post_int('ai_ip_limit', 12))));
 
-    $lm = post_str('login_mode', 'password');
-    set_setting('login_mode', in_array($lm, ['otp_2fa', 'totp_2fa'], true) ? $lm : 'password');
-    $mf = post_str('mail_from');
-    set_setting('mail_from', filter_var($mf, FILTER_VALIDATE_EMAIL) ? $mf : '');
-    set_setting('smtp_host', mb_substr(post_str('smtp_host'), 0, 150));
-    set_setting('smtp_port', (string)min(65535, max(1, post_int('smtp_port', 587))));
-    set_setting('smtp_user', mb_substr(post_str('smtp_user'), 0, 150));
-    if (isset($_POST['smtp_pass']) && (string)$_POST['smtp_pass'] !== '') {
-        set_setting('smtp_pass', (string)$_POST['smtp_pass']);
-    } elseif (post_str('smtp_host') === '') {
-        set_setting('smtp_pass', '');
-    }
-
-    /* ---------- الوضع الليلي ---------- */
-    set_setting('night_mode_site', isset($_POST['night_mode_site']) ? '1' : '0');
-    set_setting('night_mode_panel', isset($_POST['night_mode_panel']) ? '1' : '0');
-
-    /* ---------- مخصّص الصفحة الرئيسية ---------- */
-    if (isset($_POST['hs_present'])) {
-        $rows = [];
-        $tplKeys = array_keys(home_templates());
-        foreach (array_filter(all_categories(), fn($c) => empty($c['link_url'])) as $c) {
-            $cid = (int)$c['id'];
-            $t = (string)($_POST['hs_tpl'][$cid] ?? 'split');
-            $rows[] = ['c' => $cid, 't' => in_array($t, $tplKeys, true) ? $t : 'split', 's' => isset($_POST['hs_show'][$cid]) ? 1 : 0, 'o' => (int)($_POST['hs_order'][$cid] ?? 99)];
+        set_setting('tts_enabled', isset($_POST['tts_enabled']) ? '1' : '0');
+        set_setting('members_register', isset($_POST['members_register']) ? '1' : '0');
+        set_setting('members_verify_email', isset($_POST['members_verify_email']) ? '1' : '0');
+        foreach (['comments_news', 'comments_media', 'comments_video'] as $ck) {
+            set_setting($ck, isset($_POST[$ck]) ? '1' : '0');
         }
-        usort($rows, fn($a, $b) => $a['o'] <=> $b['o']);
-        set_setting('home_sections', json_encode(array_map(fn($r) => ['c' => $r['c'], 't' => $r['t'], 's' => $r['s']], $rows), JSON_UNESCAPED_UNICODE));
-        set_setting('home_show_authors', isset($_POST['home_show_authors']) ? '1' : '0');
-        set_setting('home_show_opinion', isset($_POST['home_show_opinion']) ? '1' : '0');
-        set_setting('home_opinion_cat', (string)max(0, (int)($_POST['home_opinion_cat'] ?? 0)));
-        set_setting('nav_more_after', (string)max(0, min(30, (int)post_str('nav_more_after', '7'))));
-        $ts = (string)($_POST['ticker_style'] ?? 'scroll');
-        set_setting('ticker_style', in_array($ts, ['scroll', 'rotate', 'off'], true) ? $ts : 'scroll');
-        set_setting('live_search', isset($_POST['live_search']) ? '1' : '0');
-        cache_flush();
-    }
-
-    set_setting('newsletter_enabled', isset($_POST['newsletter_enabled']) ? '1' : '0');
-    set_setting('newsletter_intro', mb_substr(post_str('newsletter_intro'), 0, 200));
-    set_setting('newsletter_batch', (string)max(5, min(100, (int)post_str('newsletter_batch', '40'))));
-    set_setting('breaking_alerts', isset($_POST['breaking_alerts']) ? '1' : '0');
-    set_setting('breaking_poll', (string)max(30, min(600, (int)post_str('breaking_poll', '60'))));
-
-    /* ---------- الذكاء الاصطناعي (Google Gemini / Groq / OpenAI / Anthropic) ---------- */
-    set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
-    $aiProv = post_str('ai_provider');
-    set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'gemini');
-    foreach (['ai_gemini_key', 'ai_groq_key', 'ai_openai_key', 'ai_api_key'] as $kName) {
-        $kNew = trim((string)($_POST[$kName] ?? ''));
-        if (isset($_POST[$kName . '_remove'])) {
-            set_setting($kName, '');
-        } elseif ($kNew !== '' && preg_match('/^[A-Za-z0-9_.\-]{20,300}$/', $kNew)) {
-            set_setting($kName, $kNew);
-        } elseif ($kNew !== '') {
-            flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
+        set_setting('google_login', isset($_POST['google_login']) ? '1' : '0');
+        set_setting('google_client_id', mb_substr(post_str('google_client_id'), 0, 200));
+        if (post_str('google_client_secret') !== '') {
+            set_setting('google_client_secret', mb_substr(post_str('google_client_secret'), 0, 200));
         }
-    }
-    $mGem = post_str('ai_model_gemini');
-    set_setting('ai_model_gemini', isset(AI_MODELS_BY_PROVIDER['gemini'][$mGem]) ? $mGem : 'gemini-3.8-flash');
-    $mG = post_str('ai_model_groq');
-    set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'openai/gpt-oss-120b');
-    $mO = post_str('ai_model_openai');
-    set_setting('ai_model_openai', isset(AI_MODELS_BY_PROVIDER['openai'][$mO]) ? $mO : 'gpt-4o-mini');
-    $mA = post_str('ai_model');
-    set_setting('ai_model', isset(AI_MODELS_BY_PROVIDER['anthropic'][$mA]) ? $mA : 'claude-haiku-5-5');
+        $cm = post_str('comments_moderation', 'all');
+        set_setting('comments_moderation', in_array($cm, ['off', 'new', 'all'], true) ? $cm : 'all');
 
-    set_setting('ai_reader_summary', isset($_POST['ai_reader_summary']) ? '1' : '0');
-    set_setting('ai_reader_translate', isset($_POST['ai_reader_translate']) ? '1' : '0');
-    $aiLangs = array_values(array_filter((array)($_POST['ai_langs'] ?? []), fn($c) => is_string($c) && isset(ai_languages()[$c])));
-    set_setting('ai_langs', implode(',', $aiLangs ?: ['en']));
-    set_setting('ai_daily_limit', (string)min(100000, max(10, post_int('ai_daily_limit', 300))));
-    set_setting('ai_ip_limit', (string)min(200, max(3, post_int('ai_ip_limit', 12))));
+        $osId = post_str('onesignal_app_id');
+        set_setting('onesignal_app_id', preg_match('/^[0-9a-f\-]{36}$/i', $osId) ? $osId : '');
+
+        set_setting('ads_enabled', isset($_POST['ads_enabled']) ? '1' : '0');
+        foreach (array_keys($adSlots) as $ak) {
+            set_setting($ak, trim((string)($_POST[$ak] ?? '')));
+            set_setting($ak . '_on', isset($_POST[$ak . '_on']) ? '1' : '0');
+        }
+
+        /* ---------- Cloudflare R2 (اختياري) ---------- */
+        $r2Media = isset($_POST['r2_media']);
+        $r2Backup = isset($_POST['r2_backup']);
+        $acct = strtolower(post_str('r2_account_id'));
+        $acct = preg_match('/^[0-9a-f]{32}$/', $acct) ? $acct : '';
+        $ak = post_str('r2_access_key');
+        $ak = preg_match('/^[A-Za-z0-9_\-]{16,128}$/', $ak) ? $ak : '';
+        $skNew = post_str('r2_secret_key');
+        $skNew = preg_match('~^[A-Za-z0-9_\-/+=]{16,200}$~', $skNew) ? $skNew : '';
+        $bucketRe = '/^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$/';
+        $b1 = post_str('r2_bucket');
+        $b1 = preg_match($bucketRe, $b1) ? $b1 : '';
+        $b2 = post_str('r2_backup_bucket');
+        $b2 = preg_match($bucketRe, $b2) ? $b2 : '';
+        $pub = rtrim(post_str('r2_public_url'), '/');
+        $pub = preg_match('~^https://[^\s/?#]+(/[^\s?#]*)?$~i', $pub) ? $pub : '';
+        $pre = trim(str_replace('\\', '/', post_str('r2_prefix')), '/ ');
+        $pre = ($pre !== '' && preg_match('~^[A-Za-z0-9._\-/]{1,60}$~', $pre) && strpos($pre, '..') === false) ? $pre : '';
+        $juri = post_str('r2_jurisdiction');
+        $keep = (string)min(365, max(1, post_int('r2_backup_keep', 7)));
+        $every = (string)min(90, max(1, post_int('r2_backup_interval', 1)));
+
+        set_setting('r2_account_id', $acct);
+        set_setting('r2_access_key', $ak);
+        if ($skNew !== '') {
+            set_setting('r2_secret_key', $skNew);
+        }
+        set_setting('r2_jurisdiction', in_array($juri, ['eu', 'fedramp'], true) ? $juri : '');
+        set_setting('r2_bucket', $b1);
+        set_setting('r2_public_url', $pub);
+        set_setting('r2_prefix', $pre);
+        set_setting('r2_backup_bucket', $b2);
+        set_setting('r2_backup_keep', $keep);
+        set_setting('r2_backup_interval', $every);
+        set_setting('r2_media', $r2Media ? '1' : '0');
+        set_setting('r2_backup', $r2Backup ? '1' : '0');
+        set_setting('r2_delete_local', isset($_POST['r2_delete_local']) ? '1' : '0');
+        set_setting('r2_backup_delete_local', isset($_POST['r2_backup_delete_local']) ? '1' : '0');
+
+        if ($r2Want) {
+            $haveSecret = $skNew !== '' || trim((string)setting('r2_secret_key', '')) !== '';
+            if ($acct === '' || $ak === '' || !$haveSecret) {
+                $r2Errors[] = 'أكمل Account ID و Access Key ID و Secret Access Key بصيغة صحيحة.';
+            }
+            if (!$r2Media && !$r2Backup) {
+                $r2Errors[] = 'اختر ما تريد ربطه: الصور والفيديو و/أو النسخ الاحتياطي.';
+            }
+            if ($r2Media && ($b1 === '' || $pub === '')) {
+                $r2Errors[] = 'لرفع الوسائط أدخل اسم الحاوية (Bucket) صحيحاً ورابطها العام بصيغة https://.';
+            }
+            if ($r2Backup && $b2 === '') {
+                $r2Errors[] = 'للنسخ الاحتياطي أدخل اسم حاوية صحيحاً (يُفضّل أن تكون خاصة).';
+            }
+            if ($r2Media && $r2Backup && $b1 !== '' && $b1 === $b2) {
+                $r2Errors[] = 'حاوية النسخ الاحتياطي يجب أن تكون منفصلة عن حاوية الوسائط العامة، لأن النسخ تحوي بيانات الموقع الحساسة.';
+            }
+        }
+        set_setting('r2_enabled', ($r2Want && !$r2Errors) ? '1' : '0');
+    } finally {
+        settings_end_batch();
+    }
+
     if (ai_enabled() && !is_dir(ai_dir())) {
         @mkdir(ai_dir(), 0755, true);
     }
-
-    set_setting('tts_enabled', isset($_POST['tts_enabled']) ? '1' : '0');
-    set_setting('members_register', isset($_POST['members_register']) ? '1' : '0');
-    set_setting('members_verify_email', isset($_POST['members_verify_email']) ? '1' : '0');
-    foreach (['comments_news', 'comments_media', 'comments_video'] as $ck) {
-        set_setting($ck, isset($_POST[$ck]) ? '1' : '0');
-    }
-    set_setting('google_login', isset($_POST['google_login']) ? '1' : '0');
-    set_setting('google_client_id', mb_substr(post_str('google_client_id'), 0, 200));
-    if (post_str('google_client_secret') !== '') {
-        set_setting('google_client_secret', mb_substr(post_str('google_client_secret'), 0, 200));
-    }
-    $cm = post_str('comments_moderation', 'all');
-    set_setting('comments_moderation', in_array($cm, ['off', 'new', 'all'], true) ? $cm : 'all');
-
-    $osId = post_str('onesignal_app_id');
-    set_setting('onesignal_app_id', preg_match('/^[0-9a-f\-]{36}$/i', $osId) ? $osId : '');
-
-    set_setting('ads_enabled', isset($_POST['ads_enabled']) ? '1' : '0');
-    foreach (array_keys($adSlots) as $ak) {
-        set_setting($ak, trim((string)($_POST[$ak] ?? '')));
-        set_setting($ak . '_on', isset($_POST[$ak . '_on']) ? '1' : '0');
-    }
-
-    /* ---------- Cloudflare R2 (اختياري) ---------- */
-    $r2Errors = [];
-    $r2Want = isset($_POST['r2_enabled']);
-    $r2Media = isset($_POST['r2_media']);
-    $r2Backup = isset($_POST['r2_backup']);
-    $acct = strtolower(post_str('r2_account_id'));
-    $acct = preg_match('/^[0-9a-f]{32}$/', $acct) ? $acct : '';
-    $ak = post_str('r2_access_key');
-    $ak = preg_match('/^[A-Za-z0-9_\-]{16,128}$/', $ak) ? $ak : '';
-    $skNew = post_str('r2_secret_key');
-    $skNew = preg_match('~^[A-Za-z0-9_\-/+=]{16,200}$~', $skNew) ? $skNew : '';
-    $bucketRe = '/^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$/';
-    $b1 = post_str('r2_bucket');
-    $b1 = preg_match($bucketRe, $b1) ? $b1 : '';
-    $b2 = post_str('r2_backup_bucket');
-    $b2 = preg_match($bucketRe, $b2) ? $b2 : '';
-    $pub = rtrim(post_str('r2_public_url'), '/');
-    $pub = preg_match('~^https://[^\s/?#]+(/[^\s?#]*)?$~i', $pub) ? $pub : '';
-    $pre = trim(str_replace('\\', '/', post_str('r2_prefix')), '/ ');
-    $pre = ($pre !== '' && preg_match('~^[A-Za-z0-9._\-/]{1,60}$~', $pre) && strpos($pre, '..') === false) ? $pre : '';
-    $juri = post_str('r2_jurisdiction');
-    $keep = (string)min(365, max(1, post_int('r2_backup_keep', 7)));
-    $every = (string)min(90, max(1, post_int('r2_backup_interval', 1)));
-
-    set_setting('r2_account_id', $acct);
-    set_setting('r2_access_key', $ak);
-    if ($skNew !== '') {
-        set_setting('r2_secret_key', $skNew);
-    }
-    set_setting('r2_jurisdiction', in_array($juri, ['eu', 'fedramp'], true) ? $juri : '');
-    set_setting('r2_bucket', $b1);
-    set_setting('r2_public_url', $pub);
-    set_setting('r2_prefix', $pre);
-    set_setting('r2_backup_bucket', $b2);
-    set_setting('r2_backup_keep', $keep);
-    set_setting('r2_backup_interval', $every);
-    set_setting('r2_media', $r2Media ? '1' : '0');
-    set_setting('r2_backup', $r2Backup ? '1' : '0');
-    set_setting('r2_delete_local', isset($_POST['r2_delete_local']) ? '1' : '0');
-    set_setting('r2_backup_delete_local', isset($_POST['r2_backup_delete_local']) ? '1' : '0');
-
-    if ($r2Want) {
-        $haveSecret = $skNew !== '' || trim((string)setting('r2_secret_key', '')) !== '';
-        if ($acct === '' || $ak === '' || !$haveSecret) {
-            $r2Errors[] = 'أكمل Account ID و Access Key ID و Secret Access Key بصيغة صحيحة.';
-        }
-        if (!$r2Media && !$r2Backup) {
-            $r2Errors[] = 'اختر ما تريد ربطه: الصور والفيديو و/أو النسخ الاحتياطي.';
-        }
-        if ($r2Media && ($b1 === '' || $pub === '')) {
-            $r2Errors[] = 'لرفع الوسائط أدخل اسم الحاوية (Bucket) صحيحاً ورابطها العام بصيغة https://.';
-        }
-        if ($r2Backup && $b2 === '') {
-            $r2Errors[] = 'للنسخ الاحتياطي أدخل اسم حاوية صحيحاً (يُفضّل أن تكون خاصة).';
-        }
-        if ($r2Media && $r2Backup && $b1 !== '' && $b1 === $b2) {
-            $r2Errors[] = 'حاوية النسخ الاحتياطي يجب أن تكون منفصلة عن حاوية الوسائط العامة، لأن النسخ تحوي بيانات الموقع الحساسة.';
-        }
-    }
-    set_setting('r2_enabled', ($r2Want && !$r2Errors) ? '1' : '0');
-
     log_activity('settings.update', 'settings', null, 'تحديث إعدادات الموقع');
-    if (function_exists('cache_flush')) {
-        cache_flush();
-    }
+    cache_flush();
     flash('success', 'تم حفظ الإعدادات.');
     foreach ($logoErrors as $le) {
         flash('error', $le);
@@ -276,9 +279,7 @@ if ($action === 'save') {
     if ($r2Errors) {
         flash('error', 'لم يُفعَّل ربط Cloudflare R2: ' . implode(' ', $r2Errors));
     } elseif ($r2Want) {
-        foreach (r2_test() as [$t, $m]) {
-            flash($t, $m);
-        }
+        flash('success', 'تم حفظ إعدادات Cloudflare R2. استخدم زر «اختبار الاتصال» للتحقق من الربط.');
     }
     redirect($tabUrl);
 }
@@ -376,7 +377,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
   <button type="button" class="stab<?= $tk === $tab ? ' is-active' : '' ?>" data-stab-btn="<?= e($tk) ?>"><?= icon($ti, 16) ?><span><?= e($tl) ?></span></button>
 <?php endforeach; ?>
 </nav>
-<form method="post" class="settings" id="settings-form" autocomplete="off" enctype="multipart/form-data" data-dirty="0">
+<form method="post" class="settings" id="settings-form" autocomplete="off" enctype="multipart/form-data" data-dirty="0" novalidate>
   <?= csrf_field() ?><input type="hidden" name="action" value="save">
   <input type="hidden" name="active_tab" id="active-tab" value="<?= e($tab) ?>">
 
@@ -743,7 +744,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
         <li>أنشئ حاوية ثانية للنسخ الاحتياطي <b>ولا تفعّل لها أي وصول عام</b>.</li>
         <li>R2 ← <b>Manage API Tokens ← Create API token</b> بصلاحية <b>Object Read &amp; Write</b> على الحاويتين، ثم انسخ <b>Access Key ID</b> و<b>Secret Access Key</b> (يظهر السر مرة واحدة).</li>
         <li>معرّف الحساب <b>Account ID</b> يظهر في يمين صفحة R2.</li>
-        <li>احفظ الإعدادات؛ سيُجرى اختبار اتصال تلقائي ويظهر نتيجته.</li>
+        <li>احفظ الإعدادات؛ ثم استخدم زر «اختبار الاتصال» في الأسفل.</li>
       </ol>
     </details>
   </section>
@@ -761,10 +762,11 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
 
   <div class="settings-save-bar" id="settings-save-bar" hidden>
     <span class="ssb-msg">لديك تعديلات غير محفوظة</span>
-    <button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button>
+    <button class="btn btn-primary" type="submit" form="settings-form"><?= icon('check', 18) ?> حفظ الإعدادات</button>
   </div>
-  <div class="btn-row settings-save-fallback" style="margin-bottom:22px"><button class="btn btn-primary" type="submit"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
+  <div class="btn-row settings-save-fallback" style="margin-bottom:22px"><button class="btn btn-primary" type="submit" form="settings-form"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
 </form>
+
 <script>(function(){var s=document.getElementById('ai-provider');if(!s)return;function u(){document.querySelectorAll('[data-ai-prov]').forEach(function(d){d.hidden=d.getAttribute('data-ai-prov')!==s.value;});}s.addEventListener('change',u);u();})();</script>
 <form id="ai-test-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test"></form>
 <script>
@@ -835,6 +837,53 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
     box.addEventListener('change',dim); box.addEventListener('input',dim); dim();
   });
   render();
+})();
+</script>
+
+<script>
+/* ضمان موثوقية تبديل التبويبات وحفظ الإعدادات دون أي تعارض */
+(function(){
+  var form=document.getElementById('settings-form');
+  var nav=document.getElementById('settings-stabs');
+  var activeIn=document.getElementById('active-tab');
+  var bar=document.getElementById('settings-save-bar');
+  if(!form)return;
+  function showTab(k){
+    if(!k)return;
+    if(activeIn)activeIn.value=k;
+    if(nav){
+      nav.querySelectorAll('[data-stab-btn]').forEach(function(b){
+        b.classList.toggle('is-active',b.getAttribute('data-stab-btn')===k);
+      });
+    }
+    document.querySelectorAll('section[data-stab]').forEach(function(s){
+      s.hidden=(s.getAttribute('data-stab')!==k);
+    });
+  }
+  if(nav){
+    nav.addEventListener('click',function(e){
+      var b=e.target&&e.target.closest?e.target.closest('[data-stab-btn]'):null;
+      if(!b)return;
+      var k=b.getAttribute('data-stab-btn');
+      setTimeout(function(){showTab(k);},0);
+    });
+  }
+  function markDirty(){
+    form.setAttribute('data-dirty','1');
+    if(bar){bar.hidden=false;bar.classList.add('is-on');}
+    document.body.classList.add('settings-dirty');
+  }
+  form.addEventListener('input',markDirty);
+  form.addEventListener('change',markDirty);
+  form.addEventListener('submit',function(){
+    var curBtn=nav?nav.querySelector('.stab.is-active'):null;
+    if(curBtn&&activeIn){activeIn.value=curBtn.getAttribute('data-stab-btn')||activeIn.value;}
+    setTimeout(function(){
+      document.querySelectorAll('button[form="settings-form"]').forEach(function(btn){
+        btn.disabled=false;btn.classList.remove('is-busy');
+      });
+    },8000);
+  });
 })();
 </script>
 

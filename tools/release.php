@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -22,8 +22,6 @@ if (in_array($cmd, ['keygen', 'sign'], true) && !function_exists('sodium_crypto_
     exit(1);
 }
 
-/* ---------- الترويسات التعريفية (stamp/check) وبصمات السلامة (integrity.json) ---------- */
-
 const HDR_MARK = 'News Portal | نيوز بورتال';
 
 function rel_version(string $root): array
@@ -34,7 +32,6 @@ function rel_version(string $root): array
     return [$ver, $api];
 }
 
-/** هل يُوضع على الملف ترويسة؟ (أكواد المصدر فقط؛ لا docs/ ولا custom/ ولا الرفوعات ولا بيانات العميل). */
 function hdr_is_stampable(string $rel): bool
 {
     $base = basename($rel);
@@ -43,7 +40,7 @@ function hdr_is_stampable(string $rel): bool
         return false;
     }
     if (preg_match('~^(custom|uploads|cache)/~', $rel)) {
-        return $isHt; // في هذه المجلدات لا يُختم إلا ملف .htaccess الهيكلي
+        return in_array($rel, ['custom/.htaccess', 'uploads/.htaccess', 'cache/.htaccess', 'cache/backups/.htaccess'], true);
     }
     return $isHt || (bool)preg_match('/\.(php|js|css|sql)$/', $rel);
 }
@@ -78,13 +75,12 @@ function hdr_build(string $rel, string $desc, string $ver, int $api): string
     return implode("\n", array_map(fn($l) => $pre . $l, $lines)) . "\n";
 }
 
-/** يزيل ترويسة سابقة (إن وُجدت) ويعيد المحتوى الأصلي دون تغيير آخر. */
 function hdr_strip(string $src, string $rel): string
 {
     $style = hdr_style($rel);
     if ($style === 'block') {
         $blk = '\/\*\*\n \* =+\n \*  ' . preg_quote(HDR_MARK, '/') . '\n.*?\n \*\/\n';
-        if (preg_match('/\A<\?php\n' . $blk . '\?>\n/su', $src, $m)) {      // قالب يبدأ بـ HTML/PHP مضمّن
+        if (preg_match('/\A<\?php\n' . $blk . '\?>\n/su', $src, $m)) {
             return substr($src, strlen($m[0]));
         }
         if (preg_match('/\A<\?php\n' . $blk . '/su', $src, $m)) {
@@ -108,12 +104,11 @@ function hdr_apply(string $src, string $rel, string $desc, string $ver, int $api
         if (str_starts_with($src, "<?php\n")) {
             return "<?php\n" . $h . substr($src, 6);
         }
-        return "<?php\n" . $h . "?>\n" . $src; // قالب جزئي: أول سطر ليس <?php وحده
+        return "<?php\n" . $h . "?>\n" . $src;
     }
     return $h . $src;
 }
 
-/** @return string[] مسارات الملفات (نسبية) التي تُوضع عليها ترويسة. */
 function hdr_list(string $root): array
 {
     $out = [];
@@ -152,7 +147,6 @@ function hdr_stamp_all(string $root, bool $write): array
     return ['changed' => $changed, 'missing' => $missing, 'version' => $ver];
 }
 
-/** نفس منطق includes/updater.php (updater_is_tracked / updater_file_hash) — حافظ على تطابقهما. */
 function integ_is_tracked(string $rel): bool
 {
     if ($rel === 'includes/integrity.json' || $rel === 'includes/config.php' || $rel === '.htaccess' || $rel === 'assets/css/custom.css') {
@@ -226,20 +220,19 @@ if ($cmd === 'sign') {
 }
 
 if ($cmd === 'build') {
-    // يبني حزمة تحديث نظيفة: بلا config ولا رفوعات ولا كاش ولا قواعد SQLite ولا أي ملف داخل custom/ عدا الهيكل
     if (!class_exists('ZipArchive')) {
         fwrite(STDERR, "ZipArchive extension is required.\n");
         exit(1);
     }
     $root = dirname(__DIR__);
-    $st = hdr_stamp_all($root, true); // الترويسات تُحدَّث دائماً قبل التغليف لتطابق رقم الإصدار
+    $st = hdr_stamp_all($root, true);
     if ($st['missing']) {
         fwrite(STDERR, "ملفات بلا وصف في tools/headers.map.php:\n  " . implode("\n  ", $st['missing']) . "\n");
         exit(1);
     }
     $ver = $st['version'];
     $out = $argv[2] ?? ($root . '/../news-portal-v' . $ver . '.zip');
-    $keep = ['custom/.htaccess', 'custom/index.html', 'custom/README.md', 'custom/plugins/index.html', 'custom/assets/index.html',
+    $keep = ['custom/.htaccess', 'custom/index.html', 'custom/README.md', 'custom/plugins/index.html', 'custom/assets/index.html', 'custom/assets/custom.css', 'custom/assets/custom.js',
         'uploads/.htaccess', 'uploads/index.html', 'cache/.htaccess', 'cache/index.html', 'cache/backups/.htaccess', 'cache/backups/index.html'];
     $skipPrefix = ['uploads/', 'cache/', 'custom/', '.git/', 'node_modules/'];
     @unlink($out);
@@ -270,7 +263,6 @@ if ($cmd === 'build') {
             }
         }
     }
-    // بصمات الملفات: يستعملها المحدّث لاكتشاف أي ملف نظام عدّله العميل يدوياً قبل استبداله
     ksort($hashes);
     $zip->addFromString('news-portal/includes/integrity.json', (string)json_encode(['app' => 'news-portal', 'version' => $ver, 'files' => $hashes], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
     $n++;

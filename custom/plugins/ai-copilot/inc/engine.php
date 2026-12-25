@@ -1,9 +1,14 @@
 <?php
 /**
- * محرك الذكاء الاصطناعي للمساعد:
- * - اتصال موحد عبر نقطة Gemini الأصلية (تدعم مفاتيح AQ. و AIza) + Groq + OpenAI + Anthropic
- * - الرؤية البصرية (Vision) حتى 3 صور
- * - استخراج JSON بأمان + ذاكرة المحادثات + حلقة الأدوات الذكية
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : custom/plugins/ai-copilot/inc/engine.php
+ *  Description : محرك الذكاء الاصطناعي للمساعد وإدارة الحالة الدائمة
+ *  Version     : 2.0.6 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
@@ -20,6 +25,64 @@ function aic_json_out(array $data, int $code = 200): never
     header('Cache-Control: no-store');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
+}
+
+/** مجلد حالة المساعد المستقل عن cache_flush() حتى لا تضيع مؤقتات المجدول مع أي حفظ */
+function aic_state_dir(): string
+{
+    $d = cache_dir() . '/aic';
+    if (!is_dir($d)) {
+        @mkdir($d, 0755, true);
+    }
+    if (is_dir($d)) {
+        if (!is_file($d . '/.htaccess')) {
+            @file_put_contents($d . '/.htaccess', "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
+        }
+        if (!is_file($d . '/index.html')) {
+            @file_put_contents($d . '/index.html', '');
+        }
+    }
+    return $d;
+}
+
+function aic_state_all(bool $refresh = false): array
+{
+    static $st = null;
+    if ($st !== null && !$refresh) {
+        return $st;
+    }
+    $f = aic_state_dir() . '/state.json';
+    $raw = is_file($f) ? @file_get_contents($f) : '';
+    $d = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+    return $st = is_array($d) ? $d : [];
+}
+
+function aic_state_get(string $key, $default = null)
+{
+    $all = aic_state_all();
+    return array_key_exists($key, $all) ? $all[$key] : $default;
+}
+
+function aic_state_set(string $key, $val): void
+{
+    $f = aic_state_dir() . '/state.json';
+    $h = @fopen($f, 'c+');
+    if (!$h) {
+        return;
+    }
+    flock($h, LOCK_EX);
+    $raw = stream_get_contents($h);
+    $all = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+    if (!is_array($all)) {
+        $all = [];
+    }
+    $all[$key] = $val;
+    ftruncate($h, 0);
+    rewind($h);
+    fwrite($h, (string)json_encode($all, JSON_UNESCAPED_UNICODE));
+    flock($h, LOCK_UN);
+    fclose($h);
+    aic_state_all(true);
 }
 
 function aic_persona(): string
@@ -58,10 +121,7 @@ function aic_gemini_url(string $model): string
     return $base . '/models/' . rawurlencode($model) . ':generateContent';
 }
 
-/**
- * استدعاء مباشر لمزود الذكاء الاصطناعي (نصوص).
- */
-function aic_call(string $system, string $userPrompt, int $maxTokens = 1600, float $temperature = 0.25): string
+function aic_call(string $system, string $userPrompt, int $maxTokens = 1600, float $temperature = 0.25, int $timeout = 75): string
 {
     if (!aic_ready()) {
         throw new RuntimeException('الذكاء الاصطناعي غير مفعّل. فعّله وأضف مفتاح API من إعدادات الموقع ← الذكاء الاصطناعي.');
@@ -121,12 +181,9 @@ function aic_call(string $system, string $userPrompt, int $maxTokens = 1600, flo
         ];
     }
 
-    return aic_http_ai_request($url, $headers, $payload, $provider);
+    return aic_http_ai_request($url, $headers, $payload, $provider, $timeout);
 }
 
-/**
- * تصغير الصورة مؤقتاً بالذاكرة (حد 1024px) وإرجاعها كـ Base64 JPEG للتحليل البصري.
- */
 function aic_image_to_base64(string $filePath): array
 {
     if (!is_file($filePath) || !function_exists('imagecreatefromstring')) {
@@ -152,9 +209,6 @@ function aic_image_to_base64(string $filePath): array
     return ['mime' => 'image/jpeg', 'b64' => base64_encode($jpeg)];
 }
 
-/**
- * استدعاء نموذج الرؤية البصرية (Vision) مع 1..3 صور وإرجاع JSON.
- */
 function aic_call_vision_json(string $system, string $userPrompt, array $imagesB64, int $maxTokens = 2200): array
 {
     if (!aic_ready()) {
@@ -243,19 +297,19 @@ function aic_call_vision_json(string $system, string $userPrompt, array $imagesB
         }
     }
 
-    $raw = aic_http_ai_request($url, $headers, $payload, $provider);
+    $raw = aic_http_ai_request($url, $headers, $payload, $provider, 75);
     return aic_decode_json_text($raw);
 }
 
-function aic_http_ai_request(string $url, array $headers, array $payload, string $provider): string
+function aic_http_ai_request(string $url, array $headers, array $payload, string $provider, int $timeout = 75): string
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 75,
-        CURLOPT_CONNECTTIMEOUT => 12,
+        CURLOPT_TIMEOUT        => max(5, $timeout),
+        CURLOPT_CONNECTTIMEOUT => min(10, max(3, $timeout)),
         CURLOPT_HTTPHEADER     => $headers,
     ]);
     $res = curl_exec($ch);
@@ -319,10 +373,10 @@ function aic_decode_json_text(string $raw): array
     throw new RuntimeException('تعذّر تحليل رد الذكاء الاصطناعي كـ JSON: ' . mb_substr($clean, 0, 140));
 }
 
-function aic_call_json(string $system, string $userPrompt, int $maxTokens = 1800): array
+function aic_call_json(string $system, string $userPrompt, int $maxTokens = 1800, int $timeout = 75): array
 {
     $sys = $system . "\nالتزم بإرجاع كائن JSON صالح 100% فقط دون أي نص قبله أو بعده ودون ```json.";
-    $raw = aic_call($sys, $userPrompt, $maxTokens, 0.2);
+    $raw = aic_call($sys, $userPrompt, $maxTokens, 0.2, $timeout);
     return aic_decode_json_text($raw);
 }
 

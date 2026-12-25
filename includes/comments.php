@@ -5,18 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/comments.php
  *  Description : التعليقات والردود على الأخبار والصور والفيديو + الموافقة
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
-defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
-
-/* ============================================================
- *  التعليقات: الأنواع (news | media | video)، الإضافة، العرض، الإشراف
- *  الحالات: approved (ظاهر) | pending (بانتظار الموافقة) | rejected (مرفوض/مخفي)
- * ============================================================ */
+defined('APP_ROOT') || exit;
 
 const COMMENT_MAX_CHARS = 3000;
 const COMMENT_MIN_CHARS = 2;
@@ -37,7 +32,6 @@ function comments_enabled(string $type): bool
     return $t !== null && setting($t['setting'], '1') === '1';
 }
 
-/** نمط الموافقة: off (نشر فوري) | new (تعليق العضو الأول فقط يحتاج موافقة) | all (كل التعليقات تحتاج موافقة). */
 function comment_moderation_mode(): string
 {
     $m = (string)setting('comments_moderation', 'all');
@@ -54,7 +48,6 @@ function comment_status_class(string $s): string
     return ['approved' => 'b-green', 'pending' => 'b-amber', 'rejected' => 'b-red'][$s] ?? 'b-gray';
 }
 
-/** رابط صفحة الهدف (دون التحقق من النشر) أو null إن لم يوجد. */
 function comment_entity_url(string $type, int $id): ?string
 {
     if ($type === 'news') {
@@ -70,7 +63,6 @@ function comment_entity_url(string $type, int $id): ?string
     return null;
 }
 
-/** الهدف إن كان منشوراً ويقبل التعليق الآن: ['url' => ..., 'title' => ...] وإلا null. */
 function comment_target(string $type, int $id): ?array
 {
     if ($id <= 0 || !comments_enabled($type)) {
@@ -97,7 +89,6 @@ function comment_target(string $type, int $id): ?array
     return null;
 }
 
-/** عنوان الهدف للعرض في لوحة الإشراف. */
 function comment_entity_title(string $type, int $id): string
 {
     $sql = ['news' => 'SELECT title FROM news WHERE id = ?', 'media' => 'SELECT title FROM media WHERE id = ?', 'video' => 'SELECT title FROM videos WHERE id = ?'][$type] ?? '';
@@ -123,7 +114,6 @@ function comments_pending_count(): int
     return $n;
 }
 
-/** حالة التعليق الجديد حسب دور العضو ونمط الموافقة. */
 function comment_initial_status(array $user): string
 {
     $status = 'approved';
@@ -139,10 +129,6 @@ function comment_initial_status(array $user): string
     return (string)apply_filters('comment_initial_status', $status, $user);
 }
 
-/**
- * يضيف تعليقاً/رداً. يعيد [ok, رسالة, id|null, status].
- * التحقق من الهدف (منشور + مفعّل) يتم قبل الاستدعاء عبر comment_target().
- */
 function comment_add(array $user, string $type, int $entityId, string $rawBody, int $replyToId = 0): array
 {
     $html = clean_comment_html($rawBody);
@@ -183,7 +169,6 @@ function comment_add(array $user, string $type, int $entityId, string $rawBody, 
         if (!$p) {
             return [false, 'التعليق الذي تردّ عليه غير موجود أو لم يعد متاحاً.', null, ''];
         }
-        // الردود بمستوى واحد: الرد على رد يُربط بالتعليق الجذر ويحتفظ بـ reply_to لإظهار «رداً على»
         $parentId = $p['parent_id'] ? (int)$p['parent_id'] : (int)$p['id'];
         $replyTo = (int)$p['id'];
     }
@@ -205,7 +190,6 @@ function comment_add(array $user, string $type, int $entityId, string $rawBody, 
     return [true, $status === 'approved' ? 'تم نشر تعليقك.' : 'تم استلام تعليقك وسيظهر بعد موافقة المشرف.', $id, $status];
 }
 
-/** يحذف التعليق وكل ردوده. */
 function comment_delete_tree(int $id): int
 {
     $n = db_delete('comments', 'parent_id = ?', [$id]);
@@ -228,8 +212,6 @@ function comment_set_status(int $id, string $status, int $by): bool
     return true;
 }
 
-/* ---------- رسائل الجلسة الخاصة بالتعليقات ---------- */
-
 function comment_flash(string $type, string $msg): void
 {
     $_SESSION['cmt_flash'] = ['t' => $type, 'm' => $msg];
@@ -241,8 +223,6 @@ function comment_flash_pull(): ?array
     unset($_SESSION['cmt_flash']);
     return is_array($f) ? $f : null;
 }
-
-/* ---------- العرض ---------- */
 
 function comments_page_link(int $page): string
 {
@@ -257,7 +237,6 @@ function comments_page_link(int $page): string
     return $path . ($q ? '?' . http_build_query($q) : '') . '#comments';
 }
 
-/** رابط الرد بدون جافاسكربت: يعيد تحميل الصفحة مع النموذج مهيأً للرد. */
 function comments_reply_link(int $id, int $page): string
 {
     $q = $_GET;
@@ -276,7 +255,7 @@ function comments_load(string $type, int $id, int $viewerId, int $page, int $per
     $vis = "(c.status = 'approved' OR (c.status = 'pending' AND c.user_id = ?))";
     $total = (int)db_val("SELECT COUNT(*) FROM comments c WHERE c.entity_type = ? AND c.entity_id = ? AND c.parent_id IS NULL AND {$vis}", [$type, $id, $viewerId]);
     $pg = paginate($total, $perPage, $page);
-    $sel = 'SELECT c.*, u.name AS user_name, u.role AS user_role, rc.user_id AS reply_uid, ru.name AS reply_name
+    $sel = 'SELECT c.*, u.name AS user_name, u.role AS user_role, u.avatar_path AS user_avatar, rc.user_id AS reply_uid, ru.name AS reply_name
             FROM comments c
             LEFT JOIN users u ON u.id = c.user_id
             LEFT JOIN comments rc ON rc.id = c.reply_to
@@ -300,8 +279,13 @@ function comment_item_html(array $c, array $replies, array $ctx, bool $isReply =
     $id = (int)$c['id'];
     $isStaff = is_staff_role((string)($c['user_role'] ?? ''));
     $name = (string)($c['user_name'] ?? '') !== '' ? (string)$c['user_name'] : 'عضو محذوف';
+    $avClass = 'cmt-av' . ($isStaff ? ' cmt-av-staff' : '');
+    $avHtml = !empty($c['user_avatar'])
+        ? avatar_html($name, (string)$c['user_avatar'], $avClass)
+        : '<span class="' . $avClass . '" style="' . ($isStaff ? '' : e(avatar_style($name))) . '" aria-hidden="true">' . e(mb_substr($name, 0, 1)) . '</span>';
+
     $h = '<li class="cmt' . ($isReply ? ' cmt-is-reply' : '') . ($c['status'] === 'pending' ? ' cmt-pending' : '') . '" id="comment-' . $id . '">'
-        . '<span class="cmt-av' . ($isStaff ? ' cmt-av-staff' : '') . '" style="' . ($isStaff ? '' : e(avatar_style($name))) . '" aria-hidden="true">' . e(mb_substr($name, 0, 1)) . '</span>'
+        . $avHtml
         . '<div class="cmt-main"><div class="cmt-head"><strong>' . e($name) . '</strong>';
     if ($isStaff) {
         $h .= '<span class="cmt-badge cmt-badge-staff">' . icon('shield', 12) . ' ' . e(role_label((string)$c['user_role'])) . '</span>';
@@ -336,7 +320,6 @@ function comment_item_html(array $c, array $replies, array $ctx, bool $isReply =
     return $h . '</div></li>';
 }
 
-/** قسم التعليقات الكامل (قائمة + نموذج). يُستدعى من صفحات الخبر والصورة والفيديو. */
 function comments_section(string $type, int $id, string $title = 'التعليقات'): string
 {
     if (!comments_enabled($type) || !comment_target($type, $id)) {
@@ -355,7 +338,6 @@ function comments_section(string $type, int $id, string $title = 'التعليق
     $regUrl = url('register.php' . ($next !== '' ? '?next=' . rawurlencode($next . '#comments') : ''));
     $ctx = ['user' => $user, 'can_post' => $canPost, 'type' => $type, 'id' => $id, 'login_url' => $loginUrl, 'cpage' => $data['pg']['page']];
 
-    // الرد بدون جافاسكربت: ?reply=ID
     $replyTo = null;
     $rid = get_int('reply');
     if ($rid > 0 && $canPost) {
@@ -370,13 +352,16 @@ function comments_section(string $type, int $id, string $title = 'التعليق
     }
 
     if ($canPost) {
+        $whoAv = !empty($user['avatar_path'])
+            ? avatar_html((string)$user['name'], (string)$user['avatar_path'], 'cmt-av')
+            : '<span class="cmt-av" style="' . e(avatar_style((string)$user['name'])) . '">' . e(mb_substr((string)$user['name'], 0, 1)) . '</span>';
         $o .= '<div class="cmt-form-wrap" id="cmt-form-wrap"><form class="cmt-form" id="cmt-form" method="post" action="' . e(url('comment.php')) . '">'
             . csrf_field()
             . '<input type="hidden" name="action" value="add"><input type="hidden" name="type" value="' . e($type) . '"><input type="hidden" name="id" value="' . $id . '">'
             . '<input type="hidden" name="reply_to" value="' . (int)($replyTo['id'] ?? 0) . '" data-reply-field>'
             . '<div class="cmt-replying" data-replying' . ($replyTo ? '' : ' hidden') . '>' . icon('reply', 14) . ' ترد على <b data-replying-name>' . e($replyTo['user_name'] ?? '') . '</b>'
             . ' <a href="' . e(comments_page_link($data['pg']['page'])) . '" data-cancel-reply>إلغاء الرد</a></div>'
-            . '<div class="cmt-who"><span class="cmt-av" style="' . e(avatar_style((string)$user['name'])) . '">' . e(mb_substr((string)$user['name'], 0, 1)) . '</span><span>تعلّق باسم <b>' . e($user['name']) . '</b></span></div>'
+            . '<div class="cmt-who">' . $whoAv . '<span>تعلّق باسم <b>' . e($user['name']) . '</b></span></div>'
             . '<textarea name="body" id="cmt-body" data-reply-editor rows="4" maxlength="' . (COMMENT_MAX_CHARS * 2) . '" placeholder="اكتب تعليقك هنا..." required></textarea>'
             . '<div class="cmt-form-foot"><small class="cmt-note">'
             . (comment_moderation_mode() === 'off' || can('comment.moderate') ? 'يُنشر تعليقك مباشرة.' : 'تخضع التعليقات لمراجعة المشرفين قبل ظهورها.')

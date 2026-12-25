@@ -1,582 +1,519 @@
 <?php
 /**
- * واجهات المدير الذكي:
- * - ودجت لوحة المعلومات (dashboard_widgets)
- * - بطاقة «صياغة خبر من صور ونقاط» + «رادار أخبار الأهلي السعودي»
- * - نقطة AJAX كاملة + صفحة «المدير الذكي»
- * - الزر والدرج العائم في جميع صفحات اللوحة
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : custom/plugins/ai-copilot/inc/ui.php
+ *  Description : واجهة المدير الذكي، الدرج العائم، ودجت اللوحة، ومعالج AJAX
+ *  Version     : 2.0.6 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
 
 /* ============================================================
- *  1) ودجت لوحة المعلومات
+ *  بيانات التهيئة لملفات الجافاسكربت + الزر العائم ودرج المحادثة
  * ============================================================ */
-add_action('dashboard_widgets', function (array $user): void {
+add_action('panel_footer', function (): void {
+    $user = current_user();
+    if (!$user || !is_staff_role((string)$user['role'])) {
+        return;
+    }
+
     $uid = (int)$user['id'];
-    $tTasks = plugin_table(AIC_SLUG, 'tasks');
-    $tRep = plugin_table(AIC_SLUG, 'reports');
-    $tAhli = plugin_table(AIC_SLUG, 'ahli_news');
+    $ready = aic_ready();
+    $cfg = [
+        'endpoint'  => ext_panel_url(AIC_SLUG),
+        'csrf'      => csrf_token(),
+        'csrfField' => '_csrf',
+        'canCreate' => can('news.create'),
+        'ready'     => $ready,
+        'editBase'  => panel_url('news_edit.php?id='),
+    ];
 
-    $openTasks = 0;
-    $lastReport = null;
-    $ahliCount48h = 0;
-    try {
-        $openTasks = (int)db_val(
-            "SELECT COUNT(*) FROM {$tTasks} WHERE is_done = 0 AND (user_id = ? OR role_target = ? OR role_target = 'staff')",
-            [$uid, (string)$user['role']]
-        );
-        if ($user['role'] === 'admin') {
-            $lastReport = db_row("SELECT id, title, body, report_date FROM {$tRep} ORDER BY id DESC LIMIT 1");
+    echo '<script>window.__aiCopilot=' . json_for_script($cfg) . ';</script>' . "\n";
+
+    $sid = aic_chat_session_key($uid);
+    $history = aic_chat_history($uid, $sid, 8);
+
+    echo '<button type="button" id="aic-fab" class="aic-fab" title="المدير الذكي" aria-label="فتح محادثة المدير الذكي">'
+        . icon('sparkles', 24)
+        . '</button>';
+
+    echo '<aside id="aic-drawer" class="aic-drawer" hidden aria-label="محادثة المدير الذكي">'
+        . '<div class="aic-drawer-head">'
+        . '<strong>' . icon('sparkles', 18) . ' المدير الذكي</strong>'
+        . '<div class="aic-drawer-acts">'
+        . '<button type="button" class="ib" data-aic-reset-chat title="محادثة جديدة" aria-label="محادثة جديدة">' . icon('plus', 16) . '</button>'
+        . '<a class="ib" href="' . e(ext_panel_url(AIC_SLUG)) . '" title="فتح الصفحة الكاملة" aria-label="فتح الصفحة الكاملة">' . icon('external', 16) . '</a>'
+        . '<button type="button" class="ib" id="aic-drawer-close" title="إغلاق" aria-label="إغلاق">' . icon('close', 16) . '</button>'
+        . '</div></div>';
+
+    echo '<div class="aic-chat" data-aic-chat>'
+        . '<div class="aic-messages" data-aic-messages>';
+    if (!$history) {
+        echo '<div class="aic-msg is-bot"><p>' . ($ready
+            ? 'أهلاً بك! اسألني عن إحصائيات الموقع أو أخبار الأهلي أو اطلب إنشاء مسودة أو تذكير.'
+            : 'أهلاً بك! فعّل الذكاء الاصطناعي وأدخل المفتاح من الإعدادات لتشغيل المحادثة.') . '</p></div>';
+    } else {
+        foreach ($history as $h) {
+            $cls = $h['role'] === 'user' ? 'is-user' : 'is-bot';
+            echo '<div class="aic-msg ' . $cls . '"><p>' . e((string)$h['content']) . '</p></div>';
         }
-        $ahliCount48h = (int)db_val(
-            "SELECT COUNT(*) FROM {$tAhli} WHERE COALESCE(published_at, fetched_at) >= ?",
-            [date('Y-m-d H:i:s', time() - 172800)]
-        );
-    } catch (Throwable $e) {
     }
+    echo '</div>'
+        . '<form class="aic-input-row" data-aic-chat-form>'
+        . '<input class="in" type="text" placeholder="اكتب سؤالك أو طلبك للمساعد..." autocomplete="off"' . ($ready ? '' : ' disabled') . '>'
+        . '<button class="btn btn-primary btn-sm" type="submit" aria-label="إرسال"' . ($ready ? '' : ' disabled') . '>' . icon('send', 16) . '</button>'
+        . '</form>'
+        . '</div></aside>';
 
-    $pendingNews = can('news.view_all') ? (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'pending'") : 0;
-    $pendingCmts = can('comment.moderate') ? comments_pending_count() : 0;
-
-    echo '<section class="panel-card aic-dash">'
-        . '<div class="card-head"><h3>' . icon('sparkles', 18) . ' موجز المدير الذكي</h3>'
-        . '<a href="' . e(ext_panel_url(AIC_SLUG)) . '">مركز القيادة الذكي</a></div>'
-        . '<div class="aic-dash-metrics">'
-        . '<span>مهامك وتذكيراتك: <b>' . $openTasks . '</b></span>'
-        . '<span>أخبار الأهلي (48س): <b>' . $ahliCount48h . '</b></span>';
-    if (can('news.view_all')) {
-        echo '<span>أخبار للمراجعة: <b>' . $pendingNews . '</b></span>';
+    if (function_exists('aic_bg_due') && aic_bg_due()) {
+        echo '<script>window.addEventListener("load",function(){var f=new FormData();f.append("_csrf",' . json_for_script(csrf_token()) . ');f.append("aic_ajax","1");f.append("op","bg_tick");fetch(' . json_for_script(ext_panel_url(AIC_SLUG)) . ',{method:"POST",body:f,credentials:"same-origin"}).catch(function(){});});</script>' . "\n";
     }
-    if (can('comment.moderate')) {
-        echo '<span>تعليقات معلّقة: <b>' . $pendingCmts . '</b></span>';
-    }
-    echo '</div>';
-
-    if ($lastReport) {
-        echo '<div class="aic-dash-rep"><strong>' . e($lastReport['title']) . '</strong>'
-            . '<p>' . e(str_limit((string)$lastReport['body'], 260)) . ' <a href="' . e(ext_panel_url(AIC_SLUG) . '#reports') . '">قراءة التقرير الكامل</a></p></div>';
-    }
-
-    echo '<div class="btn-row" style="margin-top:12px">'
-        . '<button type="button" class="btn btn-gold btn-sm" id="aic-dash-brief"' . (aic_ready() ? '' : ' disabled') . '>' . icon('sparkles', 15) . ' توليد تقرير تنفيذي الآن</button>'
-        . '<a class="btn btn-soft btn-sm" href="' . e(ext_panel_url(AIC_SLUG) . '#ahli-radar') . '">' . icon('globe', 15) . ' رادار الأهلي السعودي</a>'
-        . '<a class="btn btn-soft btn-sm" href="' . e(ext_panel_url(AIC_SLUG) . '#compose-media') . '">' . icon('image', 15) . ' خبر من صور ونقاط</a>'
-        . '<button type="button" class="btn btn-ghost btn-sm" data-aic-open-drawer>' . icon('message', 15) . ' محادثة</button>'
-        . '</div>'
-        . '<div id="aic-dash-brief-out" class="aic-out" hidden></div>'
-        . '</section>';
 });
 
 /* ============================================================
- *  2) صفحة «المدير الذكي» ونقطة المعالجة AJAX
+ *  ودجت لوحة المعلومات الرئيسية
  * ============================================================ */
-register_panel_page(AIC_SLUG, function (array $user): void {
+add_action('dashboard_widgets', function (array $user): void {
     $uid = (int)$user['id'];
-    $tTasks = plugin_table(AIC_SLUG, 'tasks');
-    $tLogs = plugin_table(AIC_SLUG, 'logs');
-    $tRep = plugin_table(AIC_SLUG, 'reports');
-
-    // التقاط تجاوز حد post_max_size قبل قراءة $_POST
-    if (is_post() && empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-        aic_json_out([
-            'ok'    => false,
-            'error' => 'حجم الصور المرفوعة أكبر من حد السيرفر (post_max_size = ' . ini_get('post_max_size') . '). صغّر الصور أو قلّل عددها.',
-        ], 413);
+    $isAdmin = ($user['role'] ?? '') === 'admin';
+    $seeAll = can('news.view_all');
+    $openTasks = (int)db_val(
+        'SELECT COUNT(*) FROM ' . plugin_table(AIC_SLUG, 'tasks')
+        . " WHERE is_done = 0 AND (user_id = ? OR role_target = ? OR role_target = 'staff')",
+        [$uid, (string)$user['role']]
+    );
+    $pendNews = $seeAll ? (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'pending'") : 0;
+    $pendCmts = can('comment.moderate') ? comments_pending_count() : 0;
+    $ahliTotal = 0;
+    try {
+        $ahliTotal = (int)db_val('SELECT COUNT(*) FROM ' . plugin_table(AIC_SLUG, 'ahli_news'));
+    } catch (Throwable $e) {
     }
 
-    /* ---------- معالجة طلبات AJAX (JSON) ---------- */
-    if (is_post() && post_str('aic_ajax') === '1') {
-        csrf_guard(true);
-        $op = post_str('op');
+    echo '<section class="panel-card">'
+        . '<div class="card-head"><h3>' . icon('sparkles', 18) . ' المدير الذكي</h3>'
+        . '<a href="' . e(ext_panel_url(AIC_SLUG)) . '">مركز التحكم الكامل</a></div>';
 
-        if ($op === 'ahli_fetch') {
-            $region = in_array(post_str('region', 'all'), ['all', 'saudi', 'global', 'media'], true)
-                ? post_str('region', 'all') : 'all';
-            $q = mb_substr(post_str('q'), 0, 100);
-            $refresh = post_str('refresh') === '1';
+    echo '<div class="aic-dash-metrics">'
+        . '<span>مهام/تذكيرات مفتوحة: <b>' . number_format($openTasks) . '</b></span>'
+        . ($seeAll ? '<span>بانتظار المراجعة: <b>' . number_format($pendNews) . '</b></span>' : '')
+        . (can('comment.moderate') ? '<span>تعليقات معلّقة: <b>' . number_format($pendCmts) . '</b></span>' : '')
+        . '<span>أخبار الأهلي المرصودة: <b>' . number_format($ahliTotal) . '</b></span>'
+        . '</div>';
 
-            try {
-                $sync = $refresh ? aic_ahli_sync_feeds(true, $region) : aic_ahli_sync_feeds(false, 'all');
-                $rows = aic_ahli_query(['region' => $region, 'q' => $q, 'limit' => 24]);
-                $digest = aic_ahli_digest(48);
+    if ($isAdmin) {
+        $lastRep = db_row('SELECT title, body, report_date FROM ' . plugin_table(AIC_SLUG, 'reports') . ' ORDER BY id DESC LIMIT 1');
+        if ($lastRep) {
+            echo '<div class="aic-dash-rep"><strong>' . e((string)$lastRep['title']) . '</strong>'
+                . '<p>' . e(str_limit((string)$lastRep['body'], 220)) . '</p>'
+                . '<a href="' . e(ext_panel_url(AIC_SLUG) . '#reports') . '">قراءة التقرير كاملاً</a></div>';
+        }
+    }
 
-                $formatted = [];
-                foreach ($rows as $r) {
-                    $pub = (string)($r['published_at'] ?: $r['fetched_at']);
-                    $formatted[] = [
-                        'id'             => (int)$r['id'],
-                        'region'         => (string)$r['region'],
-                        'region_label'   => aic_ahli_region_label((string)$r['region']),
-                        'lang'           => (string)$r['lang'],
-                        'source_name'    => (string)$r['source_name'],
-                        'title'          => (string)$r['title'],
-                        'summary'        => $r['summary'] ? str_limit((string)$r['summary'], 220) : '',
-                        'url'            => (string)$r['url'],
-                        'time_ago'       => time_ago($pub),
-                        'date_label'     => ar_date($pub, true),
-                        'is_saved_draft' => (int)$r['is_saved_draft'],
-                        'news_id'        => (int)($r['news_id'] ?? 0),
-                        'edit_url'       => !empty($r['news_id']) ? panel_url('news_edit.php?id=' . (int)$r['news_id']) : '',
-                    ];
+    echo '<div class="btn-row" style="margin-top:14px">'
+        . '<button type="button" class="btn btn-primary btn-sm" data-aic-open-drawer>' . icon('message', 15) . ' فتح المحادثة السريعة</button>'
+        . '<a class="btn btn-soft btn-sm" href="' . e(ext_panel_url(AIC_SLUG) . '#ahli-radar') . '">' . icon('bolt', 15) . ' رادار الأهلي</a>';
+    if ($isAdmin && aic_ready()) {
+        echo '<button type="button" class="btn btn-gold btn-sm" id="aic-dash-brief">' . icon('sparkles', 15) . ' توليد تقرير تنفيذي الآن</button>';
+    }
+    echo '</div>';
+    if ($isAdmin) {
+        echo '<div id="aic-dash-brief-out" class="aic-out" hidden></div>';
+    }
+    echo '</section>';
+});
+
+/* ============================================================
+ *  معالج طلبات AJAX للمساعد والمحرر ورادار الأهلي والتذكيرات
+ * ============================================================ */
+function aic_handle_panel_ajax(array $user): never
+{
+    csrf_guard(true);
+    $uid = (int)$user['id'];
+    $op = post_str('op');
+
+    try {
+        if ($op === 'bg_tick') {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $res = function_exists('aic_run_background_tasks') ? aic_run_background_tasks(false, false) : ['skipped' => true];
+            aic_json_out(['ok' => true] + $res);
+        }
+
+        $edRes = aic_handle_editor_ajax($user, $op);
+        if ($edRes !== null) {
+            aic_json_out($edRes);
+        }
+
+        switch ($op) {
+            case 'chat':
+                $msg = mb_substr(trim(post_str('message')), 0, 4000);
+                if ($msg === '') {
+                    aic_json_out(['ok' => false, 'error' => 'اكتب رسالتك أولاً.'], 422);
                 }
+                $res = aic_agent_converse($user, $msg);
+                aic_json_out(['ok' => true] + $res);
 
-                aic_json_out([
-                    'ok'     => true,
-                    'items'  => $formatted,
-                    'counts' => $digest['counts'] ?? [],
-                    'sync'   => $sync,
-                ]);
-            } catch (Throwable $e) {
-                aic_json_out(['ok' => false, 'error' => $e->getMessage() ?: 'تعذّر جلب أخبار الأهلي.'], 422);
-            }
-        }
+            case 'chat_reset':
+                aic_chat_reset($uid);
+                aic_json_out(['ok' => true]);
 
-        if ($op === 'reminder_add') {
-            $title = mb_substr(post_str('title'), 0, 200);
-            $note = mb_substr(post_str('note'), 0, 500);
-            $atRaw = post_str('remind_at');
-            $ts = $atRaw !== '' ? strtotime($atRaw) : false;
-            if (mb_strlen($title) < 2) {
-                aic_json_out(['ok' => false, 'error' => 'اكتب عنوان التذكير (حرفان على الأقل).'], 422);
-            }
-            $rep = in_array(post_str('repeat_mode', 'none'), ['none', 'daily', 'weekly', 'monthly'], true)
-                ? post_str('repeat_mode', 'none') : 'none';
-            $rt = null;
-            if (post_str('role_target') !== '' && in_array($user['role'], ['admin', 'editor'], true)) {
-                $cand = post_str('role_target');
-                if (in_array($cand, ['admin', 'editor', 'reporter', 'staff'], true)) {
-                    $rt = $cand;
-                }
-            }
-            $remindAt = $ts ? date('Y-m-d H:i:s', $ts) : date('Y-m-d H:i:s', time() + 3600);
-            $id = db_insert($tTasks, [
-                'user_id'     => $uid,
-                'role_target' => $rt,
-                'title'       => $title,
-                'note'        => $note !== '' ? $note : null,
-                'repeat_mode' => $rep,
-                'remind_at'   => $remindAt,
-                'notified'    => 0,
-                'is_done'     => 0,
-                'created_at'  => now(),
-            ]);
-            aic_json_out(['ok' => true, 'id' => $id, 'remind_at' => ar_date($remindAt, true), 'repeat_mode' => $rep, 'role_target' => $rt]);
-        }
-
-        if ($op === 'reminder_toggle') {
-            $id = post_int('id');
-            $row = db_row("SELECT * FROM {$tTasks} WHERE id = ? AND (user_id = ? OR role_target = ? OR role_target = 'staff')", [$id, $uid, (string)$user['role']]);
-            if (!$row) {
-                aic_json_out(['ok' => false, 'error' => 'المهمة غير موجودة.'], 404);
-            }
-            $done = (int)$row['is_done'] ? 0 : 1;
-            db_update($tTasks, ['is_done' => $done], 'id = ?', [$id]);
-            aic_json_out(['ok' => true, 'is_done' => $done]);
-        }
-
-        if ($op === 'reminder_delete') {
-            $id = post_int('id');
-            $where = $user['role'] === 'admin' ? 'id = ?' : 'id = ? AND user_id = ?';
-            $params = $user['role'] === 'admin' ? [$id] : [$id, $uid];
-            db_delete($tTasks, $where, $params);
-            aic_json_out(['ok' => true]);
-        }
-
-        if ($op === 'chat_reset') {
-            aic_chat_reset($uid);
-            aic_json_out(['ok' => true]);
-        }
-
-        if ($op === 'execute_action') {
-            try {
+            case 'execute_action':
                 $type = post_str('action_type');
                 $params = json_decode((string)($_POST['params'] ?? '{}'), true);
                 $res = aic_execute_confirmed_action($user, $type, is_array($params) ? $params : []);
                 aic_json_out(['ok' => true] + $res);
-            } catch (Throwable $e) {
-                aic_json_out(['ok' => false, 'error' => $e->getMessage() ?: 'تعذّر تنفيذ الإجراء.'], 422);
-            }
-        }
 
-        if (!aic_ready()) {
-            aic_json_out(['ok' => false, 'error' => 'الذكاء الاصطناعي غير مفعّل من إعدادات الموقع.'], 403);
-        }
-        if (!rate_limit_hit('ai_copilot', 'user:' . $uid, 80, 3600)) {
-            aic_json_out(['ok' => false, 'error' => 'تجاوزت الحد الساعي لطلبات المساعد (80 طلباً/ساعة).'], 429);
-        }
+            case 'daily_report':
+                if (($user['role'] ?? '') !== 'admin') {
+                    aic_json_out(['ok' => false, 'error' => 'التقرير التنفيذي للمدير فقط.'], 403);
+                }
+                if (!aic_ready()) {
+                    aic_json_out(['ok' => false, 'error' => 'الذكاء الاصطناعي غير مفعّل. فعّله وأضف المفتاح من الإعدادات.'], 422);
+                }
+                $rep = aic_generate_daily_report(true);
+                if (!$rep) {
+                    aic_json_out(['ok' => false, 'error' => 'تعذّر توليد التقرير التنفيذي.'], 500);
+                }
+                aic_json_out([
+                    'ok'          => true,
+                    'title'       => (string)$rep['title'],
+                    'body'        => (string)$rep['body'],
+                    'report_date' => (string)$rep['report_date'],
+                ]);
 
-        try {
-            if ($op === 'ahli_brief') {
+            case 'reminder_add':
+                $title = mb_substr(trim(post_str('title')), 0, 200);
+                if (mb_strlen($title) < 2) {
+                    aic_json_out(['ok' => false, 'error' => 'عنوان التذكير مطلوب.'], 422);
+                }
+                $note = mb_substr(trim(post_str('note')), 0, 500);
+                $atRaw = trim(post_str('remind_at'));
+                $ts = $atRaw !== '' ? strtotime($atRaw) : false;
+                $remindAt = $ts ? date('Y-m-d H:i:s', $ts) : date('Y-m-d H:i:s', time() + 3600);
+                $rep = in_array(post_str('repeat_mode', 'none'), ['none', 'daily', 'weekly', 'monthly'], true)
+                    ? post_str('repeat_mode', 'none') : 'none';
+                $roleTarget = null;
+                $rt = post_str('role_target');
+                if ($rt !== '' && in_array($user['role'], ['admin', 'editor'], true) && in_array($rt, ['admin', 'editor', 'reporter', 'staff'], true)) {
+                    $roleTarget = $rt;
+                }
+                $id = db_insert(plugin_table(AIC_SLUG, 'tasks'), [
+                    'user_id'     => $uid,
+                    'role_target' => $roleTarget,
+                    'title'       => $title,
+                    'note'        => $note !== '' ? $note : null,
+                    'repeat_mode' => $rep,
+                    'remind_at'   => $remindAt,
+                    'notified'    => 0,
+                    'is_done'     => 0,
+                    'created_at'  => now(),
+                ]);
+                aic_json_out(['ok' => true, 'id' => $id, 'remind_at' => ar_date($remindAt, true)]);
+
+            case 'reminder_toggle':
+                $tid = post_int('id');
+                $tTasks = plugin_table(AIC_SLUG, 'tasks');
+                $task = db_row(
+                    "SELECT * FROM {$tTasks} WHERE id = ? AND (user_id = ? OR role_target = ? OR role_target = 'staff')",
+                    [$tid, $uid, (string)$user['role']]
+                );
+                if (!$task) {
+                    aic_json_out(['ok' => false, 'error' => 'التذكير غير موجود.'], 404);
+                }
+                $done = (int)$task['is_done'] ? 0 : 1;
+                db_update($tTasks, ['is_done' => $done], 'id = ?', [$tid]);
+                aic_json_out(['ok' => true, 'is_done' => (bool)$done]);
+
+            case 'reminder_delete':
+                $tid = post_int('id');
+                $tTasks = plugin_table(AIC_SLUG, 'tasks');
+                $task = db_row("SELECT * FROM {$tTasks} WHERE id = ?", [$tid]);
+                if (!$task || ((int)$task['user_id'] !== $uid && ($user['role'] ?? '') !== 'admin')) {
+                    aic_json_out(['ok' => false, 'error' => 'غير مصرح بحذف هذا التذكير.'], 403);
+                }
+                db_delete($tTasks, 'id = ?', [$tid]);
+                aic_json_out(['ok' => true]);
+
+            case 'ahli_fetch':
                 $region = in_array(post_str('region', 'all'), ['all', 'saudi', 'global', 'media'], true)
                     ? post_str('region', 'all') : 'all';
-                $text = aic_ahli_ai_briefing($region, 18);
-                aic_json_out(['ok' => true, 'brief' => $text]);
-            }
-
-            if ($op === 'ahli_draft') {
-                $ahliId = post_int('ahli_id');
-                if ($ahliId <= 0) {
-                    aic_json_out(['ok' => false, 'error' => 'معرّف الخبر غير صالح.'], 422);
+                $q = trim(post_str('q'));
+                $refresh = post_str('refresh') === '1';
+                $sync = aic_ahli_sync_feeds($refresh, $region);
+                $rows = aic_ahli_query(['region' => $region, 'q' => $q, 'limit' => 24]);
+                if (!$rows && !$refresh && $q === '') {
+                    $sync = aic_ahli_sync_feeds(true, $region);
+                    $rows = aic_ahli_query(['region' => $region, 'q' => $q, 'limit' => 24]);
                 }
-                $res = aic_ahli_create_draft($user, ['ahli_id' => $ahliId]);
+                $digest = aic_ahli_digest(48);
+                $items = [];
+                foreach ($rows as $r) {
+                    $dt = (string)($r['published_at'] ?: $r['fetched_at']);
+                    $items[] = [
+                        'id'             => (int)$r['id'],
+                        'region'         => (string)$r['region'],
+                        'region_label'   => aic_ahli_region_label((string)$r['region']),
+                        'source_name'    => (string)$r['source_name'],
+                        'title'          => (string)$r['title'],
+                        'summary'        => $r['summary'] ? mb_substr((string)$r['summary'], 0, 260) : '',
+                        'url'            => (string)$r['url'],
+                        'date_label'     => ar_date($dt, true),
+                        'time_ago'       => time_ago($dt),
+                        'is_saved_draft' => (bool)(int)$r['is_saved_draft'],
+                        'edit_url'       => !empty($r['news_id']) ? panel_url('news_edit.php?id=' . (int)$r['news_id']) : '',
+                    ];
+                }
+                aic_json_out([
+                    'ok'     => true,
+                    'counts' => $digest['counts'],
+                    'sync'   => $sync,
+                    'items'  => $items,
+                ]);
+
+            case 'ahli_brief':
+                $region = in_array(post_str('region', 'all'), ['all', 'saudi', 'global', 'media'], true)
+                    ? post_str('region', 'all') : 'all';
+                $brief = aic_ahli_ai_briefing($region);
+                aic_json_out(['ok' => true, 'brief' => $brief]);
+
+            case 'ahli_draft':
+                $res = aic_ahli_create_draft($user, ['ahli_id' => post_int('ahli_id')]);
                 aic_json_out(['ok' => true] + $res);
-            }
-
-            $edRes = aic_handle_editor_ajax($user, $op);
-            if ($edRes !== null) {
-                aic_json_out($edRes);
-            }
-
-            if ($op === 'daily_report') {
-                $rep = aic_generate_daily_report(true);
-                aic_json_out(['ok' => true, 'title' => $rep['title'] ?? 'التقرير التنفيذي', 'body' => $rep['body'] ?? '']);
-            }
-
-            if ($op === 'chat') {
-                $msg = mb_substr(post_str('message'), 0, 2000);
-                if ($msg === '') {
-                    aic_json_out(['ok' => false, 'error' => 'اكتب رسالتك أولاً.'], 422);
-                }
-                $ans = aic_agent_converse($user, $msg);
-                aic_json_out(['ok' => true] + $ans);
-            }
-
-            aic_json_out(['ok' => false, 'error' => 'عملية غير معروفة (' . $op . ').'], 400);
-        } catch (Throwable $e) {
-            $msg = trim($e->getMessage());
-            if ($msg === '') {
-                $msg = 'خطأ داخلي (' . get_class($e) . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . ')';
-            }
-            aic_json_out(['ok' => false, 'error' => $msg], 422);
         }
+
+        aic_json_out(['ok' => false, 'error' => 'عملية غير معروفة.'], 400);
+    } catch (Throwable $e) {
+        aic_json_out(['ok' => false, 'error' => $e->getMessage()], 422);
+    }
+}
+
+/* ============================================================
+ *  صفحة المدير الذكي في لوحة التحكم (للمدير والفريق)
+ * ============================================================ */
+register_panel_page(AIC_SLUG, function (array $user): void {
+    if (is_post() && post_str('aic_ajax') === '1') {
+        aic_handle_panel_ajax($user);
     }
 
-    /* ---------- عرض صفحة المساعد الكاملة ---------- */
+    $uid = (int)$user['id'];
+    $isAdmin = ($user['role'] ?? '') === 'admin';
+    $ready = aic_ready();
+
+    // معالجة نموذج إعدادات الإضافة للمدير قبل الطباعة
+    $settingsHtml = '';
+    if ($isAdmin) {
+        $settingsHtml = ext_settings_form(AIC_SLUG, [
+            'auto_mod'               => ['label' => 'فحص التعليقات الجديدة تلقائياً بالذكاء الاصطناعي', 'type' => 'checkbox', 'default' => '1'],
+            'auto_reject_spam'       => ['label' => 'رفض التعليقات المصنفة SPAM أو مسيئة تلقائياً', 'type' => 'checkbox', 'default' => '0'],
+            'auto_approve_clean'     => ['label' => 'اعتماد التعليقات النظيفة (OK) تلقائياً', 'type' => 'checkbox', 'default' => '0'],
+            'auto_social_on_publish' => ['label' => 'توليد منشور تواصل وإرسال إشعار عند نشر أي خبر', 'type' => 'checkbox', 'default' => '0'],
+            'auto_daily_report'      => ['label' => 'توليد التقرير التنفيذي اليومي تلقائياً', 'type' => 'checkbox', 'default' => '1'],
+            'pending_hours'          => ['label' => 'التنبيه عن الأخبار المعلّقة بعد (ساعات)', 'type' => 'number', 'default' => '4'],
+            'ahli_auto_sync'         => ['label' => 'مزامنة رادار أخبار الأهلي تلقائياً في الخلفية', 'type' => 'checkbox', 'default' => '1'],
+            'ahli_sync_minutes'      => ['label' => 'فاصل مزامنة رادار الأهلي (بالدقائق)', 'type' => 'number', 'default' => '60'],
+            'ahli_notify_new'        => ['label' => 'إرسال إشعار عند رصد أخبار جديدة للأهلي', 'type' => 'checkbox', 'default' => '0'],
+            'ahli_extra_feeds'       => ['label' => 'مصادر RSS إضافية لرادار الأهلي (رابط في كل سطر)', 'type' => 'textarea', 'default' => ''],
+            'persona_note'           => ['label' => 'توجيه إضافي لأسلوب المساعد الذكي', 'type' => 'textarea', 'default' => ''],
+        ], 'إعدادات المدير الذكي');
+    }
+
     $sid = aic_chat_session_key($uid);
     $history = aic_chat_history($uid, $sid, 12);
+
+    $tTasks = plugin_table(AIC_SLUG, 'tasks');
     $tasks = db_all(
-        "SELECT * FROM {$tTasks} WHERE user_id = ? OR role_target = ? OR role_target = 'staff' ORDER BY is_done ASC, remind_at ASC LIMIT 60",
+        "SELECT * FROM {$tTasks} WHERE (user_id = ? OR role_target = ? OR role_target = 'staff') ORDER BY is_done ASC, remind_at ASC LIMIT 30",
         [$uid, (string)$user['role']]
     );
-    $reports = $user['role'] === 'admin' ? db_all("SELECT * FROM {$tRep} ORDER BY id DESC LIMIT 7") : [];
-    $logs = in_array($user['role'], ['admin', 'editor'], true) ? db_all("SELECT * FROM {$tLogs} ORDER BY id DESC LIMIT 30") : [];
-    $repLbl = ['none' => '', 'daily' => 'يومي', 'weekly' => 'أسبوعي', 'monthly' => 'شهري'];
 
-    $ahliItems = [];
-    $ahliCounts = ['saudi' => 0, 'global' => 0, 'media' => 0, 'total' => 0];
-    try {
-        $ahliItems = aic_ahli_query(['region' => 'all', 'limit' => 18]);
-        $ahliDigest = aic_ahli_digest(48);
-        $ahliCounts = $ahliDigest['counts'] ?? $ahliCounts;
-    } catch (Throwable $e) {
-    }
-    $badgeClass = ['saudi' => 'b-green', 'global' => 'b-blue', 'media' => 'b-amber'];
+    $digest = aic_ahli_digest(48);
+    $ahliItems = aic_ahli_query(['region' => 'all', 'limit' => 12]);
+    $reports = $isAdmin ? db_all('SELECT * FROM ' . plugin_table(AIC_SLUG, 'reports') . ' ORDER BY id DESC LIMIT 10') : [];
     ?>
     <div class="aic-page">
-      <!-- رادار أخبار النادي الأهلي السعودي -->
-      <section class="panel-card" id="ahli-radar">
-        <div class="card-head">
-          <h3><?= icon('globe', 19) ?> رادار أخبار النادي الأهلي السعودي</h3>
-          <div class="aic-ahli-stats" id="aic-ahli-stats">
-            <span class="badge b-green">السعودية: <b id="aic-cnt-saudi"><?= (int)$ahliCounts['saudi'] ?></b></span>
-            <span class="badge b-blue">العالمية: <b id="aic-cnt-global"><?= (int)$ahliCounts['global'] ?></b></span>
-            <span class="badge b-amber">الإعلام: <b id="aic-cnt-media"><?= (int)$ahliCounts['media'] ?></b></span>
-          </div>
-        </div>
-        <p class="hint" style="margin-bottom:12px">متابعة آلية لأحدث أخبار النادي الأهلي السعودي من الصحف السعودية، الصحافة العالمية، ووسائل الإعلام الرياضية — مع إمكانية التلخيص أو تحويل أي خبر إلى مسودة عربية جاهزة.</p>
-
-        <div class="aic-ahli-bar">
-          <div class="aic-ahli-tabs" role="tablist" aria-label="تصفية المصادر">
-            <button type="button" class="btn btn-primary btn-sm aic-tab is-active" data-ahli-region="all">الكل</button>
-            <button type="button" class="btn btn-soft btn-sm aic-tab" data-ahli-region="saudi">الصحافة السعودية</button>
-            <button type="button" class="btn btn-soft btn-sm aic-tab" data-ahli-region="global">الصحافة العالمية</button>
-            <button type="button" class="btn btn-soft btn-sm aic-tab" data-ahli-region="media">وسائل الإعلام</button>
-          </div>
-          <div class="aic-ahli-controls">
-            <input type="search" class="in in-sm" id="aic-ahli-q" placeholder="بحث (محرز، يايسله، صفقة، إصابة...)">
-            <button type="button" class="btn btn-soft btn-sm" id="aic-ahli-refresh"><?= icon('undo', 14) ?> تحديث المصادر الآن</button>
-            <button type="button" class="btn btn-gold btn-sm" id="aic-ahli-brief"<?= aic_ready() ? '' : ' disabled' ?>><?= icon('sparkles', 14) ?> ملخص ذكي شامل</button>
-          </div>
-        </div>
-
-        <div id="aic-ahli-brief-out" class="aic-out" hidden></div>
-
-        <div id="aic-ahli-list" class="aic-ahli-grid">
-          <?php if ($ahliItems): foreach ($ahliItems as $item):
-              $reg = (string)$item['region'];
-              $pub = (string)($item['published_at'] ?: $item['fetched_at']);
-              $bCls = $badgeClass[$reg] ?? 'b-gray';
-              ?>
-              <article class="aic-ahli-card" data-ahli-id="<?= (int)$item['id'] ?>">
-                <div class="aic-ahli-meta">
-                  <span class="badge <?= e($bCls) ?>"><?= e(aic_ahli_region_label($reg)) ?></span>
-                  <span class="aic-ahli-src"><?= e($item['source_name']) ?></span>
-                  <small title="<?= e(ar_date($pub, true)) ?>"><?= e(time_ago($pub)) ?></small>
-                </div>
-                <h4 class="aic-ahli-title">
-                  <a href="<?= e($item['url']) ?>" target="_blank" rel="noopener noreferrer nofollow"><?= e($item['title']) ?></a>
-                </h4>
-                <?php if (!empty($item['summary'])): ?>
-                  <p class="aic-ahli-sum"><?= e(str_limit((string)$item['summary'], 200)) ?></p>
-                <?php endif; ?>
-                <div class="aic-ahli-acts">
-                  <a class="btn btn-ghost btn-sm" href="<?= e($item['url']) ?>" target="_blank" rel="noopener noreferrer nofollow"><?= icon('external', 14) ?> فتح المصدر</a>
-                  <?php if (can('news.create')): ?>
-                    <?php if ((int)$item['is_saved_draft'] && !empty($item['news_id'])): ?>
-                      <a class="btn btn-soft btn-sm" href="<?= e(panel_url('news_edit.php?id=' . (int)$item['news_id'])) ?>"><?= icon('edit', 14) ?> فتح المسودة</a>
-                    <?php else: ?>
-                      <button type="button" class="btn btn-primary btn-sm" data-ahli-draft="<?= (int)$item['id'] ?>"<?= aic_ready() ? '' : ' disabled' ?>><?= icon('sparkles', 14) ?> صياغة مسودة خبر</button>
-                    <?php endif; ?>
-                  <?php endif; ?>
-                </div>
-              </article>
-          <?php endforeach; else: ?>
-            <div class="muted-center" data-ahli-empty="1" style="grid-column:1/-1;padding:24px">جاري انتظار جلب أحدث أخبار الأهلي السعودي من المصادر السعودية والعالمية...</div>
-          <?php endif; ?>
-        </div>
-      </section>
-
-      <?php if (can('news.create') && can('media.upload')): ?>
-      <section class="panel-card" id="compose-media">
-        <div class="card-head">
-          <h3><?= icon('image', 19) ?> صياغة خبر من صور ونقاط (بالرؤية البصرية)</h3>
-          <span class="badge b-green">حتى 3 صور</span>
-        </div>
-        <p class="hint" style="margin-bottom:12px">أرفق من 1 إلى 3 صور واكتب النقاط الأساسية؛ سيقرأ المساعد الصور بصرياً، يرفعها للمكتبة، يضع الأولى غلافاً، يوزّع البقية داخل الخبر، ويجهّز لك مسودة كاملة.</p>
-        <form id="aic-page-vision-form" class="aic-vision-page-form" enctype="multipart/form-data">
-          <div class="form-grid">
-            <div>
-              <label class="lbl">الصور المرفقة (1 إلى 3 صور)</label>
-              <input class="in" type="file" id="aic-page-vis-files" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
-              <div id="aic-page-vis-preview" class="aic-vis-preview"></div>
-            </div>
-            <div>
-              <label class="lbl">النقاط أو المعلومات الأساسية</label>
-              <textarea class="in" id="aic-page-vis-points" rows="5" placeholder="• النقطة الأولى&#10;• النقطة الثانية&#10;• النقطة الثالثة" required></textarea>
-            </div>
-          </div>
-          <div class="btn-row" style="margin-top:12px">
-            <button type="submit" class="btn btn-primary"<?= aic_ready() ? '' : ' disabled' ?>><?= icon('sparkles', 17) ?> تحليل الصور وإنشاء مسودة الخبر</button>
-          </div>
-          <div id="aic-page-vis-out" class="aic-out" hidden></div>
-        </form>
-      </section>
+      <?php if (!$ready): ?>
+        <div class="flash flash-warn"><?= icon('alert', 18) ?><span>الذكاء الاصطناعي غير مفعّل حالياً. <?= $isAdmin ? 'فعّله وأدخل مفتاح API من <a href="' . e(panel_url('settings.php?tab=ai')) . '">إعدادات الذكاء الاصطناعي</a>.' : 'اطلب من المدير تفعيله من الإعدادات.' ?></span></div>
       <?php endif; ?>
 
       <section class="panel-card">
         <div class="card-head">
-          <h3><?= icon('sparkles', 19) ?> المدير الذكي — غرفة القيادة والمحادثة</h3>
-          <div style="display:flex;gap:8px;align-items:center">
-            <?php if (!aic_ready()): ?><span class="badge b-amber">AI غير مفعّل</span><?php else: ?><span class="badge b-green"><?= e(ai_provider()) ?> · <?= e(ai_model()) ?></span><?php endif; ?>
-            <button type="button" class="btn btn-ghost btn-sm" data-aic-reset-chat title="بدء محادثة جديدة"><?= icon('undo', 14) ?> محادثة جديدة</button>
-          </div>
+          <h3><?= icon('sparkles', 18) ?> المساعد التنفيذي الذكي</h3>
+          <button type="button" class="btn btn-ghost btn-sm" data-aic-reset-chat><?= icon('plus', 15) ?> محادثة جديدة</button>
         </div>
-
         <div class="aic-quick-prompts">
-          <button type="button" class="btn btn-soft btn-sm" data-aic-prompt="اجلب أحدث أخبار النادي الأهلي السعودي اليوم من الصحافة السعودية والصحافة العالمية ووسائل الإعلام، وصنّفها لي مع ذكر المصادر.">أخبار الأهلي السعودي اليوم</button>
-          <button type="button" class="btn btn-soft btn-sm" data-aic-prompt="أعطني تقريراً شاملاً عن وضع الموقع اليوم: الأخبار، المشاهدات، والمهام العاجلة.">تقرير الحالة الآن</button>
-          <?php if (can('news.view_all')): ?><button type="button" class="btn btn-soft btn-sm" data-aic-prompt="قيّم أداء الكتّاب والتصنيفات خلال آخر 30 يوماً وما التصنيفات التي تحتاج تنشيطاً؟">تحليل الكتّاب والتصنيفات</button><?php endif; ?>
-          <?php if (can('comment.moderate')): ?><button type="button" class="btn btn-soft btn-sm" data-aic-prompt="افحص التعليقات المعلّقة حالياً وأخبرني أيها يستحق القبول وأيها يبدو سبام مع أزرار تنفيذ.">فحص التعليقات المعلّقة</button><?php endif; ?>
-          <?php if (can('news.create')): ?><button type="button" class="btn btn-soft btn-sm" data-aic-prompt="اقترح 3 أفكار أخبار مهمة لليوم وجهّز لي مسودة لأقوى فكرة.">توليد مسودة خبر</button><?php endif; ?>
-          <?php if ($user['role'] === 'admin'): ?><button type="button" class="btn btn-soft btn-sm" data-aic-prompt="راجع حالة الأمان والجاهزية ومحاولات الدخول الفاشلة وآخر النشاط وأخبرني بأي مخاطر.">فحص الأمان والسجلات</button><?php endif; ?>
+          <button type="button" class="btn btn-soft btn-sm" data-aic-prompt="أعطني نظرة عامة على حالة الموقع والأخبار اليوم">ملخص الموقع اليوم</button>
+          <button type="button" class="btn btn-soft btn-sm" data-aic-prompt="ما الأخبار الأكثر قراءة هذا الأسبوع؟">الأكثر قراءة</button>
+          <button type="button" class="btn btn-soft btn-sm" data-aic-prompt="أعطني موجزاً لأحدث أخبار الأهلي السعودي">موجز أخبار الأهلي</button>
+          <?php if (can('comment.moderate')): ?>
+            <button type="button" class="btn btn-soft btn-sm" data-aic-prompt="راجع التعليقات المعلّقة واقترح القرار المناسب">مراجعة التعليقات</button>
+          <?php endif; ?>
         </div>
-
         <div class="aic-chat" data-aic-chat>
           <div class="aic-messages" data-aic-messages>
             <?php if (!$history): ?>
-              <div class="aic-msg is-bot"><p>مرحباً <?= e(explode(' ', trim((string)$user['name']))[0]) ?>! أنا مديرك الذكي. أستطيع جلب أخبار النادي الأهلي السعودي من الصحافة السعودية والعالمية ووسائل الإعلام وتحويلها لمسودات، والبحث في أخبارك، وتحليل الأداء، ومراجعة التعليقات، وفحص الأمان. ماذا نبدأ به اليوم؟</p></div>
-            <?php else: ?>
-              <?php foreach ($history as $hm): ?>
-                <div class="aic-msg <?= $hm['role'] === 'user' ? 'is-user' : 'is-bot' ?>"><p><?= e($hm['content']) ?></p></div>
-              <?php endforeach; ?>
-            <?php endif; ?>
+              <div class="aic-msg is-bot"><p>مرحباً <?= e((string)$user['name']) ?>! أستطيع قراءة إحصائيات الموقع، تحليل المحتوى، رصد أخبار الأهلي، واقتراح إجراءات تنفيذية لتأكيدها بضغطة زر.</p></div>
+            <?php else: foreach ($history as $h): ?>
+              <div class="aic-msg <?= $h['role'] === 'user' ? 'is-user' : 'is-bot' ?>"><p><?= e((string)$h['content']) ?></p></div>
+            <?php endforeach; endif; ?>
           </div>
           <form class="aic-input-row" data-aic-chat-form>
-            <input class="in" type="text" maxlength="2000" placeholder="اطلب أي مهمة إدارية أو تحريرية أو اسأل عن أخبار الأهلي..." required>
-            <button class="btn btn-primary" type="submit"><?= icon('send', 16) ?> إرسال</button>
+            <input class="in" type="text" placeholder="اكتب طلبك هنا..." autocomplete="off"<?= $ready ? '' : ' disabled' ?>>
+            <button class="btn btn-primary" type="submit"<?= $ready ? '' : ' disabled' ?>><?= icon('send', 16) ?> إرسال</button>
           </form>
         </div>
       </section>
 
-      <div class="grid-2" id="reminders">
-        <section class="panel-card">
-          <div class="card-head"><h3><?= icon('bell', 18) ?> التذكيرات والمهام المجدولة</h3></div>
+      <?php if (can('news.create') && can('media.upload')): ?>
+      <section class="panel-card">
+        <div class="card-head"><h3><?= icon('image', 18) ?> صياغة خبر من صور ونقاط (Vision AI)</h3></div>
+        <form id="aic-page-vision-form">
+          <label class="lbl" for="aic-page-vis-files">أرفق حتى 3 صور (الصورة الأولى ستكون الغلاف)</label>
+          <input class="in" id="aic-page-vis-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
+          <div id="aic-page-vis-preview" class="aic-vis-preview"></div>
+          <label class="lbl" for="aic-page-vis-points">النقاط أو التفاصيل الأساسية</label>
+          <textarea class="in" id="aic-page-vis-points" rows="4" placeholder="• النقطة الأولى&#10;• النقطة الثانية" required></textarea>
+          <div class="btn-row" style="margin-top:12px">
+            <button type="submit" class="btn btn-gold"<?= $ready ? '' : ' disabled' ?>><?= icon('sparkles', 16) ?> تحليل الصور وحفظ مسودة خبر</button>
+          </div>
+        </form>
+        <div id="aic-page-vis-out" class="aic-out" hidden></div>
+      </section>
+      <?php endif; ?>
+
+      <section class="panel-card" id="ahli-radar">
+        <div class="card-head">
+          <h3><?= icon('bolt', 18) ?> رادار أخبار النادي الأهلي السعودي</h3>
+          <div class="aic-ahli-stats">
+            <span class="badge b-green">السعودية: <b id="aic-cnt-saudi"><?= (int)($digest['counts']['saudi'] ?? 0) ?></b></span>
+            <span class="badge b-blue">العالمية: <b id="aic-cnt-global"><?= (int)($digest['counts']['global'] ?? 0) ?></b></span>
+            <span class="badge b-amber">الإعلام: <b id="aic-cnt-media"><?= (int)($digest['counts']['media'] ?? 0) ?></b></span>
+          </div>
+        </div>
+        <div class="aic-ahli-bar">
+          <div class="aic-ahli-tabs">
+            <button type="button" class="btn btn-primary btn-sm is-active" data-ahli-region="all">الكل</button>
+            <button type="button" class="btn btn-soft btn-sm" data-ahli-region="saudi">الصحافة السعودية</button>
+            <button type="button" class="btn btn-soft btn-sm" data-ahli-region="global">الصحافة العالمية</button>
+            <button type="button" class="btn btn-soft btn-sm" data-ahli-region="media">وسائل الإعلام</button>
+          </div>
+          <div class="aic-ahli-controls">
+            <input class="in in-sm" id="aic-ahli-q" type="search" placeholder="ابحث في أخبار الأهلي...">
+            <button type="button" class="btn btn-soft btn-sm" id="aic-ahli-refresh">تحديث المصادر الآن</button>
+            <button type="button" class="btn btn-gold btn-sm" id="aic-ahli-brief"<?= $ready ? '' : ' disabled' ?>>نشرة موجزة بالذكاء</button>
+          </div>
+        </div>
+        <div id="aic-ahli-brief-out" class="aic-out" hidden></div>
+        <div id="aic-ahli-list" class="aic-ahli-grid">
+          <?php if (!$ahliItems): ?>
+            <div data-ahli-empty="1" class="muted-center" style="grid-column:1/-1;padding:24px">جاري جلب أحدث أخبار النادي الأهلي السعودي...</div>
+          <?php else: foreach ($ahliItems as $it):
+              $reg = (string)$it['region'];
+              $bCls = ['saudi' => 'b-green', 'global' => 'b-blue', 'media' => 'b-amber'][$reg] ?? 'b-gray';
+              $dt = (string)($it['published_at'] ?: $it['fetched_at']);
+          ?>
+            <article class="aic-ahli-card" data-ahli-id="<?= (int)$it['id'] ?>">
+              <div class="aic-ahli-meta">
+                <span class="badge <?= $bCls ?>"><?= e(aic_ahli_region_label($reg)) ?></span>
+                <span class="aic-ahli-src"><?= e((string)$it['source_name']) ?></span>
+                <small title="<?= e(ar_date($dt, true)) ?>"><?= e(time_ago($dt)) ?></small>
+              </div>
+              <h4 class="aic-ahli-title"><a href="<?= e((string)$it['url']) ?>" target="_blank" rel="noopener noreferrer nofollow"><?= e((string)$it['title']) ?></a></h4>
+              <?php if (!empty($it['summary'])): ?><p class="aic-ahli-sum"><?= e(mb_substr((string)$it['summary'], 0, 260)) ?></p><?php endif; ?>
+              <div class="aic-ahli-acts">
+                <a class="btn btn-ghost btn-sm" href="<?= e((string)$it['url']) ?>" target="_blank" rel="noopener noreferrer nofollow">فتح المصدر</a>
+                <?php if (can('news.create')): ?>
+                  <?php if (!empty($it['is_saved_draft']) && !empty($it['news_id'])): ?>
+                    <a class="btn btn-soft btn-sm" href="<?= e(panel_url('news_edit.php?id=' . (int)$it['news_id'])) ?>">فتح المسودة</a>
+                  <?php else: ?>
+                    <button type="button" class="btn btn-primary btn-sm" data-ahli-draft="<?= (int)$it['id'] ?>"<?= $ready ? '' : ' disabled' ?>>صياغة مسودة خبر</button>
+                  <?php endif; ?>
+                <?php endif; ?>
+              </div>
+            </article>
+          <?php endforeach; endif; ?>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <section class="panel-card" id="reminders">
+          <div class="card-head"><h3><?= icon('clock', 18) ?> التذكيرات والمهام المجدولة</h3></div>
           <form id="aic-rem-form" class="aic-rem-form">
-            <input class="in" name="title" maxlength="200" placeholder="عنوان المهمة أو التذكير..." required>
+            <input class="in" name="title" placeholder="عنوان التذكير أو المهمة..." maxlength="200" required>
             <div class="aic-rem-row">
-              <input class="in" type="datetime-local" name="remind_at" value="<?= e(date('Y-m-d\TH:i', time() + 3600)) ?>">
+              <input class="in" type="datetime-local" name="remind_at" aria-label="موعد التذكير">
               <select class="in" name="repeat_mode" aria-label="التكرار">
                 <option value="none">مرة واحدة</option>
-                <option value="daily">يومي</option>
-                <option value="weekly">أسبوعي</option>
-                <option value="monthly">شهري</option>
+                <option value="daily">يومياً</option>
+                <option value="weekly">أسبوعياً</option>
+                <option value="monthly">شهرياً</option>
               </select>
-            </div>
-            <div class="aic-rem-row">
-              <input class="in" name="note" maxlength="500" placeholder="ملاحظات إضافية (اختياري)">
               <?php if (in_array($user['role'], ['admin', 'editor'], true)): ?>
-              <select class="in" name="role_target" aria-label="موجه إلى">
-                <option value="">لي شخصياً</option>
-                <option value="editor">لكل المحررين</option>
-                <option value="reporter">لكل المراسلين</option>
-                <option value="staff">لكامل الفريق</option>
-                <option value="admin">للمدراء</option>
-              </select>
+                <select class="in" name="role_target" aria-label="الموجّه إليه">
+                  <option value="">لي فقط</option>
+                  <option value="staff">لكل الفريق</option>
+                  <option value="editor">للمحررين</option>
+                  <option value="reporter">للمراسلين</option>
+                  <option value="admin">للمدراء</option>
+                </select>
               <?php endif; ?>
             </div>
-            <button class="btn btn-primary" type="submit"><?= icon('plus', 16) ?> حفظ التذكير</button>
+            <input class="in" name="note" placeholder="ملاحظة إضافية (اختياري)" maxlength="500">
+            <button type="submit" class="btn btn-primary btn-sm"><?= icon('plus', 15) ?> إضافة تذكير</button>
           </form>
-          <ul class="aic-tasks" id="aic-tasks">
-            <?php foreach ($tasks as $tk): ?>
-              <li class="<?= (int)$tk['is_done'] ? 'is-done' : '' ?>" data-task-id="<?= (int)$tk['id'] ?>">
-                <button type="button" class="ib <?= (int)$tk['is_done'] ? 'ok' : '' ?>" data-task-toggle title="تبديل الإنجاز"><?= icon('check', 15) ?></button>
+          <ul id="aic-tasks" class="aic-tasks">
+            <?php if (!$tasks): ?>
+              <li data-empty class="muted-center">لا توجد تذكيرات مجدولة حالياً.</li>
+            <?php else: foreach ($tasks as $t): ?>
+              <li class="<?= (int)$t['is_done'] ? 'is-done' : '' ?>" data-task-id="<?= (int)$t['id'] ?>">
+                <button type="button" class="ib" data-task-toggle title="تبديل الإنجاز">✓</button>
                 <div class="aic-task-txt">
-                  <b><?= e($tk['title']) ?></b>
-                  <small>
-                    <?= e(ar_date($tk['remind_at'], true)) ?>
-                    <?= !empty($repLbl[$tk['repeat_mode']]) ? ' · تكرار ' . e($repLbl[$tk['repeat_mode']]) : '' ?>
-                    <?= !empty($tk['role_target']) ? ' · موجه لـ ' . e($tk['role_target']) : '' ?>
-                    <?= $tk['note'] ? ' — ' . e($tk['note']) : '' ?>
-                  </small>
+                  <b><?= e((string)$t['title']) ?></b>
+                  <small><?= e(ar_date((string)$t['remind_at'], true)) ?><?= $t['note'] ? ' — ' . e((string)$t['note']) : '' ?></small>
                 </div>
-                <button type="button" class="ib danger" data-task-del title="حذف"><?= icon('trash', 15) ?></button>
+                <button type="button" class="ib danger" data-task-del title="حذف">✕</button>
               </li>
-            <?php endforeach; ?>
-            <?php if (!$tasks): ?><li class="muted-center" data-empty>لا توجد تذكيرات مسجلة.</li><?php endif; ?>
+            <?php endforeach; endif; ?>
           </ul>
         </section>
 
-        <?php if ($user['role'] === 'admin'): ?>
+        <?php if ($isAdmin): ?>
         <section class="panel-card" id="reports">
           <div class="card-head">
-            <h3><?= icon('book', 18) ?> التقارير التنفيذية اليومية</h3>
-            <button type="button" class="btn btn-gold btn-sm" id="aic-gen-report"<?= aic_ready() ? '' : ' disabled' ?>>توليد تقرير الآن</button>
+            <h3><?= icon('activity', 18) ?> التقارير التنفيذية اليومية</h3>
+            <button type="button" class="btn btn-gold btn-sm" id="aic-gen-report"<?= $ready ? '' : ' disabled' ?>><?= icon('sparkles', 15) ?> توليد تقرير الآن</button>
           </div>
           <div id="aic-reports-list" class="aic-reports">
-            <?php if ($reports): foreach ($reports as $rp): ?>
-              <details class="aic-rep-item" <?= $rp === $reports[0] ? 'open' : '' ?>>
-                <summary><b><?= e($rp['title']) ?></b><small><?= e(time_ago($rp['created_at'])) ?></small></summary>
-                <div class="aic-rep-body"><?= nl2br(e($rp['body'])) ?></div>
+            <?php if (!$reports): ?>
+              <p class="muted-center">لا توجد تقارير محفوظة بعد.</p>
+            <?php else: foreach ($reports as $i => $rep): ?>
+              <details class="aic-rep-item"<?= $i === 0 ? ' open' : '' ?>>
+                <summary><b><?= e((string)$rep['title']) ?></b><small><?= e(ar_date((string)$rep['created_at'], true)) ?></small></summary>
+                <div class="aic-rep-body" style="white-space:pre-line"><?= e((string)$rep['body']) ?></div>
               </details>
-            <?php endforeach; else: ?>
-              <p class="muted-center">ستُحفظ هنا التقارير التنفيذية اليومية تلقائياً أو عند الضغط على «توليد تقرير الآن».</p>
-            <?php endif; ?>
+            <?php endforeach; endif; ?>
           </div>
         </section>
         <?php endif; ?>
       </div>
 
-      <?php if ($logs !== [] || in_array($user['role'], ['admin', 'editor'], true)): ?>
-      <section class="panel-card">
-        <div class="card-head"><h3><?= icon('activity', 18) ?> سجل مراقبة المساعد والتنبيهات</h3></div>
-        <?php if ($logs): ?>
-          <ul class="timeline">
-            <?php foreach ($logs as $lg): ?>
-              <li><span class="dot"></span><div><b><?= e($lg['summary']) ?></b> <span class="badge b-<?= $lg['severity'] === 'danger' ? 'red' : ($lg['severity'] === 'warn' ? 'amber' : 'gray') ?>"><?= e($lg['kind']) ?></span><?= $lg['details'] ? '<p class="hint" style="margin-top:3px">' . e(str_limit((string)$lg['details'], 220)) . '</p>' : '' ?><small><?= e(time_ago($lg['created_at'])) ?></small></div></li>
-            <?php endforeach; ?>
-          </ul>
-        <?php else: ?>
-          <p class="muted-center">لا توجد سجلات مراقبة بعد.</p>
-        <?php endif; ?>
-      </section>
-      <?php endif; ?>
-
-      <?php if ($user['role'] === 'admin'): ?>
-        <?= ext_settings_form(AIC_SLUG, [
-            'auto_mod'               => ['label' => 'فحص تعليقات الأعضاء تلقائياً بالذكاء الاصطناعي', 'type' => 'checkbox', 'default' => '1'],
-            'auto_approve_clean'     => ['label' => 'اعتماد التعليقات السليمة تلقائياً (دون انتظار الموافقة اليدوية)', 'type' => 'checkbox', 'default' => '0'],
-            'auto_reject_spam'       => ['label' => 'رفض تعليقات السبام والإساءة الصريحة تلقائياً', 'type' => 'checkbox', 'default' => '0'],
-            'auto_social_on_publish' => ['label' => 'توليد منشور تواصل اجتماعي في الإشعارات تلقائياً عند نشر خبر', 'type' => 'checkbox', 'default' => '0'],
-            'auto_daily_report'      => ['label' => 'توليد تقرير تنفيذي يومي تلقائي للمدير', 'type' => 'checkbox', 'default' => '1'],
-            'pending_hours'          => ['label' => 'التذكير بالأخبار المعلّقة بعد (ساعات)', 'type' => 'number', 'default' => '4'],
-            'ahli_auto_sync'         => ['label' => 'تفعيل رادار أخبار الأهلي السعودي التلقائي في الخلفية', 'type' => 'checkbox', 'default' => '1'],
-            'ahli_sync_minutes'      => ['label' => 'فاصل تحديث أخبار الأهلي التلقائي (بالدقائق)', 'type' => 'number', 'default' => '60'],
-            'ahli_notify_new'        => ['label' => 'إشعار المحررين والمدراء عند رصد أخبار جديدة للأهلي', 'type' => 'checkbox', 'default' => '0'],
-            'ahli_extra_feeds'       => ['label' => 'روابط RSS إضافية لوسائل الإعلام الرياضية (اختياري)', 'type' => 'textarea', 'help' => 'أدخل رابط RSS واحد في كل سطر لإضافته إلى مصادر رادار الأهلي السعودي.'],
-            'persona_note'           => ['label' => 'توجيه خاص لأسلوب المساعد (اختياري)', 'type' => 'textarea', 'help' => 'مثال: ركّز على تغطية النادي الأهلي السعودي، وحافظ على نبرة رسمية في العناوين.'],
-        ], 'إعدادات المدير الذكي') ?>
+      <?php if ($isAdmin): ?>
+        <?= $settingsHtml ?>
       <?php endif; ?>
     </div>
     <?php
 }, [
     'title' => 'المدير الذكي',
-    'label' => 'المساعد الذكي',
+    'label' => 'المدير الذكي',
     'menu'  => true,
     'icon'  => 'sparkles',
     'roles' => ['admin', 'editor', 'reporter'],
     'panel' => 'both',
     'group' => 'main',
 ]);
-
-/* ============================================================
- *  3) الزر العائم + تمرير إعدادات JS في جميع صفحات اللوحة
- * ============================================================ */
-add_action('panel_footer', function (): void {
-    $u = current_user();
-    if (!$u || !is_staff_role((string)$u['role'])) {
-        return;
-    }
-
-    $csrfField = 'csrf_token';
-    if (function_exists('csrf_field')) {
-        try {
-            $rf = new ReflectionFunction('csrf_field');
-            $rt = $rf->getReturnType();
-            $isVoid = $rt instanceof ReflectionNamedType && $rt->getName() === 'void';
-            ob_start();
-            $ret = $isVoid ? null : csrf_field();
-            if ($isVoid) {
-                csrf_field();
-            }
-            $buf = (string)ob_get_clean();
-            $html = trim($buf) !== '' ? $buf : (string)$ret;
-            if (preg_match('/name=["\']([^"\']+)["\']/i', $html, $m)) {
-                $csrfField = $m[1];
-            }
-        } catch (Throwable $e) {
-            if (ob_get_level() > 0) {
-                ob_end_clean();
-            }
-        }
-    }
-
-    $cfg = [
-        'endpoint'  => ext_panel_url(AIC_SLUG),
-        'csrf'      => csrf_token(),
-        'csrfField' => $csrfField,
-        'ready'     => aic_ready(),
-        'role'      => (string)$u['role'],
-        'canCreate' => can('news.create'),
-        'editBase'  => panel_url('news_edit.php?id='),
-    ];
-    echo '<script>window.__aiCopilot=' . json_for_script($cfg) . ';</script>';
-
-    if (basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'ext.php' && get_str('p') === AIC_SLUG) {
-        return;
-    }
-    ?>
-    <button type="button" class="aic-fab" id="aic-fab" title="المدير الذكي" aria-label="فتح المدير الذكي">
-      <?= icon('sparkles', 22) ?>
-    </button>
-    <aside class="aic-drawer" id="aic-drawer" hidden aria-label="المدير الذكي">
-      <div class="aic-drawer-head">
-        <strong><?= icon('sparkles', 17) ?> المدير الذكي</strong>
-        <div class="aic-drawer-acts">
-          <button type="button" class="ib" data-aic-reset-chat title="محادثة جديدة"><?= icon('undo', 15) ?></button>
-          <a href="<?= e(ext_panel_url(AIC_SLUG)) ?>" class="ib" title="فتح مركز القيادة الكامل"><?= icon('external', 15) ?></a>
-          <button type="button" class="ib" id="aic-drawer-close" aria-label="إغلاق"><?= icon('close', 16) ?></button>
-        </div>
-      </div>
-      <div class="aic-chat" data-aic-chat>
-        <div class="aic-messages" data-aic-messages>
-          <div class="aic-msg is-bot"><p>مرحباً! أنا مديرك الذكي. اسألني عن أي شيء أو اطلب جلب أخبار الأهلي السعودي أو تنفيذ مهمة فوراً.</p></div>
-        </div>
-        <form class="aic-input-row" data-aic-chat-form>
-          <input class="in" type="text" maxlength="2000" placeholder="اكتب أمرك أو سؤالك..." required>
-          <button class="btn btn-primary btn-sm" type="submit"><?= icon('send', 15) ?></button>
-        </form>
-      </div>
-    </aside>
-    <?php
-});

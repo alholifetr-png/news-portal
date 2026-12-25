@@ -1,16 +1,18 @@
 <?php
 /**
- * المراقب الذكي (Guard):
- * 1. فحص التعليقات الجديدة بالذكاء الاصطناعي (SPAM / TOXIC / OK)
- * 2. كشف تشابه وتكرار الأخبار قبل النشر
- * 3. مراقبة الأمان وأداء الموقع وتكامل الإعدادات (admin_health_checks)
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : custom/plugins/ai-copilot/inc/guard.php
+ *  Description : المراقب الذكي للتعليقات والتكرار وصحة النظام
+ *  Version     : 2.0.6 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
 
-/* ============================================================
- *  1) الإشراف الذكي على تعليقات الأعضاء
- * ============================================================ */
 $GLOBALS['__aic_cmt_verdict'] = null;
 
 add_filter('comment_initial_status', function (string $status, array $user): string {
@@ -32,7 +34,8 @@ add_filter('comment_initial_status', function (string $status, array $user): str
             . '{"verdict":"OK|SPAM|TOXIC|REVIEW","reason":"سبب مختصر بالعربية أقل من 12 كلمة"}. '
             . 'SPAM = إعلان، روابط ترويجية، احتيال. TOXIC = سب، قذف، كراهية، ألفاظ بذيئة. OK = تعليق طبيعي محترم.',
             mb_substr($plain, 0, 1200),
-            180
+            180,
+            15
         );
         $v = strtoupper(trim((string)($res['verdict'] ?? 'REVIEW')));
         $reason = mb_substr(trim((string)($res['reason'] ?? '')), 0, 140);
@@ -68,9 +71,6 @@ add_action('comment_created', function (int $cid, string $type, int $entityId, s
     }
 }, 10, 4);
 
-/* ============================================================
- *  2) كاشف تكرار الأخبار (يُستدعى من المحرر أو عند التدقيق)
- * ============================================================ */
 function aic_find_similar_news(string $title, int $excludeId = 0): array
 {
     $norm = static function (string $s): array {
@@ -112,34 +112,27 @@ function aic_find_similar_news(string $title, int $excludeId = 0): array
     return array_slice($matches, 0, 5);
 }
 
-/* ============================================================
- *  3) فحوصات المراقب الذكي في بطاقة «الأمان والجاهزية»
- * ============================================================ */
 add_filter('admin_health_checks', function (array $items): array {
     if (!aic_ready()) {
         $items[] = ['info', 'المدير الذكي مثبّت، فعّل الذكاء الاصطناعي وأدخل المفتاح من الإعدادات لتشغيل كامل المهام.', panel_url('settings.php?tab=ai')];
     }
 
-    // 1. أخبار منشورة بدون ملخص أو غلاف (آخر 7 أيام)
     $since = date('Y-m-d H:i:s', strtotime('-7 day'));
     $noCover = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published' AND published_at >= ? AND (cover_id IS NULL OR cover_id = 0)", [$since]);
     if ($noCover > 0) {
         $items[] = ['info', "يوجد {$noCover} خبر منشور خلال 7 أيام بدون صورة غلاف (يضعف المشاركة وSEO).", panel_url('news.php?status=published')];
     }
 
-    // 2. أخبار معلّقة منذ أكثر من 24 ساعة
     $stale = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'pending' AND updated_at <= ?", [date('Y-m-d H:i:s', time() - 86400)]);
     if ($stale > 0) {
         $items[] = ['warn', "يوجد {$stale} خبر بانتظار المراجعة منذ أكثر من 24 ساعة.", panel_url('news.php?status=pending')];
     }
 
-    // 3. تصنيفات مفعّلة وفارغة تماماً
     $emptyCats = (int)db_val('SELECT COUNT(*) FROM categories c WHERE c.is_active = 1 AND (c.link_url IS NULL OR c.link_url = \'\') AND NOT EXISTS (SELECT 1 FROM news n WHERE n.category_id = c.id AND n.status = \'published\')');
     if ($emptyCats > 0) {
         $items[] = ['info', "يوجد {$emptyCats} تصنيف ظاهر في القائمة ولا يحتوي أخباراً منشورة بعد.", panel_url('categories.php')];
     }
 
-    // 4. أخطاء Cloudflare R2 الأخيرة
     $r2Err = json_decode((string)setting('r2_last_error', ''), true);
     if (is_array($r2Err) && !empty($r2Err['msg']) && strtotime((string)($r2Err['at'] ?? '')) > time() - 3 * 86400) {
         $items[] = ['warn', 'تنبيه تخزين R2: ' . e(mb_substr((string)$r2Err['msg'], 0, 120)), panel_url('settings.php?tab=storage')];

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/storage.php
  *  Description : إعدادات: التخزين
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -66,43 +66,7 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
         <li>أنشئ حاوية ثانية للنسخ الاحتياطي <b>ولا تفعّل لها أي وصول عام</b>.</li>
         <li>R2 ← <b>Manage API Tokens ← Create API token</b> بصلاحية <b>Object Read &amp; Write</b> على الحاويتين، ثم انسخ <b>Access Key ID</b> و<b>Secret Access Key</b> (يظهر السر مرة واحدة).</li>
         <li>معرّف الحساب <b>Account ID</b> يظهر في يمين صفحة R2.</li>
-        <li>احفظ الإعدادات؛ سيُجرى اختبار اتصال تلقائي ويظهر نتيجته.</li>
+        <li>احفظ الإعدادات؛ ثم استخدم زر «اختبار الاتصال».</li>
       </ol>
     </details>
   </section>
-
-<section class="panel-card" id="r2tools" data-stab="storage"<?= $stHide('storage') ?>>
-  <div class="card-head"><h3>أدوات Cloudflare R2</h3><span class="badge <?= r2_media_on() || r2_backup_on() ? 'b-green' : '' ?>"><?= r2_media_on() || r2_backup_on() ? 'مفعّل' : 'غير مفعّل' ?></span></div>
-  <?php
-    $r2Err = json_decode((string)setting('r2_last_error', ''), true);
-    $r2Bk = r2_backup_status();
-    $r2Pending = r2_media_on() ? r2_pending_count() : 0;
-  ?>
-  <?php if (is_array($r2Err) && !empty($r2Err['msg'])): ?>
-    <div class="flash flash-warn" style="margin-bottom:12px"><?= icon('alert', 18) ?><span>آخر خطأ رفع إلى R2 (<?= e(time_ago((string)($r2Err['at'] ?? ''))) ?>) — بقي الملف على السيرفر: <?= e((string)$r2Err['msg']) ?></span></div>
-  <?php endif; ?>
-  <?php if ($r2Bk): ?>
-    <p class="hint" style="margin-bottom:12px">آخر نسخة احتياطية: <span dir="ltr"><?= e((string)($r2Bk['name'] ?? '')) ?></span> — <?= !empty($r2Bk['ok']) ? '<b style="color:var(--g-600)">وصلت R2</b>' : '<b style="color:var(--amber)">فشل الرفع: ' . e((string)($r2Bk['error'] ?? '')) . '</b>' ?> (<?= e(time_ago((string)($r2Bk['at'] ?? ''))) ?>)</p>
-  <?php endif; ?>
-  <div class="btn-row">
-    <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="r2_test"><button class="btn btn-gold" type="submit">اختبار الاتصال</button></form>
-    <?php if (r2_backup_on()): ?><a class="btn btn-ghost" href="<?= e(panel_url('updates.php')) ?>"><?= icon('archive', 17) ?> النسخ الاحتياطية على R2</a><?php endif; ?>
-    <?php if (r2_media_on()): ?>
-      <button class="btn btn-soft" type="button" id="r2-migrate" data-csrf="<?= e(csrf_token()) ?>" <?= $r2Pending ? '' : 'disabled' ?>><?= icon('upload', 17) ?> نقل الملفات الحالية إلى R2 (<span id="r2-pending"><?= (int)$r2Pending ?></span>)</button>
-    <?php endif; ?>
-  </div>
-  <p class="hint" id="r2-migrate-out" style="margin-top:12px" aria-live="polite"></p>
-  <?php if (r2_media_on()): ?><p class="hint">النقل ينسخ الصور والفيديو الموجودة على السيرفر إلى R2 ويحوّل روابطها، ويمكن إيقافه واستكماله لاحقاً. تبقى النسخ المحلية في مكانها (قد تكون الأخبار القديمة تشير إليها)، ويمكنك حذفها يدوياً من <code dir="ltr">uploads/</code> بعد التأكد.</p><?php endif; ?>
-
-  <?php if (r2_backup_on()): ?>
-    <?php $ck = r2_cron_key(); ?>
-    <details style="margin-top:14px">
-      <summary class="hint" style="cursor:pointer">النسخ الاحتياطي التلقائي (Cron)</summary>
-      <p class="hint" style="margin:10px 0 6px">أضف مهمة كرون في الاستضافة (مرة كل ساعة تكفي؛ لا تُؤخذ نسخة إلا عند حلول الموعد المضبوط أعلاه):</p>
-      <p><code dir="ltr" style="display:block;word-break:break-all">0 * * * * php <?= e(APP_ROOT) ?>/api/cron_backup.php</code></p>
-      <p class="hint" style="margin:8px 0 6px">أو عبر رابط (للاستضافات التي لا تدعم CLI):</p>
-      <p><code dir="ltr" style="display:block;word-break:break-all"><?= e(abs_url(url('api/cron_backup.php')) . '?key=' . $ck) ?></code></p>
-      <form method="post" class="inline" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="action" value="r2_regen_key"><button class="btn btn-ghost" type="submit" data-confirm="سيتوقف الرابط الحالي عن العمل. متابعة؟">إنشاء مفتاح جديد</button></form>
-    </details>
-  <?php endif; ?>
-</section>

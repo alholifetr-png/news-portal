@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -559,15 +559,32 @@
     }
     form.addEventListener('input', markDirty);
     form.addEventListener('change', markDirty);
-    form.addEventListener('submit', function () {
+    form.addEventListener('submit', function (ev) {
+      if (form.getAttribute('data-saving') === '1') {
+        ev.preventDefault();
+        return;
+      }
+      form.setAttribute('data-saving', '1');
       form.setAttribute('data-dirty', '0');
       document.body.classList.remove('settings-dirty');
       // تأكيد أن زر الشريط العائم داخل النموذج يرسل action=save
-      if (!form.querySelector('input[name="action"]')) {
+      if (!form.querySelector('input[name="action"][value="save"]') && !form.querySelector('button[name="action"][value="save"]')) {
         var h = document.createElement('input');
         h.type = 'hidden'; h.name = 'action'; h.value = 'save';
         form.appendChild(h);
       }
+      // طبقة «جاري الحفظ» فورية حتى لا تبدو الصفحة معلّقة أثناء انتظار الاستجابة
+      if (!document.getElementById('nr-saving-overlay')) {
+        var ov = document.createElement('div');
+        ov.id = 'nr-saving-overlay';
+        ov.setAttribute('role', 'status');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)';
+        ov.innerHTML = '<div style="background:#fff;padding:18px 28px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.18);font-weight:700;color:#0f172a;font-size:15px">جاري حفظ الإعدادات…</div>';
+        document.body.appendChild(ov);
+      }
+      // عطّل أزرار الحفظ لمنع النقر المزدوج
+      form.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });
+      if (bar) bar.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     });
     // إن وُجد شريط الحفظ خارج تدفق النموذج لسبب CSS، اربط الأزرار يدوياً
     if (bar) {

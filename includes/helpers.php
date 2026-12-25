@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -26,9 +26,14 @@ function cfg(string $key, $default = null)
 
 function is_https(): bool
 {
-    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
-        || ((string)($_SERVER['SERVER_PORT'] ?? '') === '443');
+    if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')) === 'on'
+        || ((string)($_SERVER['SERVER_PORT'] ?? '') === '443')) {
+        return true;
+    }
+    $cfv = (string)($_SERVER['HTTP_CF_VISITOR'] ?? '');
+    return $cfv !== '' && stripos($cfv, '"https"') !== false;
 }
 
 function detect_base_path(): string
@@ -156,14 +161,39 @@ function abs_url(string $path): string
 
 function redirect(string $to, int $code = 302): never
 {
-    $to = (string)preg_replace('/[\r\n\x00]+/', '', $to);
-    if (!preg_match('~^https?://~i', $to)) {
-        $to = (string)preg_replace('~^[/\\\\]{2,}~', '/', $to);
+    $to = str_replace(["\r", "\n", "\0"], '', (string)$to);
+    $to = trim($to);
+    if ($to === '') {
+        $to = url('');
+    }
+
+    if (!preg_match('#^https?://#i', $to)) {
+        $to = str_replace('\\', '/', $to);
         if ($to === '' || $to[0] !== '/') {
             $to = url($to);
         }
+        $to = '/' . ltrim($to, '/');
+        $origin = (is_https() ? 'https' : 'http') . '://' . safe_request_host();
+        $to = $origin . $to;
     }
-    header('Location: ' . $to, true, $code);
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    if (!headers_sent()) {
+        header('Location: ' . $to, true, ($code === 303 ? 302 : $code));
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+        header('X-LiteSpeed-Cache-Control: no-cache');
+    } else {
+        $safe = htmlspecialchars($to, ENT_QUOTES, 'UTF-8');
+        echo '<!DOCTYPE html><html><head><meta charset="utf-8">'
+            . '<meta http-equiv="refresh" content="0;url=' . $safe . '">'
+            . '<script>location.replace(' . json_encode($to, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ');</script>'
+            . '</head><body><p><a href="' . $safe . '">متابعة</a></p></body></html>';
+    }
     exit;
 }
 
@@ -291,14 +321,6 @@ function ip_in_cidr(string $ip, string $cidr): bool
     return (substr($ipBin, $bytes, 1) & $mask) === (substr($subBin, $bytes, 1) & $mask);
 }
 
-/**
- * عنوان IP الحقيقي للزائر. لا يثق بترويسات Forwarded/CF-Connecting-IP افتراضياً (قابلة
- * للتزوير من أي زائر)، ويعتمد فقط على REMOTE_ADDR. إن كان الموقع خلف بروكسي عكسي موثوق
- * (Cloudflare مثلاً)، أضف مداه/عناوينه (CIDR أو IP مفرد) في 'trusted_proxies' => [...]
- * داخل includes/config.php ليُقرأ IP الزائر الحقيقي من الترويسة؛ دون ذلك تبقى كل عناوين
- * الزوار خلف البروكسي عنواناً واحداً، مما يُضعف دقة حدود المحاولات (تسجيل الدخول،
- * التعليقات، البحث الفوري...).
- */
 function client_ip(): string
 {
     $remote = substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
@@ -320,7 +342,6 @@ function client_ip(): string
     if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
         return substr($cf, 0, 45);
     }
-    // نقرأ من اليمين: ما على اليسار يكتبه الزائر بنفسه، والبروكسي الموثوق يضيف العنوان الحقيقي في النهاية
     $chain = array_reverse(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))));
     foreach ($chain as $hop) {
         if (!filter_var($hop, FILTER_VALIDATE_IP)) {
@@ -443,7 +464,6 @@ function avatar_style(string $name): string
     $pair = $palette[$h % count($palette)];
     return 'background:linear-gradient(145deg,' . $pair[0] . ',' . $pair[1] . ')';
 }
-
 
 /** HTML لأفاتار: صورة شخصية أو حرف بتدرج لوني */
 function avatar_html(string $name, ?string $avatarPath = null, string $class = 'author-av', int $size = 0): string

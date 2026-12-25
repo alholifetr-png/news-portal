@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -79,7 +79,6 @@ if ($action !== '') {
             redirect(panel_url('users.php' . ($id ? '?edit=' . $id : '?new=1')));
         }
         $data = ['name' => $name, 'username' => $username, 'email' => $email, 'job_title' => $jobTitle, 'bio' => $bio, 'role' => $role, 'is_active' => $active];
-        // تأكيد البريد: حسابات الفريق مؤكَّدة دائماً؛ العضو حسب خانة «البريد مؤكَّد»
         if (isset($_POST['email_verified']) || is_staff_role($role)) {
             $data['email_verified_at'] = !empty($old['email_verified_at']) ? $old['email_verified_at'] : now();
         } else {
@@ -128,7 +127,6 @@ if ($action !== '') {
                 db_update('media', ['uploaded_by' => null], 'uploaded_by = ?', [$id]);
                 db_update('videos', ['created_by' => null], 'created_by = ?', [$id]);
                 db_update('albums', ['created_by' => null], 'created_by = ?', [$id]);
-                // تعليقات العضو (وردود الآخرين عليها) وبيانات تأكيد بريده
                 foreach (db_all('SELECT id FROM comments WHERE user_id = ? AND parent_id IS NULL', [$id]) as $cr) {
                     comment_delete_tree((int)$cr['id']);
                 }
@@ -217,7 +215,7 @@ panel_begin('المستخدمون', 'users');
     <?php if (!$users): ?><tr><td colspan="6"><div class="empty-p"><?= icon('users', 40) ?><p>لا يوجد مستخدمون مطابقون.</p></div></td></tr><?php endif; ?>
     <?php foreach ($users as $u): ?>
       <tr>
-        <td class="t-main"><span class="avatar"><?= e(mb_substr((string)$u['name'], 0, 1)) ?></span><div><b><?= e($u['name']) ?></b><small class="t-sub" dir="ltr" style="text-align:right"><?= e($u['username']) ?> · <?= e($u['email']) ?></small></div></td>
+        <td class="t-main"><?= avatar_html((string)$u['name'], $u['avatar_path'] ?? null, 'avatar') ?><div><b><?= e($u['name']) ?></b><small class="t-sub" dir="ltr" style="text-align:right"><?= e($u['username']) ?> · <?= e($u['email']) ?></small></div></td>
         <td><span class="badge <?= $u['role'] === 'admin' ? 'b-green' : ($u['role'] === 'editor' ? 'b-blue' : 'b-gray') ?>"><?= e(role_label($u['role'])) ?></span><?php if (empty($u['email_verified_at'])): ?><br><small class="muted">بريد غير مؤكَّد</small><?php endif; ?></td>
         <td><?= (int)$u['news_count'] ?> / <?= (int)$u['comments_count'] ?></td>
         <td class="nowrap"><?= $u['last_login_at'] ? e(time_ago($u['last_login_at'])) : '<span class="muted">لم يدخل</span>' ?></td>

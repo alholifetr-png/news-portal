@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/r2.php
  *  Description : ربط اختياري مع Cloudflare R2 (رفع الصور والفيديو والنسخ الاحتياطي) عبر واجهة S3 وتوقيع SigV4
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -239,7 +239,7 @@ function r2_request(string $method, string $bucket, string $key, array $o = []):
         CURLOPT_HTTPHEADER     => $lines,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT        => (int)($o['timeout'] ?? 0),
+        CURLOPT_TIMEOUT        => (int)($o['timeout'] ?? 30),
         CURLOPT_LOW_SPEED_LIMIT => 1024,   // يقطع الطلب إن بقي أقل من 1KB/ث لمدة دقيقة (انقطاع حقيقي)
         CURLOPT_LOW_SPEED_TIME  => 60,
         CURLOPT_FOLLOWLOCATION => false,

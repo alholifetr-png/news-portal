@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -29,9 +29,9 @@ function start_secure_session(): void
     ini_set('session.use_only_cookies', '1');
     ini_set('session.use_trans_sid', '0');
     if (PHP_VERSION_ID < 80400) {
-    ini_set('session.sid_length', '48');
-    ini_set('session.sid_bits_per_character', '6');
-}
+        ini_set('session.sid_length', '48');
+        ini_set('session.sid_bits_per_character', '6');
+    }
     session_name('NEWSROOMSESS');
     session_set_cookie_params([
         'lifetime' => 0,
@@ -46,7 +46,6 @@ function start_secure_session(): void
         $_SESSION = [];
         session_regenerate_id(true);
     }
-    // حد أقصى مطلق لعمر جلسة الدخول (7 أيام) بغضّ النظر عن النشاط
     if (!empty($_SESSION['uid']) && isset($_SESSION['login_at']) && $now - (int)$_SESSION['login_at'] > 7 * 86400) {
         $_SESSION = [];
         session_regenerate_id(true);
@@ -59,20 +58,24 @@ function send_security_headers(): void
     if (headers_sent()) {
         return;
     }
+    $https = is_https();
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     header('Cross-Origin-Opener-Policy: same-origin-allow-popups');
-    // سياسة محافظة لا تكسر السكربتات/الإعلانات الحالية: تمنع التضمين، حقن base، الإضافات، وإرسال النماذج لمواقع خارجية
-    // CSP محافظة + ترقية الطلبات غير الآمنة؛ script/style مرنة لعدم كسر الإعلانات والقوالب
-    header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests");
-    // صفحات اللوحة والدخول والحساب لا تُخزَّن (متصفح/وكيل): تمنع عرضها من زر «رجوع» أو من جهاز مشترك بعد الخروج
+    // ترقية الطلبات فقط عندما يعمل الموقع على HTTPS (إرسالها على HTTP يعطّل إرسال النماذج والملفات)
+    $csp = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" . ($https ? '; upgrade-insecure-requests' : '');
+    header('Content-Security-Policy: ' . $csp);
+
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
     if (defined('PANEL') || in_array($script, ['login.php', 'register.php', 'forgot.php', 'reset.php', 'verify.php', 'account.php', 'google.php'], true)) {
-        header('Cache-Control: no-store, max-age=0');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+        header('X-LiteSpeed-Cache-Control: no-cache');
     }
-    if (is_https() && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    if ($https && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=15552000');
     }
 }
@@ -133,9 +136,9 @@ function current_user(bool $refresh = false): ?array
         if ($u) {
             $fp = password_fingerprint((string)$u['password_hash']);
             if (!isset($_SESSION['pwv'])) {
-                $_SESSION['pwv'] = $fp; // جلسات ما قبل الترقية: تُربط عند أول طلب
+                $_SESSION['pwv'] = $fp;
             } elseif (!hash_equals((string)$_SESSION['pwv'], $fp)) {
-                $u = null; // تغيّرت كلمة المرور → أبطل الجلسة
+                $u = null;
             }
         }
         if ($u && (int)$u['is_active'] === 1) {
@@ -156,7 +159,6 @@ function login_user(array $u): void
     $_SESSION['pwv'] = password_fingerprint((string)($u['password_hash'] ?? (string)db_val('SELECT password_hash FROM users WHERE id = ?', [(int)$u['id']])));
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
     do_action('user_login', (int)$u['id']);
-    // استخدام dbq لتفادي تفريغ كاش الموقع العام عند كل تسجيل دخول
     dbq('UPDATE users SET last_login_at = ? WHERE id = ?', [now(), (int)$u['id']]);
     current_user(true);
 }
@@ -185,7 +187,6 @@ function is_member_user(): bool
     return $u !== null && !is_staff_role((string)$u['role']);
 }
 
-/** اسم لوحة الدور؛ نص فارغ للأعضاء (لا لوحة لهم). */
 function panel_for_role(string $role): string
 {
     if ($role === 'admin') {
@@ -194,14 +195,12 @@ function panel_for_role(string $role): string
     return is_staff_role($role) ? 'staff' : '';
 }
 
-/** الوجهة بعد الدخول/لمن سبق دخوله: لوحة الفريق أو الصفحة الرئيسية للأعضاء. */
 function home_for_user(array $u): string
 {
     $p = panel_for_role((string)$u['role']);
     return $p === '' ? url('') : url($p . '/');
 }
 
-/** مسار داخلي آمن فقط (يبدأ بـ / ولا يحتوي // أو \\ أو أحرف تحكم) للعودة بعد الدخول. */
 function safe_next_path(string $p): string
 {
     $p = trim($p);
@@ -238,7 +237,6 @@ function require_login_json(): array
     return $u;
 }
 
-/** واجهات الفريق فقط (الرفع ومكتبة الوسائط): الأعضاء ممنوعون. */
 function require_staff_json(): array
 {
     $u = require_login_json();
@@ -258,7 +256,6 @@ function is_role(string ...$roles): bool
 
 function can(string $perm, ?array $row = null): bool
 {
-    // للإضافات: عدّل نتيجة الصلاحية أو أضف صلاحيات جديدة بأسماء مسبوقة باسم الإضافة (مثل 'myplugin.export')
     return (bool)apply_filters('can', can_core($perm, $row), $perm, $row, current_user());
 }
 
@@ -275,7 +272,6 @@ function can_core(string $perm, ?array $row = null): bool
     $own = $row !== null
         && ((int)($row['author_id'] ?? $row['uploaded_by'] ?? $row['created_by'] ?? $row['user_id'] ?? 0)) === (int)$u['id'];
 
-    // الأعضاء (بلا لوحة): التعليق وحذف تعليقاتهم فقط
     if (!is_staff_role((string)$role)) {
         return $perm === 'comment.post' || ($perm === 'comment.delete' && $own);
     }
@@ -298,7 +294,6 @@ function can_core(string $perm, ?array $row = null): bool
             return $role === 'editor' || $own;
         case 'video.edit':
         case 'video.delete':
-            // مثل الأخبار: المراسل لا يبدّل ولا يحذف محتوى منشوراً دون مراجعة
             return $role === 'editor' || ($own && ($row['status'] ?? '') !== 'published');
         case 'news.view_all':
             return $role === 'editor';
@@ -332,8 +327,6 @@ function login_locked(string $username): bool
     if ($pair >= 5) {
         return true;
     }
-    // حد إجمالي للحساب الواحد عبر كل العناوين: يحدّ من التخمين الموزَّع (عدة عناوين IP على نفس الحساب)
-    // وكذلك من إغراق بريد واحد برسائل الاستعادة/التأكيد. العتبة مرتفعة كي لا يسهل تعطيل دخول المدير بالتخريب.
     $all = (int)db_val('SELECT COUNT(*) FROM login_attempts WHERE username = ? AND created_at >= ?', [$username, $since]);
     return $all >= 40;
 }
@@ -367,7 +360,6 @@ function log_activity(string $action, ?string $entity = null, ?int $entityId = n
     } catch (Throwable $e) {
         error_log('activity log failed: ' . $e->getMessage());
     }
-    // خطاف عام لكل أحداث النظام: 'activity' ثم الخاص بالحدث مثل 'activity.news.publish'
     do_action('activity', $action, $entity, $entityId, $details);
     do_action('activity.' . $action, $entity, $entityId, $details);
 }

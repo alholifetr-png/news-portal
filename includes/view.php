@@ -5,18 +5,14 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
-defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
+defined('APP_ROOT') || exit;
 
-/**
- * هل الوضع الليلي مسموح؟ scope: site (الموقع العام وصفحات الدخول) | panel (لوحات التحكم).
- * أي قيمة أخرى (مثل التنصيب) تبقى مفعّلة دائماً.
- */
 function night_mode_enabled(string $scope = 'site'): bool
 {
     $key = ['site' => 'night_mode_site', 'panel' => 'night_mode_panel'][$scope] ?? null;
@@ -32,7 +28,6 @@ function night_mode_enabled(string $scope = 'site'): bool
 
 /* ---------- الشعار وخيارات الهيدر ---------- */
 
-/** القيم المسموحة لكل خيار (الأولى هي الافتراضية). */
 function logo_choices(): array
 {
     return [
@@ -51,13 +46,11 @@ function logo_opt(string $key): string
     return in_array($v, $allowed, true) ? $v : $allowed[0];
 }
 
-/** ارتفاع الشعار بالبكسل حسب «حجم الشعار»: صغير 42 · متوسط 54 · كبير 66 · كبير جداً 78. */
 function logo_height(): int
 {
     return ['sm' => 42, 'md' => 54, 'lg' => 66, 'xl' => 78][logo_opt('logo_size')];
 }
 
-/** يحوّل قيمة محفوظة (رابط كامل / مسار نسبي / r2:) إلى رابط صالح للعرض. */
 function logo_src(string $v): string
 {
     $v = trim($v);
@@ -73,10 +66,6 @@ function logo_src(string $v): string
     return url($v);
 }
 
-/**
- * وسم صورة الشعار فقط (دون غلاف).
- * $ctx: header (فاتح/غامق حسب نمط الهيدر والوضع الليلي بلا وميض) | footer | panel (خلفيات داكنة دائماً).
- */
 function site_logo_html(int $size = 44, string $ctx = 'header'): string
 {
     $main = logo_src((string)setting('site_logo', ''));
@@ -91,20 +80,16 @@ function site_logo_html(int $size = 44, string $ctx = 'header'): string
     if ($main === '') {
         $main = $alt;
     }
-    $card = logo_opt('logo_backdrop') === 'card'; // البطاقة البيضاء تتطلب الشعار الداكن/الملوّن دائماً
+    $card = logo_opt('logo_backdrop') === 'card';
     if ($alt === '' || $card) {
         return $img($main, 'logo-main');
     }
     if ($ctx !== 'header') {
-        return $img($alt, 'logo-alt-only'); // الذيل واللوحة داكنان دائماً
+        return $img($alt, 'logo-alt-only');
     }
     return '<span class="logo-pair">' . $img($main, 'logo-main') . $img($alt, 'logo-alt') . '</span>';
 }
 
-/**
- * غلاف الشعار الكامل (يحمل الحجم والخلفية) لاستعماله في الهيدر والذيل ولوحة التحكم.
- * $ctx: header | footer | panel
- */
 function site_logo_wrap(string $ctx = 'header'): string
 {
     if (logo_opt('logo_display') === 'text') {
@@ -122,7 +107,6 @@ function site_logo_wrap(string $ctx = 'header'): string
     return '<span class="' . $cls . '" style="--logo-h:' . $h . 'px;--logo-h-m:' . $hm . 'px">' . site_logo_html($h, $ctx) . '</span>';
 }
 
-/** صنف يجعل اسم الموقع مقروءاً للقارئات الشاشة فقط عند وضع «الشعار فقط». */
 function brand_text_class(): string
 {
     return logo_opt('logo_display') === 'logo' ? 'brand-text sr-only' : 'brand-text';
@@ -184,7 +168,6 @@ function theme_custom_head(): string
     if (is_file(APP_ROOT . '/assets/css/custom.css')) {
         $out .= '<link rel="stylesheet" href="' . e(asset('css/custom.css')) . '">' . "\n";
     }
-    // أصول العميل والإضافات (custom/) تأتي أخيراً فتتغلّب على ما قبلها
     return $out . ext_head_html();
 }
 
@@ -197,7 +180,6 @@ function category_tag(array $n): string
     return '<span class="tag" style="--tag:' . e($color) . '">' . e($n['category_name']) . '</span>';
 }
 
-/** شارة «عاجل» النابضة: للأخبار المعلَّمة عاجلة والمنشورة خلال آخر 3 أيام (نفس نافذة الشريط العاجل). */
 function breaking_badge(array $n): string
 {
     if (empty($n['is_breaking']) || empty($n['published_at']) || strtotime((string)$n['published_at']) < strtotime('-3 days')) {
@@ -206,10 +188,6 @@ function breaking_badge(array $n): string
     return '<span class="badge-breaking" role="status"><i aria-hidden="true"></i>عاجل</span>';
 }
 
-/**
- * بيانات BreadcrumbList المنظمة لمسار التصفح في نتائج البحث.
- * $items: [[الاسم, الرابط]، ...] بالترتيب من الرئيسية إلى الصفحة الحالية.
- */
 function breadcrumb_jsonld(array $items): array
 {
     $list = [];
@@ -250,7 +228,8 @@ function news_card_badges(array $n): string
     if (!empty($n['album_id'])) {
         $bits[] = '<span class="media-badge" title="ألبوم صور">' . icon('album', 13) . '</span>';
     }
-    $rt = reading_time((string)($n['body'] ?? $n['summary'] ?? ''));
+    $textForRead = trim((string)($n['body'] ?? '')) !== '' ? (string)$n['body'] : (string)($n['summary'] ?? '');
+    $rt = reading_time($textForRead);
     if ($rt > 0) {
         $bits[] = '<span class="media-badge media-badge-rt" title="وقت القراءة">' . icon('clock', 12) . ' ' . $rt . ' د</span>';
     }
@@ -347,7 +326,6 @@ function photo_tile(array $m, string $class = ''): string
         . '<span class="photo-zoom">' . icon('maximize', 20) . '</span></a>';
 }
 
-/** بطاقة صورة تفتح صفحة الصورة (للتعليق والمشاركة) بدل العارض المنبثق. */
 function photo_link_tile(array $m, string $class = ''): string
 {
     return '<a class="photo ' . e($class) . '" href="' . e(photo_url($m)) . '" title="' . e((string)($m['title'] ?? '')) . '">'
@@ -355,7 +333,6 @@ function photo_link_tile(array $m, string $class = ''): string
         . '<span class="photo-zoom">' . icon('message', 20) . '</span></a>';
 }
 
-/** أزرار المشاركة (واتساب، إكس، تيليجرام، فيسبوك، نسخ الرابط) — نفسها للأخبار والصور والفيديو. */
 function share_buttons(string $url, string $text, string $ariaLabel = 'مشاركة'): string
 {
     $h = '<div class="share" aria-label="' . e($ariaLabel) . '">'

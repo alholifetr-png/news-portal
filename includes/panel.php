@@ -5,13 +5,13 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
-defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
+defined('APP_ROOT') || exit;
 
 function panel_menu(): array
 {
@@ -52,7 +52,6 @@ function panel_menu(): array
     if ($role === 'admin') {
         $m[] = ['plugins.php', 'plugins', 'الإضافات', 'layers', 0, 'admin'];
     }
-    // صفحات الإضافات التي طلبت الظهور في القائمة
     foreach ($GLOBALS['__ext_pages']['panel'] as $slug => $pg) {
         if (!empty($pg['opts']['menu']) && ext_panel_page_allowed($pg, (string)$role, defined('PANEL') ? PANEL : 'admin')) {
             $m[] = ['ext.php?p=' . rawurlencode($slug), 'ext:' . $slug, (string)($pg['opts']['label'] ?? $pg['opts']['title'] ?? $slug), (string)($pg['opts']['icon'] ?? 'puzzle'), 0, (string)($pg['opts']['group'] ?? 'plugins')];
@@ -65,6 +64,13 @@ function panel_menu(): array
 
 function panel_begin(string $title, string $active = ''): void
 {
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+        header('X-LiteSpeed-Cache-Control: no-cache');
+    }
+
     $u = current_user();
     $panelName = PANEL === 'admin' ? 'لوحة المدير' : 'لوحة الفريق التحريري';
     $groups = ['main' => 'التحرير', 'library' => 'المكتبة', 'admin' => 'الإدارة', 'plugins' => 'الإضافات', 'account' => 'الحساب'];
@@ -132,7 +138,7 @@ function panel_begin(string $title, string $active = ''): void
           <div class="notif-panel" data-notif-panel hidden>
             <div class="notif-head">
               <strong>الإشعارات</strong>
-              <button type="button" class="link-btn" data-notif-read-all>تعليمليم الكل كمقروء</button>
+              <button type="button" class="link-btn" data-notif-read-all>تعليم الكل كمقروء</button>
             </div>
             <div class="notif-list" data-notif-list>
               <p class="notif-empty">لا إشعارات جديدة</p>
@@ -254,10 +260,6 @@ function stat_card(string $label, $value, string $ic, string $tone = 'green', ?s
         : '<div class="stat stat-' . e($tone) . '">' . $inner . '</div>';
 }
 
-/**
- * فحوصات الأمان والجاهزية للمدير. تُرجع قائمة [المستوى, النص, رابط الإصلاح|null]
- * المستوى: danger (يجب إصلاحه) · warn (يُنصح به) · info (تحسين).
- */
 function admin_health_checks(): array
 {
     $out = [];
@@ -266,7 +268,6 @@ function admin_health_checks(): array
     };
     $settings = panel_url('settings.php');
 
-    // ---- أمان ----
     if (is_file(APP_ROOT . '/install/index.php')) {
         $add('danger', 'مجلد التنصيب <code dir="ltr">install/</code> ما زال موجوداً — احذفه من السيرفر بعد اكتمال التنصيب.');
     }
@@ -288,16 +289,15 @@ function admin_health_checks(): array
         }
     }
     if (login_mode() === 'password') {
-        $add('info', 'فعّل «كلمة المرور + رمز تحقق على البريد» لحماية حسابات الفريق (بعد اختبار البريد).', $settings . '#smtp');
+        $add('info', 'فعّل «كلمة المرور + رمز تحقق على البريد» لحماية حسابات الفريق (بعد اختبار البريد).', $settings . '?tab=members');
     }
     if (cfg('allow_unsigned_updates', false) === true) {
         $add('danger', 'التحديث دون توقيع مسموح (<code dir="ltr">allow_unsigned_updates</code>) — أوقفه كي لا تُقبل حزم غير موقّعة.');
     }
     if (trim((string)setting('smtp_host', '')) !== '' && trim((string)setting('smtp_pass', '')) === '') {
-        $add('warn', 'خادم SMTP مضبوط دون كلمة مرور؛ قد يفشل إرسال رموز التحقق وروابط الاستعادة.', $settings . '#smtp');
+        $add('warn', 'خادم SMTP مضبوط دون كلمة مرور؛ قد يفشل إرسال رموز التحقق وروابط الاستعادة.', $settings . '?tab=members');
     }
 
-    // ---- جاهزية التشغيل ----
     foreach (['uploads' => 'الرفوعات', 'cache' => 'الكاش'] as $d => $lbl) {
         if (!is_dir(APP_ROOT . '/' . $d) || !is_writable(APP_ROOT . '/' . $d)) {
             $add('danger', 'مجلد ' . $lbl . ' <code dir="ltr">' . $d . '/</code> غير قابل للكتابة؛ لن تعمل الرفوعات/التخزين المؤقت.');
@@ -318,13 +318,13 @@ function admin_health_checks(): array
         $add('info', 'أضف «وصف الموقع» لتحسين ظهوره في محركات البحث.', $settings);
     }
     if (trim((string)setting('site_logo', '')) === '' && trim((string)setting('site_logo_dark', '')) === '') {
-        $add('info', 'لم يُرفع شعار للموقع؛ يُستعمل الشعار الافتراضي في الهيدر ومشاركات التواصل.', $settings . '#logo');
+        $add('info', 'لم يُرفع شعار للموقع؛ يُستعمل الشعار الافتراضي في الهيدر ومشاركات التواصل.', $settings . '?tab=appearance#logo');
     }
     if ((int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published'") === 0) {
         $add('info', 'لا توجد أخبار منشورة بعد — انشر أول خبر ليبدأ الموقع بالظهور.', panel_url('news_edit.php'));
     }
     if (setting('r2_enabled') !== '1') {
-        $add('info', 'لم تُفعَّل نسخة احتياطية خارجية (Cloudflare R2)؛ احتفظ بنسخ احتياطية دورية خارج السيرفر.', $settings . '#r2');
+        $add('info', 'لم تُفعَّل نسخة احتياطية خارجية (Cloudflare R2)؛ احتفظ بنسخ احتياطية دورية خارج السيرفر.', $settings . '?tab=storage#r2');
     }
     return apply_filters('admin_health_checks', $out);
 }
@@ -338,20 +338,19 @@ function panel_post_action(): string
     return post_str('action');
 }
 
-/** أقسام صفحة الإعدادات: المفتاح => [العنوان، الأيقونة]. تظهر كقائمة فرعية تحت «إعدادات الموقع». */
 function settings_tabs(): array
 {
     return (array)apply_filters('settings_tabs', [
-        'general'    => ['عام', 'settings'],
-        'appearance' => ['الشعار والمظهر', 'image'],
-        'home'       => ['الصفحة الرئيسية', 'grid'],
-        'social'     => ['التواصل الاجتماعي', 'globe'],
-        'ai'         => ['الذكاء الاصطناعي والصوت', 'sparkles'],
-        'members'    => ['الأعضاء والبريد والأمان', 'users'],
-        'newsletter' => ['النشرة البريدية', 'send'],
-        'alerts'     => ['تنبيهات العاجل', 'bolt'],
-        'ads'        => ['الإعلانات', 'star'],
-        'storage'    => ['التخزين السحابي', 'download'],
+        'general'     => ['عام', 'settings'],
+        'appearance'  => ['الشعار والمظهر', 'image'],
+        'home'        => ['الصفحة الرئيسية', 'grid'],
+        'social'      => ['التواصل الاجتماعي', 'globe'],
+        'ai'          => ['الذكاء الاصطناعي والصوت', 'sparkles'],
+        'members'     => ['الأعضاء والبريد والأمان', 'users'],
+        'newsletter'  => ['النشرة البريدية', 'send'],
+        'alerts'      => ['تنبيهات العاجل', 'bolt'],
+        'ads'         => ['الإعلانات', 'star'],
+        'storage'     => ['التخزين السحابي', 'download'],
         'maintenance' => ['الصيانة والنسخ', 'archive'],
     ]);
 }

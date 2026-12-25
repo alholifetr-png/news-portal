@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/cache.php
  *  Description : التخزين المؤقت
- *  Version     : 1.10.0 (Hooks API 1)
+ *  Version     : 2.0.6 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -145,19 +145,31 @@ function cache_remember(string $key, int $ttl, callable $fn)
     return $val;
 }
 
+/** حذف مفاتيح Redis المطابقة للبادئة مع معالجة OPT_PREFIX وحلقات SCAN الفارغة */
+function cache_redis_delete_pattern(Redis $redis, string $pattern): void
+{
+    $pfx = (string)cfg('redis_prefix', 'np:');
+    $pfxLen = strlen($pfx);
+    $it = null;
+    do {
+        $keys = $redis->scan($it, $pfx . $pattern, 200);
+        if (is_array($keys) && $keys) {
+            $clean = [];
+            foreach ($keys as $k) {
+                $clean[] = ($pfx !== '' && strpos($k, $pfx) === 0) ? substr($k, $pfxLen) : $k;
+            }
+            $redis->del($clean);
+        }
+    } while ($it > 0);
+}
+
 /** إبطال مفاتيح تطابق بادئة (مثلاً home_ أو cat_12_). */
 function cache_flush_prefix(string $prefix): void
 {
     $redis = cache_redis();
     if ($redis) {
         try {
-            $it = null;
-            while ($keys = $redis->scan($it, 'c:' . $prefix . '*', 100)) {
-                foreach ($keys as $k) {
-                    // OPT_PREFIX يُضاف تلقائياً؛ احذف بالمفتاح الكامل إن لزم
-                    $redis->del($k);
-                }
-            }
+            cache_redis_delete_pattern($redis, 'c:' . $prefix . '*');
         } catch (Throwable $e) {
             // تجاهل
         }
@@ -176,12 +188,7 @@ function cache_flush(): void
     $redis = cache_redis();
     if ($redis) {
         try {
-            $it = null;
-            while ($keys = $redis->scan($it, 'c:*', 200)) {
-                foreach ($keys as $k) {
-                    $redis->del($k);
-                }
-            }
+            cache_redis_delete_pattern($redis, 'c:*');
         } catch (Throwable $e) {
             error_log('cache_flush redis: ' . $e->getMessage());
         }
@@ -193,7 +200,6 @@ function cache_flush(): void
     foreach (glob($dir . '/*.json') ?: [] as $f) {
         @unlink($f);
     }
-    // عدّادات التصويت المنتهية (أقدم من يوم)
     foreach (glob($dir . '/vote_*.cnt') ?: [] as $f) {
         if (time() - (int)@filemtime($f) > 86400) {
             @unlink($f);
