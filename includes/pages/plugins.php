@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/plugins.php
  *  Description : صفحة الإضافات: رفع/تفعيل/حذف وتحديد المواضع
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -30,7 +30,12 @@ if ($action === 'upload_plugin') {
     }
     // الإضافة شيفرة PHP بكامل الصلاحيات: نطلب كلمة مرور المدير مجدداً (يمنع الاستغلال بجلسة مفتوحة/مسروقة)
     $pwRow = db_row('SELECT password_hash FROM users WHERE id = ?', [(int)$user['id']]);
+    if (login_locked('pw_' . (int)$user['id'])) {
+        flash('error', 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.');
+        redirect(panel_url('plugins.php'));
+    }
     if (!$pwRow || !password_verify((string)($_POST['confirm_password'] ?? ''), (string)$pwRow['password_hash'])) {
+        record_failed_login('pw_' . (int)$user['id']);
         flash('error', 'كلمة المرور غير صحيحة — لم يتم رفع الإضافة.');
         redirect(panel_url('plugins.php'));
     }

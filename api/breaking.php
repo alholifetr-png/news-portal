@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : api/breaking.php
  *  Description : API تنبيه الأخبار العاجلة (آخر خبر عاجل منشور)
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -28,6 +28,6 @@ $item = cache_remember('breaking_alert', 20, function () {
         return false;
     }
     $n = $r[0];
-    return ['id' => (int)$n['id'], 'title' => (string)$n['title'], 'url' => abs_url(news_url($n)), 'time' => (string)$n['published_at']];
+    return ['id' => (int)$n['id'], 'title' => (string)$n['title'], 'url' => news_url($n), 'time' => (string)$n['published_at']];
 });
 echo json_encode(['ok' => true, 'item' => $item ?: null], JSON_UNESCAPED_UNICODE);

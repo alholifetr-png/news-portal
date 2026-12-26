@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/bootstrap.php
- *  Description : الإقلاع: تحميل النواة والإعدادات والجلسة والإضافات
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Description : الإقلاع: تحميل النواة والإعدادات والجلسة والترخيص والإضافات
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -61,11 +61,15 @@ require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/home.php';
 require_once __DIR__ . '/updater.php';
 require_once __DIR__ . '/plugin_manager.php';
+require_once __DIR__ . '/license.php';
 
 start_secure_session();
 send_security_headers();
-if (cfg('db') !== null) { // أثناء التنصيب لا توجد قاعدة بعد
+if (cfg('db') !== null) {
+    license_guard();
     maybe_upgrade_schema();
-    if (function_exists('publish_due_news')) { publish_due_news(); }
+    if (function_exists('publish_due_news')) {
+        publish_due_news();
+    }
     ext_boot();
 }

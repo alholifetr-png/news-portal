@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -53,6 +53,8 @@ function panel_menu(): array
         $m[] = ['activity.php', 'activity', 'سجل النشاط', 'activity', 0, 'admin'];
         $m[] = ['updates.php', 'updates', 'التحديثات والنسخ', 'download', $updBadge, 'system'];
         $m[] = ['settings.php', 'settings', 'إعدادات الموقع', 'settings', 0, 'system'];
+        $licWarn = (!empty($GLOBALS['__license_status']['state']) && $GLOBALS['__license_status']['state'] !== 'valid') ? 1 : 0;
+        $m[] = ['license.php', 'license', 'ترخيص النظام', 'shield', $licWarn, 'system'];
     }
     $m[] = ['profile.php', 'profile', 'ملفي الشخصي', 'user', 0, 'account'];
     if ($role === 'admin') {
@@ -188,6 +190,13 @@ function panel_begin(string $title, string $active = ''): void
           <?= icon('bolt', 18) ?>
           <span>يتوفر تحديث جديد للنظام: <strong><?= e($updAvail['tag']) ?></strong> (الإصدار الحالي: v<?= e(APP_VERSION) ?>).</span>
           <a class="btn btn-primary" style="padding:6px 14px;font-size:12.5px" href="<?= e(panel_url('updates.php')) ?>">تحديث الآن</a>
+        </div>
+      <?php endif; ?>
+<?php if (PANEL === 'admin' && ($u['role'] ?? '') === 'admin' && $active !== 'license' && !empty($GLOBALS['__license_status']['state']) && $GLOBALS['__license_status']['state'] === 'grace'): ?>
+        <div class="flash flash-warn" role="status">
+          <?= icon('alert', 18) ?>
+          <span><strong>تنبيه الترخيص:</strong> <?= e((string)$GLOBALS['__license_status']['reason']) ?></span>
+          <a class="btn btn-primary" style="padding:6px 14px;font-size:12.5px" href="<?= e(panel_url('license.php')) ?>">فحص الترخيص</a>
         </div>
       <?php endif; ?>
       <?php foreach (pull_flashes() as $f): ?>
@@ -391,6 +400,10 @@ function admin_health_checks(): array
     }
     if (setting('r2_enabled') !== '1') {
         $add('info', 'لم تُفعَّل نسخة احتياطية خارجية (Cloudflare R2)؛ احتفظ بنسخ احتياطية دورية خارج السيرفر.', $settings . '?tab=storage#r2');
+    }
+$licSt = $GLOBALS['__license_status'] ?? null;
+    if (is_array($licSt) && ($licSt['state'] ?? '') !== 'valid') {
+        $add('warn', e((string)($licSt['reason'] ?? 'يرجى التحقق من حالة الترخيص.')), panel_url('license.php'));
     }
     return apply_filters('admin_health_checks', $out);
 }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/newsletter.php
  *  Description : النشرة البريدية: الاشتراك المزدوج والإلغاء والإرسال على دفعات
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,7 +20,8 @@ function newsletter_enabled(): bool
 
 function newsletter_link(string $kind, string $token): string
 {
-    return abs_url(url('subscribe.php')) . '?' . $kind . '=' . rawurlencode($token);
+    // روابط البريد لا تُبنى من ترويسة Host التي يتحكم بها الزائر
+    return (string)trusted_origin() . url('subscribe.php') . '?' . $kind . '=' . rawurlencode($token);
 }
 
 /** يسجّل الاشتراك ويرسل رسالة التأكيد. يعيد [نجاح، رسالة للزائر]. */
@@ -29,6 +30,10 @@ function newsletter_subscribe(string $email, string $ip): array
     $email = mb_strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190) {
         return [false, 'أدخل بريداً إلكترونياً صحيحاً.'];
+    }
+    if (trusted_origin() === null) {
+        error_log('newsletter: «رابط الموقع» غير مضبوط في الإعدادات.');
+        return [false, 'الاشتراك غير متاح مؤقتاً. حاول لاحقاً.'];
     }
     $since = date('Y-m-d H:i:s', time() - 3600);
     if ((int)db_val('SELECT COUNT(*) FROM subscribers WHERE ip = ? AND created_at >= ?', [$ip, $since]) >= 5) {
@@ -132,7 +137,7 @@ function newsletter_remaining(): int
 function newsletter_send_batch(): array
 {
     $cid = (int)setting('newsletter_campaign', '0');
-    if (!$cid) {
+    if (!$cid || trusted_origin() === null) {
         return [0, 0, 0];
     }
     $limit = max(5, min(100, (int)setting('newsletter_batch', '40')));

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/engine.php
  *  Description : محرك الذكاء الاصطناعي للمساعد وإدارة الحالة الدائمة
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -490,6 +490,9 @@ function aic_agent_converse(array $user, string $userMessage): array
             }
         }
 
+        // زر التنفيذ يصف الإجراء الحقيقي من الخادم، لا النص الذي اقترحه النموذج (حماية من حقن التعليمات)
+        $actions = array_map('aic_describe_action', $actions);
+
         aic_chat_save($uid, $sid, 'user', $userMessage);
         aic_chat_save($uid, $sid, 'assistant', $reply, $actions ? ['actions' => $actions, 'tools' => $usedTools] : null);
 
@@ -501,4 +504,41 @@ function aic_agent_converse(array $user, string $userMessage): array
     }
 
     throw new RuntimeException('تجاوز المساعد عدد خطوات التحليل المسموحة. أعد صياغة الطلب بشكل أبسط.');
+}
+
+function aic_describe_action(array $act): array
+{
+    $type = (string)$act['type'];
+    $params = is_array($act['params'] ?? null) ? $act['params'] : [];
+    $labels = [
+        'create_reminder'          => 'إنشاء تذكير',
+        'create_draft'             => 'إنشاء مسودة خبر',
+        'draft_from_ahli_news'     => 'صياغة مسودة من الرادار',
+        'publish_or_schedule_news' => 'نشر / جدولة خبر',
+        'return_news_to_author'    => 'إرجاع خبر للكاتب',
+        'toggle_news_flags'        => 'تعديل شارات خبر',
+        'moderate_comment'         => 'مراجعة تعليقات',
+        'prepare_newsletter'       => 'تجهيز النشرة البريدية',
+        'flush_cache'              => 'تفريغ الكاش',
+        'create_category'          => 'إنشاء تصنيف',
+    ];
+    $label = $labels[$type] ?? $type;
+    if ($type === 'moderate_comment') {
+        $ids = (array)($params['comment_ids'] ?? []);
+        if (!$ids && !empty($params['comment_id'])) {
+            $ids = [$params['comment_id']];
+        }
+        $reject = (string)($params['decision'] ?? 'approved') === 'rejected';
+        $label = ($reject ? 'رفض ' : 'اعتماد ') . 'التعليقات: ' . implode('، ', array_slice(array_map('intval', $ids), 0, 30));
+    }
+    if (!empty($params['news_id'])) {
+        $n = db_row('SELECT id, title, author_id, status FROM news WHERE id = ?', [(int)$params['news_id']]);
+        $label .= ' #' . (int)$params['news_id'];
+        if ($n && (can('news.view_all') || (int)$n['author_id'] === (int)(current_user()['id'] ?? 0))) {
+            $label .= ' «' . mb_substr((string)$n['title'], 0, 60) . '»';
+        }
+    }
+    $act['label'] = $label;
+    $act['summary'] = mb_substr((string)($act['summary'] ?? ''), 0, 300);
+    return $act;
 }

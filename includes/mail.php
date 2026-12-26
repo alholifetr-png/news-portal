@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/mail.php
  *  Description : إرسال البريد (SMTP/mail)
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -153,10 +153,14 @@ function verify_login_code(int $userId, string $code): bool
     if (!$row || (int)$row['attempts'] >= 5) {
         return false;
     }
+    // نحجز المحاولة أولاً بعملية ذرّية حتى لا تتجاوز الطلبات المتزامنة حدّ المحاولات
+    $claimed = dbq('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < 5', [(int)$row['id']])->rowCount();
+    if ($claimed !== 1) {
+        return false;
+    }
     if (hash_equals((string)$row['code_hash'], hash('sha256', $code . '|' . $userId))) {
         db_delete('login_codes', 'user_id = ?', [$userId]);
         return true;
     }
-    db_update('login_codes', ['attempts' => (int)$row['attempts'] + 1], 'id = ?', [(int)$row['id']]);
     return false;
 }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : login.php
  *  Description : تسجيل الدخول (الفريق والأعضاء)
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,7 +41,8 @@ function finish_login(array $user): never
     $panel = panel_for_role($user['role']);
     if ($panel === '') {
         // عضو: يعود للصفحة التي جاء منها أو للرئيسية (لا لوحة له)
-        redirect(safe_next_path($to) !== '' ? $to : url(''));
+        $next = safe_next_path($to);
+        redirect($next !== '' ? $next : url(''));
     }
     if ($to !== '' && $to[0] === '/' && strpos($to, '//') !== 0 && strpos($to, '/' . $panel . '/') !== false) {
         redirect($to);
@@ -93,19 +94,25 @@ if (is_post()) {
         $username = mb_substr(post_str('username'), 0, 60);
         $password = (string)($_POST['password'] ?? '');
 
-        if (login_locked($username)) {
+        $user = db_row('SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1', [$username, $username]);
+        // عدّاد واحد للحساب سواء أُدخل اسم المستخدم أو البريد (يمنع مضاعفة عدد المحاولات)
+        $lockName = $user ? (string)$user['username'] : $username;
+
+        if (login_locked($lockName)) {
             $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
         } else {
-            $user = db_row('SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1', [$username, $username]);
-            // هاش وهمي ثابت التكلفة لتقليل الفرق الزمني بين مستخدم موجود وغير موجود
-            $hash = $user['password_hash'] ?? hash_password('dummy-password-for-timing');
-            $ok = password_verify($password, $hash) && $user;
+            if ($user) {
+                $ok = password_verify($password, (string)$user['password_hash']);
+            } else {
+                dummy_password_verify($password);
+                $ok = false;
+            }
             if ($ok && member_needs_verification($user)) {
                 // كلمة المرور صحيحة لكن البريد غير مؤكَّد بعد
                 $error = 'لم يتم تأكيد بريدك الإلكتروني بعد. افتح رابط التأكيد المرسل إلى بريدك أو اطلب رابطاً جديداً.';
                 $needVerify = true;
             } elseif ($ok) {
-                clear_failed_logins($username);
+                clear_failed_logins($lockName);
                 if (password_needs_upgrade((string)$user['password_hash'])) {
                     $user['password_hash'] = hash_password($password);
                     db_update('users', ['password_hash' => $user['password_hash']], 'id = ?', [(int)$user['id']]);
@@ -128,7 +135,7 @@ if (is_post()) {
                     finish_login($user);
                 }
             } else {
-                record_failed_login($username);
+                record_failed_login($lockName);
                 $error = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
             }
         }

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/ai.php
  *  Description : الذكاء الاصطناعي: تلخيص وترجمة الأخبار عبر Claude
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -151,17 +151,28 @@ function ai_counter_hit(string $name, int $limit, int $window): bool
         return true;
     }
     $f = ai_dir() . '/r_' . sha1($name) . '.json';
-    $d = json_decode((string)@file_get_contents($f), true);
+    // قفل حصري طوال القراءة والكتابة حتى لا تتجاوز الطلبات المتزامنة الحدّ (استنزاف رصيد المزوّد)
+    $h = @fopen($f, 'c+');
+    if (!$h) {
+        return true;
+    }
+    flock($h, LOCK_EX);
+    $d = json_decode((string)stream_get_contents($h), true);
     $now = time();
     if (!is_array($d) || ($d['t'] ?? 0) + $window < $now) {
         $d = ['t' => $now, 'n' => 0];
     }
-    if ((int)$d['n'] >= $limit) {
-        return false;
+    $allowed = (int)$d['n'] < $limit;
+    if ($allowed) {
+        $d['n'] = (int)$d['n'] + 1;
+        ftruncate($h, 0);
+        rewind($h);
+        fwrite($h, (string)json_encode($d));
+        fflush($h);
     }
-    $d['n'] = (int)$d['n'] + 1;
-    @file_put_contents($f, json_encode($d), LOCK_EX);
-    return true;
+    flock($h, LOCK_UN);
+    fclose($h);
+    return $allowed;
 }
 
 function ai_gc(): void

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/editor.php
  *  Description : مساعد التحرير الذكي
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

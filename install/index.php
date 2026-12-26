@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -24,9 +24,10 @@ $checks = [
     ['إضافة PDO', extension_loaded('pdo'), true],
     ['pdo_mysql أو pdo_sqlite', extension_loaded('pdo_mysql') || extension_loaded('pdo_sqlite'), true],
     ['mbstring', extension_loaded('mbstring'), true],
+    ['cURL (التحقق من الترخيص والتحديثات)', extension_loaded('curl'), true],
+    ['sodium (التحقق من توقيع الترخيص والتحديثات)', function_exists('sodium_crypto_sign_verify_detached'), true],
     ['GD أو Imagick (معالجة الصور)', extension_loaded('gd') || extension_loaded('imagick'), false],
     ['ZipArchive (التحديث والنسخ الاحتياطي)', class_exists('ZipArchive'), false],
-    ['sodium (التحقق من توقيع التحديثات)', function_exists('sodium_crypto_sign_verify_detached'), false],
     ['قابلية الكتابة: includes/', is_writable(APP_ROOT . '/includes'), true],
     ['قابلية الكتابة: uploads/', is_dir(APP_ROOT . '/uploads') && is_writable(APP_ROOT . '/uploads'), true],
     ['قابلية الكتابة: cache/', is_dir(APP_ROOT . '/cache') && is_writable(APP_ROOT . '/cache'), true],
@@ -36,23 +37,23 @@ $blocking = array_filter($checks, fn($c) => $c[2] && !$c[1]);
 /* ---------- القيم الافتراضية للنموذج ---------- */
 $detectedUrl = (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(detect_base_path(), '/');
 $f = [
-    'driver'    => 'mysql',
-    'db_host'   => 'localhost',
-    'db_port'   => '3306',
-    'db_name'   => '',
-    'db_user'   => '',
-    'db_pass'   => '',
-    'site_name' => 'نيوز بورتال',
-    'site_url'  => $detectedUrl,
-    'timezone'  => 'Asia/Riyadh',
-    'a_name'    => '',
-    'a_user'    => '',
-    'a_email'   => '',
+    'driver'      => 'mysql',
+    'db_host'     => 'localhost',
+    'db_port'     => '3306',
+    'db_name'     => '',
+    'db_user'     => '',
+    'db_pass'     => '',
+    'license_key' => '',
+    'site_name'   => 'نيوز بورتال',
+    'site_url'    => $detectedUrl,
+    'timezone'    => 'Asia/Riyadh',
+    'a_name'      => '',
+    'a_user'      => '',
+    'a_email'     => '',
 ];
 $errors = [];
 $done = false;
 
-/** أسماء جداول النظام (للتنظيف عند إعادة محاولة تنصيب فاشل فقط). */
 function install_tables(): array
 {
     return ['activity_log', 'albums', 'categories', 'comments', 'daily_stats', 'email_verifications', 'login_attempts', 'login_codes', 'media', 'news',
@@ -104,6 +105,9 @@ if (!$installed && !$blocking && is_post()) {
     $sqlite = $f['driver'] === 'sqlite';
     $sqliteRel = 'database/data_' . bin2hex(random_bytes(8)) . '.sqlite';
 
+    if ($f['license_key'] === '') {
+        $errors[] = 'مفتاح الترخيص مطلوب لتثبيت النظام.';
+    }
     if (!$sqlite) {
         if (!extension_loaded('pdo_mysql')) {
             $errors[] = 'إضافة pdo_mysql غير مفعّلة على السيرفر.';
@@ -134,6 +138,16 @@ if (!$installed && !$blocking && is_post()) {
     $siteUrl = rtrim($f['site_url'], '/');
     if ($siteUrl !== '' && !preg_match('~^https?://[^\s/]+(/[^\s]*)?$~i', $siteUrl)) {
         $errors[] = 'رابط الموقع غير صالح (مثال: https://example.com).';
+    }
+
+    $licToken = '';
+    if (!$errors) {
+        $licRes = license_request_server($f['license_key'], null, 12);
+        if (!$licRes['ok']) {
+            $errors[] = 'فشل التحقق من الترخيص: ' . (string)($licRes['error'] ?? 'مفتاح غير صالح.');
+        } else {
+            $licToken = (string)$licRes['token'];
+        }
     }
 
     if (!$errors) {
@@ -211,11 +225,15 @@ if (!$installed && !$blocking && is_post()) {
                 }
 
                 $settings = [
-                    'site_name'      => $f['site_name'],
-                    'site_url'       => $siteUrl,
-                    'schema_version' => '15',
-                    'has_fulltext'   => ($sqlite || !$fulltext) ? '0' : '1',
-                    'login_mode'     => 'password',
+                    'site_name'            => $f['site_name'],
+                    'site_url'             => $siteUrl,
+                    'schema_version'       => '15',
+                    'has_fulltext'         => ($sqlite || !$fulltext) ? '0' : '1',
+                    'login_mode'           => 'password',
+                    'license_key'          => $f['license_key'],
+                    'license_token'        => $licToken,
+                    'license_last_checked' => (string)time(),
+                    'license_last_error'   => '',
                 ];
                 foreach ($settings as $k => $v) {
                     $ins('settings', ['skey' => $k, 'svalue' => $v]);
@@ -248,6 +266,7 @@ if (!$installed && !$blocking && is_post()) {
 }
 
 $loginUrl = url('login.php');
+$curDom = license_current_domain();
 ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -293,13 +312,13 @@ $loginUrl = url('login.php');
   <a class="submit btn-link" href="<?= e($loginUrl) ?>">الذهاب إلى تسجيل الدخول</a>
 
 <?php elseif ($done): ?>
-  <div class="alert alert-ok"><?= icon('check', 18) ?><span>تم التنصيب بنجاح.</span></div>
+  <div class="alert alert-ok"><?= icon('check', 18) ?><span>تم التنصيب وتفعيل الترخيص بنجاح.</span></div>
   <p class="sub">سجّل الدخول بحساب المدير الذي أنشأته، ثم أكمل الإعدادات من «إعدادات الموقع» (الشعار، الألوان، مفاتيح الخدمات، البريد).</p>
   <div class="alert"><?= icon('alert', 18) ?><span><strong>مهم أمنياً:</strong> احذف المجلد <span dir="ltr">install/</span> من السيرفر الآن.</span></div>
   <a class="submit btn-link" href="<?= e($loginUrl) ?>">تسجيل الدخول <?= icon('chevron-left', 18) ?></a>
 
 <?php else: ?>
-  <p class="sub">أدخل بيانات قاعدة البيانات وحساب المدير الأول. لن تُضاف أي أخبار أو صور تجريبية.</p>
+  <p class="sub">أدخل مفتاح الترخيص وبيانات قاعدة البيانات وحساب المدير الأول. لن تُضاف أي أخبار أو صور تجريبية.</p>
 
   <h2>فحص المتطلبات</h2>
   <ul class="chk">
@@ -317,6 +336,15 @@ $loginUrl = url('login.php');
   <?php else: ?>
   <form method="post" autocomplete="off">
     <?= csrf_field() ?>
+
+    <h2>ترخيص النظام</h2>
+    <div class="grid2">
+      <div class="full">
+        <label for="license_key">مفتاح الترخيص (License Key)</label>
+        <div class="field"><?= icon('shield', 18) ?><input id="license_key" name="license_key" dir="ltr" value="<?= e($f['license_key']) ?>" placeholder="NP-XXXX-XXXX-XXXX-XXXX" required></div>
+        <p class="hint">سيُربط هذا التنصيب بالنطاق الحالي: <strong dir="ltr"><?= e($curDom ?: 'غير معروف') ?></strong></p>
+      </div>
+    </div>
 
     <h2>قاعدة البيانات</h2>
     <div class="seg">

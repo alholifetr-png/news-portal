@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/subscribers.php
  *  Description : صفحة مشتركي النشرة البريدية وإرسال الحملات
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -58,6 +58,10 @@ if ($action === 'start') {
     panel_back('subscribers.php');
 }
 if ($action === 'send') {
+    if (trusted_origin() === null) {
+        flash('error', 'اضبط «رابط الموقع» في الإعدادات أولاً حتى تكون روابط النشرة صحيحة.');
+        panel_back('subscribers.php');
+    }
     [$sent, $fail, $left] = newsletter_send_batch();
     log_activity('newsletter.send', 'subscriber', null, "أُرسل {$sent}، فشل {$fail}، متبقٍّ {$left}");
     flash($fail && !$sent ? 'error' : 'success', "أُرسلت الدفعة: {$sent} ناجحة" . ($fail ? "، {$fail} فاشلة" : '') . ($left ? "، المتبقي {$left} مشترك — أعد الضغط لمتابعة الإرسال." : '. اكتملت الحملة.'));

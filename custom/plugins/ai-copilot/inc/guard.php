@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/guard.php
  *  Description : المراقب الذكي للتعليقات والتكرار وصحة النظام
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -86,9 +86,17 @@ function aic_find_similar_news(string $title, int $excludeId = 0): array
         return [];
     }
 
+    // من لا يملك رؤية كل الأخبار يقارن بأخباره وبالمنشور فقط (لا تُكشف مسودات الآخرين)
+    $scope = '';
+    $args = [$excludeId];
+    $viewer = current_user();
+    if ($viewer && !can('news.view_all')) {
+        $scope = " AND (author_id = ? OR (status = 'published' AND published_at <= ?))";
+        array_push($args, (int)$viewer['id'], now());
+    }
     $recent = db_all(
-        'SELECT id, title, status, published_at, created_at FROM news WHERE id <> ? ORDER BY id DESC LIMIT 120',
-        [$excludeId]
+        'SELECT id, title, status, published_at, created_at FROM news WHERE id <> ?' . $scope . ' ORDER BY id DESC LIMIT 120',
+        $args
     );
     $matches = [];
     foreach ($recent as $row) {

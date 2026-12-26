@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/profile.php
  *  Description : صفحة الملف الشخصي
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -36,7 +36,10 @@ if ($action === 'info') {
         $err[] = 'البريد مستخدم من قبل.';
     } elseif ($curRow && strcasecmp((string)$curRow['email'], $email) !== 0) {
         // تغيير البريد يتطلب كلمة المرور الحالية (يمنع الاستيلاء على الحساب بجلسة مسروقة عبر «نسيت كلمة المرور»)
-        if (!password_verify((string)($_POST['confirm_password'] ?? ''), (string)$curRow['password_hash'])) {
+        if (login_locked('pw_' . $uid)) {
+            $err[] = 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.';
+        } elseif (!password_verify((string)($_POST['confirm_password'] ?? ''), (string)$curRow['password_hash'])) {
+            record_failed_login('pw_' . $uid);
             $err[] = 'لتغيير البريد أدخل كلمة المرور الحالية بشكل صحيح.';
         }
     }
@@ -91,7 +94,10 @@ if ($action === 'password') {
     $new = (string)($_POST['new'] ?? '');
     $new2 = (string)($_POST['new2'] ?? '');
     $row = db_row('SELECT password_hash FROM users WHERE id = ?', [$uid]);
-    if (!$row || !password_verify($cur, $row['password_hash'])) {
+    if (login_locked('pw_' . $uid)) {
+        flash('error', 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.');
+    } elseif (!$row || !password_verify($cur, $row['password_hash'])) {
+        record_failed_login('pw_' . $uid);
         flash('error', 'كلمة المرور الحالية غير صحيحة.');
     } elseif (strlen($new) < 8 || strlen($new) > 200) {
         flash('error', 'كلمة المرور الجديدة يجب أن تكون بين 8 و200 حرف.');
@@ -120,7 +126,14 @@ if ($action === 'totp_start') {
 if ($action === 'totp_confirm') {
     $secret = (string)($_SESSION['totp_pending_secret'] ?? '');
     $code = preg_replace('/\D/', '', post_str('totp_code')) ?? '';
-    if ($secret === '' || !totp_verify($secret, $code)) {
+    $row = db_row('SELECT password_hash FROM users WHERE id = ?', [$uid]);
+    if (login_locked('pw_' . $uid)) {
+        flash('error', 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.');
+    } elseif (!$row || !password_verify((string)($_POST['confirm_password'] ?? ''), (string)$row['password_hash'])) {
+        // يمنع جلسة مفتوحة/مسروقة من ربط تطبيق مصادقة المهاجم وإقفال صاحب الحساب
+        record_failed_login('pw_' . $uid);
+        flash('error', 'كلمة المرور الحالية غير صحيحة.');
+    } elseif ($secret === '' || !totp_verify($secret, $code)) {
         flash('error', 'رمز التأكيد غير صحيح. أعد المحاولة أو ابدأ من جديد.');
     } else {
         db_update('users', ['totp_secret' => $secret, 'totp_enabled' => 1], 'id = ?', [$uid]);
@@ -137,7 +150,10 @@ if ($action === 'totp_disable') {
     $code = preg_replace('/\D/', '', post_str('totp_code')) ?? '';
     $okPw = $row && password_verify($pw, (string)$row['password_hash']);
     $okCode = $row && !empty($row['totp_secret']) && totp_verify((string)$row['totp_secret'], $code);
-    if (!$okPw || !$okCode) {
+    if (login_locked('pw_' . $uid)) {
+        flash('error', 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.');
+    } elseif (!$okPw || !$okCode) {
+        record_failed_login('pw_' . $uid);
         flash('error', 'أدخل كلمة المرور الحالية ورمزاً صحيحاً من التطبيق لتعطيل المصادقة الثنائية.');
     } else {
         db_update('users', ['totp_secret' => null, 'totp_enabled' => 0], 'id = ?', [$uid]);
@@ -257,6 +273,8 @@ panel_begin('ملفي الشخصي', 'profile');
       })();
       </script>
       <form method="post" autocomplete="off" style="margin-top:12px"><?= csrf_field() ?><input type="hidden" name="action" value="totp_confirm">
+        <label class="lbl">كلمة المرور الحالية</label>
+        <input class="in" dir="ltr" type="password" name="confirm_password" required autocomplete="current-password">
         <label class="lbl">أدخل رمزاً من التطبيق للتأكيد</label>
         <input class="in" dir="ltr" type="text" name="totp_code" inputmode="numeric" maxlength="6" pattern="[0-9]*" required autofocus autocomplete="one-time-code">
         <div class="btn-row" style="margin-top:12px">

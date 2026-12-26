@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 2.0.8 (Hooks API 1)
+ *  Version     : 2.0.9 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -309,6 +309,17 @@ function can_core(string $perm, ?array $row = null): bool
 
 /* ---------- حماية تسجيل الدخول ---------- */
 
+/**
+ * تحقق وهمي بهاش ثابت (نفس كلفة التحقق الحقيقي) عند عدم وجود الحساب،
+ * حتى لا يكشف زمن الاستجابة أسماء المستخدمين المسجّلة.
+ */
+function dummy_password_verify(string $password): void
+{
+    password_verify($password, defined('PASSWORD_ARGON2ID')
+        ? '$argon2id$v=19$m=32768,t=3,p=1$Wm5sdzh4dnJ6N0hpNmlhQg$5pgRWud6R+8epZ4mBEm7t4737Vdua04JIyJXUCoIX04'
+        : '$2y$10$xXOQW2weAkhKrPUT9Y4Ke.NzpV8RaljJ/vMYVtIudTxmbSsg10Ioa');
+}
+
 function lock_key(string $k): string
 {
     return mb_strlen($k) <= 60 ? $k : mb_substr($k, 0, 24) . '#' . substr(hash('sha256', $k), 0, 20);
@@ -380,6 +391,7 @@ function activity_label(string $action): string
         'profile.update' => 'تحديث الملف الشخصي', 'settings.update' => 'تحديث الإعدادات', 'demo.delete' => 'حذف المحتوى التجريبي', 'db.backup' => 'تنزيل نسخة قاعدة البيانات',
         'member.register' => 'تسجيل عضو جديد', 'member.verify' => 'تأكيد بريد عضو',
         'comment.create' => 'إضافة تعليق', 'comment.approve' => 'قبول تعليق', 'comment.reject' => 'رفض تعليق', 'comment.delete' => 'حذف تعليق',
+'license.activate' => 'تفعيل ترخيص النظام', 'license.refresh' => 'تجديد التحقق من الترخيص',
     ];
     $map = apply_filters('activity_labels', $map);
     return $map[$action] ?? $action;
