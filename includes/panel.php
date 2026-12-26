@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 2.0.7 (Hooks API 1)
+ *  Version     : 2.0.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -202,12 +202,19 @@ function panel_end(): void
     ?>
     </div>
 
-    <footer class="panel-footer pf-slim" aria-label="حقوق التطوير والترخيص">
-      <p><strong><?= e(defined('APP_NAME') ? APP_NAME : 'برمجة مؤسسية خاصة') ?></strong> v<?= e(APP_VERSION) ?> · برمجة خاصة لصالح <a href="https://alrase.site" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site</a> · تطوير خضر الحليفي</p>
-      <div class="pf-links">
-        <button type="button" onclick="document.getElementById('credit-modal').showModal()">حقوق التصميم والملكية</button>
-        <a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer">الدعم الفني</a>
+    <footer class="panel-footer" aria-label="حقوق التصميم والملكية والدعم">
+      <div class="pf-brand">
+        <span class="pf-mark"><?= icon('shield', 20) ?></span>
+        <div>
+          <p class="pf-name"><?= e(defined('APP_NAME') ? APP_NAME : 'برمجة مؤسسية خاصة') ?> <span class="pf-ver" dir="ltr">v<?= e(APP_VERSION) ?></span></p>
+          <p class="pf-sub">© <?= date('Y') ?> <span dir="ltr">alrase.site</span> · جميع الحقوق محفوظة · هندسة وتطوير خضر الحليفي</p>
+        </div>
       </div>
+      <nav class="pf-nav" aria-label="روابط الملكية والدعم">
+        <button type="button" data-credit-open><?= icon('info', 15) ?> حقوق التصميم والملكية</button>
+        <a href="https://alrase.site" target="_blank" rel="noopener noreferrer"><?= icon('globe', 15) ?> الموقع الرسمي</a>
+        <a class="pf-support" href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer"><?= icon('send', 15) ?> مركز الدعم الفني</a>
+      </nav>
     </footer>
   </div>
 </div>
@@ -220,27 +227,54 @@ function panel_end(): void
   <button type="button" data-side-open><?= icon('menu', 21) ?><span>القائمة</span></button>
 </nav>
 
-<dialog class="modal" id="credit-modal" onclick="if(event.target===this)this.close()">
-  <div class="modal-body">
-    <div class="modal-head">
-      <h3>وثيقة البرمجة والملكية الفكرية</h3>
-      <button type="button" class="ib" onclick="document.getElementById('credit-modal').close()" aria-label="إغلاق"><?= icon('close', 18) ?></button>
+<?php
+$__sup = defined('APP_NAME') ? APP_NAME : 'News Portal';
+$__isAdm = (current_user()['role'] ?? '') === 'admin';
+?>
+<dialog class="modal legal" id="credit-modal" aria-labelledby="legal-title">
+  <header class="legal-hero">
+    <button type="button" class="legal-x" data-modal-close aria-label="إغلاق"><?= icon('close', 18) ?></button>
+    <span class="legal-mark"><?= icon('shield', 28) ?></span>
+    <div>
+      <h3 id="legal-title">الملكية الفكرية والدعم</h3>
+      <p><?= e($__sup) ?> · <span dir="ltr">v<?= e(APP_VERSION) ?></span> · برمجة خاصة</p>
     </div>
-    <div class="credit-box">
-      <div class="credit-row"><span>الجهة المالكة والمستفيدة</span><strong dir="ltr">alrase.site</strong></div>
-      <div class="credit-row"><span>الإصدار الحالي</span><strong dir="ltr">v<?= e(APP_VERSION) ?></strong></div>
-      <div class="credit-row"><span>المبرمج ومهندس النظام</span><strong>خضر الحليفي</strong></div>
-      <div class="credit-row"><span>بوابة الدعم الفني والتطوير</span><a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site/dev</a></div>
-    </div>
-    <p class="credit-note">
-      تم تصميم وبناء هذا النظام كبرمجة خاصة حصرية لصالح <strong dir="ltr">alrase.site</strong> بتطوير المبرمج <strong>خضر الحليفي</strong>. جميع الحقوق البرمجية والتصميمية محفوظة، ولا يُسمح بنسخ الشيفرة المصدرية أو إعادة بيعها أو توزيعها خارج النطاق المرخّص له دون موافقة خطية مسبقة.
-    </p>
-    <div class="modal-foot">
-      <a class="btn btn-primary" href="https://alrase.site" target="_blank" rel="noopener noreferrer"><?= icon('external', 16) ?> زيارة alrase.site</a>
-      <a class="btn btn-soft" href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer"><?= icon('send', 16) ?> الدعم الفني</a>
-      <button class="btn btn-ghost" type="button" onclick="document.getElementById('credit-modal').close()">إغلاق</button>
-    </div>
+  </header>
+  <div class="legal-body">
+    <dl class="legal-grid">
+      <div><dt>الجهة المالكة والمستفيدة</dt><dd dir="ltr">alrase.site</dd></div>
+      <div><dt>هندسة وتطوير البرمجيات</dt><dd>خضر الحليفي</dd></div>
+      <div><dt>نوع الترخيص</dt><dd>خاص وحصري</dd></div>
+      <div><dt>الإصدار المثبّت</dt><dd dir="ltr"><?= e(APP_VERSION) ?></dd></div>
+    </dl>
+
+    <section class="legal-sec">
+      <h4>شروط الملكية</h4>
+      <p>صُمّم هذا النظام وبُني برمجةً خاصة حصرية لصالح <strong dir="ltr">alrase.site</strong>. جميع الحقوق البرمجية والتصميمية محفوظة.</p>
+      <ul>
+        <li><?= icon('close', 14) ?> لا يُسمح بنسخ الشيفرة المصدرية أو توزيعها خارج النطاق المرخّص له.</li>
+        <li><?= icon('close', 14) ?> لا يُسمح بإعادة بيع النظام دون موافقة خطية مسبقة.</li>
+      </ul>
+    </section>
+
+    <section class="legal-support">
+      <div>
+        <h4>الدعم الفني والتطوير</h4>
+        <a href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer" dir="ltr">alrase.site/dev</a>
+        <?php if ($__isAdm): ?><p>انسخ بيانات النظام وأرفقها مع طلب الدعم.</p><?php endif; ?>
+      </div>
+      <?php if ($__isAdm): ?>
+        <button type="button" class="btn btn-ghost btn-sm" data-copy="<?= e($__sup . ' v' . APP_VERSION . ' | PHP ' . PHP_VERSION . ' | DB ' . db_driver() . ' (schema ' . setting('schema_version', '1') . ')') ?>"><?= icon('copy', 15) ?> <span class="cp-a">نسخ بيانات النظام</span><span class="cp-b">تم النسخ</span></button>
+      <?php endif; ?>
+    </section>
   </div>
+  <footer class="legal-foot">
+    <span>© <?= date('Y') ?> <span dir="ltr">alrase.site</span></span>
+    <div>
+      <button class="btn btn-ghost" type="button" data-modal-close>إغلاق</button>
+      <a class="btn btn-primary" href="https://alrase.site/dev" target="_blank" rel="noopener noreferrer"><?= icon('send', 16) ?> فتح مركز الدعم</a>
+    </div>
+  </footer>
 </dialog>
 
 <?php

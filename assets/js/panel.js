@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 2.0.7 (Hooks API 1)
+ *  Version     : 2.0.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -75,6 +75,9 @@
   });
 
   /* ---------- نوافذ ---------- */
+  $$('[data-credit-open]').forEach(function (b) {
+    b.addEventListener('click', function () { var d = document.getElementById('credit-modal'); if (d && d.showModal) d.showModal(); });
+  });
   $$('[data-modal-close]').forEach(function (b) { b.addEventListener('click', function () { var d = b.closest('dialog'); if (d) d.close(); }); });
   $$('dialog').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); });
 

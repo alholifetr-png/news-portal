@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/panel.css
  *  Description : أنماط لوحات التحكم
- *  Version     : 2.0.7 (Hooks API 1)
+ *  Version     : 2.0.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -290,11 +290,6 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
 .revisions-list li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.revisions-list li:last-child{border:0;padding-bottom:0}.revisions-list b{display:block;font-size:13.5px}.revisions-list small{color:var(--muted);font-size:12px}
 .autosave-bar{align-items:center}
 
-.panel-footer{margin:auto 30px 22px;padding:18px 22px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-xs);display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;max-width:1460px}
-.pf-info{display:flex;flex-direction:column;gap:4px;min-width:260px}
-.pf-badge{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:var(--g-50);border:1px solid var(--g-100);color:var(--g-700);font-family:var(--font-head);font-size:11.5px;font-weight:800;padding:2px 10px;border-radius:999px}[data-theme="dark"] .pf-badge{color:#8be3b8}
-.pf-title{font-size:13.5px;color:var(--ink);font-weight:600;margin-top:3px}.pf-meta{font-size:12.5px;color:var(--muted)}.pf-meta strong{color:var(--ink-2)}.pf-meta a{color:var(--g-600);font-weight:600}[data-theme="dark"] .pf-meta a{color:var(--gold-light)}.pf-meta a:hover{text-decoration:underline}
-.pf-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pf-btn{padding:8px 14px;font-size:13px;border-radius:10px}
 
 @media (min-width:1100px){.stats:has(>:nth-child(7)){grid-template-columns:repeat(4,1fr)}.stats:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)}.stats:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}}
 @media (max-width:1099px){.stats:has(>:nth-child(6)){grid-template-columns:repeat(3,1fr)}}
@@ -305,7 +300,6 @@ dialog.pk{width:min(940px,96vw)}.pk-tabs{display:flex;gap:6px;margin:12px 0}.pk-
   body.side-open .side{transform:none;box-shadow:0 0 60px rgba(0,0,0,.5)}
   body.side-open .side-backdrop{display:block;position:fixed;inset:0;background:rgba(1,29,16,.58);backdrop-filter:blur(2px);z-index:90}
   .burger{display:grid}.topbar-p{padding:0 14px}.content{padding:18px 14px 50px}.user-info{display:none}.user-chip{padding:4px}
-  .panel-footer{margin:auto 14px 18px;padding:16px}
 }
 @media (max-width:640px){.stats,.stats-3,.stats:has(>:nth-child(6)){grid-template-columns:repeat(2,1fr)}.stats>:last-child:nth-child(odd){grid-column:1/-1}.form-grid{grid-template-columns:1fr}.welcome{flex-direction:column;align-items:flex-start}.return-row{flex-direction:column}.topbar-p h1{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -657,7 +651,7 @@ dialog.nr-confirm::backdrop{background:rgba(8,20,14,.55);backdrop-filter:blur(4p
 .side-link{padding:8px 13px}
 .side-foot .side-link{margin:0}
 .side-collapse{width:100%;border:0;background:none;cursor:pointer;font:500 14.5px var(--font-body);text-align:start}
-@media (min-width:961px){
+@media (min-width:901px){
   .shell{transition:grid-template-columns .2s var(--ease)}
   body.side-mini .shell{grid-template-columns:76px minmax(0,1fr)}
   body.side-mini .side-brand{justify-content:center;padding-inline:8px}
@@ -679,9 +673,6 @@ dialog.nr-confirm::backdrop{background:rgba(8,20,14,.55);backdrop-filter:blur(4p
 .user-drop{position:absolute;inset-inline-end:0;top:calc(100% + 8px);min-width:200px;padding:6px;background:var(--card);border:1px solid var(--line-strong);border-radius:13px;box-shadow:var(--shadow-lg);z-index:90}
 .content{padding-top:22px}
 /* التذييل المختصر */
-.panel-footer.pf-slim{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 18px;margin:0;padding:14px 30px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;color:var(--muted);font-size:12.5px}
-.pf-slim a{color:var(--g-600);font-weight:700}[data-theme="dark"] .pf-slim a{color:#8be3b8}
-.pf-links{display:flex;gap:16px}.pf-links button{background:none;border:0;padding:0;cursor:pointer;font:700 12.5px var(--font-body);color:var(--g-600)}[data-theme="dark"] .pf-links button{color:#8be3b8}
 /* لوحة المعلومات */
 .dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding:18px 24px;margin-bottom:18px;border-radius:var(--radius);background:linear-gradient(135deg,var(--g-950),var(--g-800));color:#fff;border-bottom:3px solid var(--gold)}
 .dash-head h2{color:#fff;font-size:21px;font-weight:900}.dash-head p{color:#c0ded0;font-size:14px}
@@ -701,8 +692,8 @@ dialog.nr-confirm::backdrop{background:rgba(8,20,14,.55);backdrop-filter:blur(4p
 /* الجداول وقوائم الأخبار */
 .row-actions{flex-wrap:nowrap}
 td.t-main{display:table-cell;min-width:250px}
-td.t-main>.t-thumb{float:right;margin-inline-end:12px}
-td.t-main>.t-thumb+div{overflow:hidden}
+td.t-main>:first-child{float:right;margin-inline-end:12px}
+td.t-main>:first-child+*{overflow:hidden}
 .table-news th,.table-news td{padding-inline:10px}
 .table-news td[data-l]{white-space:nowrap}
 .table-news td{padding-block:10px}
@@ -719,7 +710,7 @@ td.t-main>.t-thumb+div{overflow:hidden}
 .stab.is-active{background:var(--g-600)}
 /* شريط الجوال */
 .dock{display:none}
-@media (max-width:960px){
+@media (max-width:900px){
   .set-layout{grid-template-columns:minmax(0,1fr)}
   .set-side{position:static;max-height:none}
   .set-side .stabs{flex-direction:row;overflow-x:auto;scrollbar-width:none}
@@ -738,20 +729,9 @@ td.t-main>.t-thumb+div{overflow:hidden}
   .crumbs,.user-info,.burger~.top-user .theme-toggle+.user-menu .user-info{display:none}
   .user-chip{padding:3px}
   .page-head h1{font-size:16px}
-  .panel-footer.pf-slim{padding:12px;justify-content:center;text-align:center}
   .dash-head{padding:16px}
   .tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}.tab{white-space:nowrap;flex:none}
   .toolbar>*{max-width:100%;min-width:0}
-  .table-news,.table-news tbody{display:block}.table-news thead{display:none}
-  .table-news tr{display:grid;grid-template-columns:30px 1fr 1fr;gap:4px 8px;padding:12px;border-bottom:1px solid var(--line-strong)}
-  .table-news td{display:block;border:0;padding:0;min-width:0}
-  .table-news td.t-chk{grid-row:1}
-  .table-news td.t-main{grid-column:2/-1;min-width:0}
-  .table-news td[data-l]{white-space:normal}
-  .table-news td[data-l]{grid-column:span 1;font-size:13px}
-  .table-news td[data-l="التصنيف"]{grid-column:2}
-  .table-news td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:11.5px}
-  .table-news td.t-end{grid-column:1/-1;margin-top:6px}
 }
 @media (min-width:721px) and (max-width:1279px){
   .table-news th:nth-last-child(2),.table-news th:nth-last-child(3),.table-news td[data-l="المشاهدات"],.table-news td[data-l="التحديث"]{display:none}
@@ -762,4 +742,57 @@ td.t-main>.t-thumb+div{overflow:hidden}
   .table-news th,.table-news td{padding-inline:6px}
   td.t-main{min-width:160px}
   td.t-main>.t-thumb{display:none}
+}
+
+/* ---------- التذييل ونافذة الملكية والدعم ---------- */
+.panel-footer{margin-top:auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px 24px;padding:18px 30px;background:var(--card);border-top:1px solid var(--line-strong)}
+.pf-brand{display:flex;align-items:center;gap:13px;min-width:0}
+.pf-mark{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,var(--g-800),var(--g-950));color:var(--gold-light)}
+.pf-name{font:800 14px var(--font-head);color:var(--ink);line-height:1.5}
+.pf-ver{font:700 11px var(--font-body);padding:1px 8px;margin-inline-start:6px;border-radius:6px;border:1px solid var(--line-strong);color:var(--muted)}
+.pf-sub{font-size:12px;color:var(--muted)}
+.pf-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.pf-nav a,.pf-nav button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:9px;border:1px solid transparent;background:none;cursor:pointer;font:600 13px var(--font-body);color:var(--ink-2);transition:background .16s,color .16s}
+.pf-nav a:hover,.pf-nav button:hover{background:var(--g-50);color:var(--g-600)}
+.pf-nav .pf-support{margin-inline-start:6px;border-color:var(--line-strong);font-weight:700}
+[data-theme="dark"] .pf-nav a:hover,[data-theme="dark"] .pf-nav button:hover{color:#8be3b8}
+dialog.modal.legal{width:min(600px,94vw);max-height:92vh;overflow:auto}
+.legal-hero{position:relative;display:flex;align-items:center;gap:16px;padding:24px 26px;padding-inline-end:62px;background:linear-gradient(135deg,var(--g-950),var(--g-800));color:#fff;border-bottom:3px solid var(--gold)}
+.legal-mark{width:54px;height:54px;flex:none;display:grid;place-items:center;border-radius:14px;border:1px solid rgba(236,208,124,.4);background:rgba(255,255,255,.06);color:var(--gold-light)}
+.legal-hero h3{color:#fff;font-size:19px;font-weight:900}.legal-hero p{font-size:13px;color:#b9d6c8}
+.legal-x{position:absolute;top:14px;inset-inline-end:14px;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;border:0;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}.legal-x:hover{background:rgba(255,255,255,.18)}
+.legal-body{padding:22px 26px;display:grid;gap:20px}
+.legal-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:0;background:var(--line);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.legal-grid>div{background:var(--card);padding:13px 16px}
+.legal-grid dt{font-size:11.5px;color:var(--muted);font-weight:600}.legal-grid dd{margin:2px 0 0;font:800 15px var(--font-head);text-align:right}
+.legal-sec h4,.legal-support h4{font-size:14px;font-weight:800;margin-bottom:6px}
+.legal-sec p{font-size:13.5px;color:var(--ink-2)}
+.legal-sec ul{margin-top:8px;display:grid;gap:5px}.legal-sec li{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--ink-2)}.legal-sec li .i{margin-top:5px;color:var(--red)}
+.legal-support{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:15px 18px;border-radius:13px;background:var(--g-50);border:1px solid var(--g-100)}
+.legal-support a{font-weight:700;color:var(--g-600);font-size:14px}[data-theme="dark"] .legal-support a{color:#8be3b8}
+.legal-support p{font-size:12px;color:var(--muted)}
+.legal-support .cp-b,.legal-support .on .cp-a{display:none}.legal-support .on .cp-b{display:inline}
+.legal-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:15px 26px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.legal-foot>div{display:flex;gap:8px}
+@media (max-width:720px){
+  .panel-footer{flex-direction:column;align-items:stretch;padding:16px 14px}
+  .pf-nav a,.pf-nav button{flex:1 1 auto;justify-content:center}.pf-nav .pf-support{flex-basis:100%;margin:4px 0 0}
+  .legal-grid{grid-template-columns:1fr}
+  .legal-hero,.legal-body,.legal-foot{padding-inline:18px}.legal-hero{padding-inline-end:56px}
+}
+@media print{.panel-footer{display:none}}
+/* بطاقات الأخبار على الشاشات الضيقة */
+@media (max-width:1000px){
+  .table-news,.table-news tbody{display:block}.table-news thead{display:none}
+  .table-news tr{display:grid;grid-template-columns:30px 1fr 1fr;gap:4px 8px;padding:12px;border-bottom:1px solid var(--line-strong)}
+  .table-news td{display:block;border:0;padding:0;min-width:0}
+  .table-news td.t-chk{grid-row:1}
+  .table-news td.t-main{grid-column:2/-1;min-width:0}
+  .table-news td[data-l]{white-space:normal}
+  .table-news td[data-l]{grid-column:span 1;font-size:13px}
+  .table-news td[data-l="التصنيف"]{grid-column:2}
+  .table-news td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:11.5px}
+  .table-news td.t-end{grid-column:1/-1;margin-top:6px}
+  .table-news td.t-main{min-width:0}
+  .table-news td[data-l]{display:block}
 }

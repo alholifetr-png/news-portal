@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : robots.php
  *  Description : robots.txt الديناميكي
- *  Version     : 2.0.7 (Hooks API 1)
+ *  Version     : 2.0.8 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
