@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/comments.php
  *  Description : التعليقات والردود على الأخبار والصور والفيديو + الموافقة
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -23,6 +23,7 @@ function comment_types(): array
         'news'  => ['label' => 'الأخبار', 'one' => 'خبر', 'setting' => 'comments_news'],
         'media' => ['label' => 'الصور', 'one' => 'صورة', 'setting' => 'comments_media'],
         'video' => ['label' => 'الفيديو', 'one' => 'فيديو', 'setting' => 'comments_video'],
+        'audio' => ['label' => 'الصوتيات', 'one' => 'مقطع صوتي', 'setting' => 'comments_audio'],
     ];
 }
 
@@ -60,6 +61,9 @@ function comment_entity_url(string $type, int $id): ?string
     if ($type === 'video') {
         return db_val('SELECT COUNT(*) FROM videos WHERE id = ?', [$id]) ? video_url(['id' => $id]) : null;
     }
+    if ($type === 'audio') {
+        return db_val('SELECT COUNT(*) FROM audios WHERE id = ?', [$id]) ? audio_url(['id' => $id]) : null;
+    }
     return null;
 }
 
@@ -86,12 +90,19 @@ function comment_target(string $type, int $id): ?array
         }
         return ['url' => video_url($v), 'title' => (string)$v['title']];
     }
+    if ($type === 'audio') {
+        $a = db_row('SELECT id, title, status, published_at, created_at FROM audios WHERE id = ?', [$id]);
+        if (!$a || $a['status'] !== 'published' || strtotime((string)($a['published_at'] ?: $a['created_at'])) > time()) {
+            return null;
+        }
+        return ['url' => audio_url($a), 'title' => (string)$a['title']];
+    }
     return null;
 }
 
 function comment_entity_title(string $type, int $id): string
 {
-    $sql = ['news' => 'SELECT title FROM news WHERE id = ?', 'media' => 'SELECT title FROM media WHERE id = ?', 'video' => 'SELECT title FROM videos WHERE id = ?'][$type] ?? '';
+    $sql = ['news' => 'SELECT title FROM news WHERE id = ?', 'media' => 'SELECT title FROM media WHERE id = ?', 'video' => 'SELECT title FROM videos WHERE id = ?', 'audio' => 'SELECT title FROM audios WHERE id = ?'][$type] ?? '';
     $t = $sql ? (string)db_val($sql, [$id]) : '';
     return $t !== '' ? $t : '(محذوف)';
 }

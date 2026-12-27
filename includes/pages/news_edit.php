@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -43,6 +43,8 @@ $canPublish = can('news.publish');
 $cats = all_categories();
 $videos = db_all('SELECT id, title, status FROM videos ORDER BY id DESC LIMIT 300');
 $albums = db_all('SELECT id, name FROM albums ORDER BY sort_order, id DESC LIMIT 200');
+$audioList = db_all('SELECT id, title, status FROM audios ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id DESC LIMIT 300', [(int)($news['audio_id'] ?? 0)]);
+$audioAlbums = db_all('SELECT id, name FROM audio_albums ORDER BY sort_order, id DESC LIMIT 200');
 $errors = [];
 
 $existingTags = $id ? implode('، ', array_column(news_tags($id), 'name')) : '';
@@ -56,6 +58,8 @@ $f = [
     'slug' => (string)($news['slug'] ?? ''),
     'video_id' => (int)($news['video_id'] ?? 0),
     'album_id' => (int)($news['album_id'] ?? 0),
+    'audio_id' => (int)($news['audio_id'] ?? 0),
+    'audio_album_id' => (int)($news['audio_album_id'] ?? 0),
     'tags' => $existingTags,
     'source' => $news['source'] ?? '',
     'is_featured' => (int)($news['is_featured'] ?? 0),
@@ -92,6 +96,8 @@ if (is_post()) {
     $f['cover_id'] = post_int('cover_id');
     $f['video_id'] = post_int('video_id');
     $f['album_id'] = post_int('album_id');
+    $f['audio_id'] = post_int('audio_id');
+    $f['audio_album_id'] = post_int('audio_album_id');
     $f['tags'] = mb_substr(post_str('tags'), 0, 400);
     $f['slug'] = mb_substr(post_str('slug'), 0, 120);
     $f['source'] = mb_substr(post_str('source'), 0, 190);
@@ -118,6 +124,12 @@ if (is_post()) {
     }
     if ($f['album_id'] && !db_val('SELECT COUNT(*) FROM albums WHERE id = ?', [$f['album_id']])) {
         $f['album_id'] = 0;
+    }
+    if ($f['audio_id'] && !db_val('SELECT COUNT(*) FROM audios WHERE id = ?', [$f['audio_id']])) {
+        $f['audio_id'] = 0;
+    }
+    if ($f['audio_album_id'] && !db_val('SELECT COUNT(*) FROM audio_albums WHERE id = ?', [$f['audio_album_id']])) {
+        $f['audio_album_id'] = 0;
     }
     if (($act === 'publish' || $act === 'submit') && !$f['category_id']) {
         $errors[] = 'اختر تصنيفاً قبل ' . ($act === 'publish' ? 'النشر' : 'الإرسال للمراجعة') . '.';
@@ -161,6 +173,7 @@ if (is_post()) {
             'title' => $f['title'], 'slug' => slugify($f['slug'] !== '' ? $f['slug'] : $f['title']), 'summary' => $f['summary'] ?: null, 'body' => $f['body'],
             'category_id' => $f['category_id'] ?: null, 'cover_id' => $f['cover_id'] ?: null,
             'video_id' => $f['video_id'] ?: null, 'album_id' => $f['album_id'] ?: null,
+            'audio_id' => $f['audio_id'] ?: null, 'audio_album_id' => $f['audio_album_id'] ?: null,
             'source' => $f['source'] ?: null, 'status' => $status, 'published_at' => $pubAt, 'reject_note' => $note,
             'updated_at' => now(),
         ];
@@ -357,6 +370,16 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
       <select class="in" id="album_id" name="album_id">
         <option value="0">— بدون ألبوم —</option>
         <?php foreach ($albums as $al): ?><option value="<?= (int)$al['id'] ?>" <?= $f['album_id'] === (int)$al['id'] ? 'selected' : '' ?>><?= e($al['name']) ?></option><?php endforeach; ?>
+      </select>
+      <label class="lbl" for="audio_id">مقطع صوتي مرتبط</label>
+      <select class="in" id="audio_id" name="audio_id">
+        <option value="0">— بدون صوت —</option>
+        <?php foreach ($audioList as $au): ?><option value="<?= (int)$au['id'] ?>" <?= $f['audio_id'] === (int)$au['id'] ? 'selected' : '' ?>><?= e(str_limit((string)$au['title'], 50)) ?><?= $au['status'] !== 'published' ? ' (غير منشور)' : '' ?></option><?php endforeach; ?>
+      </select>
+      <label class="lbl" for="audio_album_id">ألبوم صوتي مرفق <small>(يظهر كقائمة تشغيل أسفل المقال)</small></label>
+      <select class="in" id="audio_album_id" name="audio_album_id">
+        <option value="0">— بدون ألبوم —</option>
+        <?php foreach ($audioAlbums as $al): ?><option value="<?= (int)$al['id'] ?>" <?= $f['audio_album_id'] === (int)$al['id'] ? 'selected' : '' ?>><?= e($al['name']) ?></option><?php endforeach; ?>
       </select>
       </div>
     </details>

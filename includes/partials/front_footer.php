@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -38,6 +38,7 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
       <ul class="footer-links">
         <li><a href="<?= e(url('gallery.php')) ?>">مكتبة الصور</a></li>
         <li><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a></li>
+        <li><a href="<?= e(url('audios.php')) ?>">مكتبة الصوتيات</a></li>
         <li><a href="<?= e(url('rss.php')) ?>">خلاصة RSS</a></li>
         <?php do_action('front_footer_links'); ?>
       </ul>

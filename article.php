@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -51,6 +51,10 @@ if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl
 $n = apply_filters('article_data', $n, $preview);
 $video = !empty($n['video_id']) ? db_row("SELECT * FROM videos WHERE id = ? AND status = 'published'", [(int)$n['video_id']]) : null;
 $albumPhotos = !empty($n['album_id']) ? db_all('SELECT * FROM media WHERE album_id = ? ORDER BY id ASC LIMIT 30', [(int)$n['album_id']]) : [];
+// news_base_sql قد لا يختار أعمدة الصوت، لذا نقرأها مباشرة
+$au = (int)setting('schema_version', '1') >= 16 ? db_row('SELECT audio_id, audio_album_id FROM news WHERE id = ?', [$id]) : null;
+$audio = !empty($au['audio_id']) ? db_row(audio_select_sql() . " WHERE a.id = ? AND a.status = 'published' AND a.published_at <= ?", [(int)$au['audio_id'], now()]) : null;
+$audioTracks = !empty($au['audio_album_id']) ? db_all(audio_select_sql() . " WHERE a.album_id = ? AND a.status = 'published' AND a.published_at <= ? ORDER BY a.id ASC LIMIT 50", [(int)$au['audio_album_id'], now()]) : [];
 $tags = news_tags($id);
 $related = $preview ? [] : related_news($n, 3);
 $prevNews = $nextNews = null;
@@ -227,6 +231,20 @@ require ext_partial('front_header.php');
       <section class="article-album">
         <h3><?= icon('image', 19) ?> معرض الصور المرفق</h3>
         <div class="photo-grid"><?php foreach ($albumPhotos as $m): ?><?= photo_tile($m) ?><?php endforeach; ?></div>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($audio): ?>
+      <section class="article-audio">
+        <h2><?= icon('music', 20) ?> مقطع صوتي مرفق</h2>
+        <?= audio_player_html($audio) ?>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($audioTracks): ?>
+      <section class="article-audio">
+        <h2><?= icon('music', 20) ?> ألبوم صوتي مرفق</h2>
+        <?= audio_playlist_html($audioTracks) ?>
       </section>
     <?php endif; ?>
 

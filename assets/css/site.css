@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/site.css
  *  Description : أنماط الموقع العام
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -858,3 +858,52 @@ html[data-theme="dark"] .theme-ic-moon{display:none}
 .infinite-status{text-align:center;padding:1.25rem 0 2rem;color:var(--muted,#6b7280);font-size:.95rem}
 .infinite-status[hidden]{display:none!important}
 .pager-fallback[hidden]{display:none!important}
+
+/* ---------- مكتبة الصوتيات ---------- */
+.audio-grid{display:grid;gap:22px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.audio-stack{display:flex;flex-direction:column;gap:18px}
+.card-audio{min-width:0}
+.card-audio h3{font-size:16px;font-weight:700;margin-top:12px;line-height:1.55}
+.card-audio .meta{margin-top:5px}
+.card-audio-media{position:relative;display:block;aspect-ratio:1;border-radius:var(--radius);overflow:hidden;background:var(--g-900);box-shadow:var(--shadow)}
+.card-audio-media img{width:100%;height:100%;object-fit:cover}
+.card-audio-media .play{position:absolute;inset:0;margin:auto}
+.card-audio-media .dur{position:absolute;bottom:8px;inset-inline-end:8px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:2px 8px;border-radius:6px;direction:ltr}
+.audio-stack .card-audio{display:grid;grid-template-columns:86px minmax(0,1fr);column-gap:12px;align-items:center}
+.audio-stack .card-audio-media{grid-row:span 2}
+.audio-stack .card-audio h3{margin:0;font-size:14.5px}
+.audio-stack .card-audio-media .play,.audio-stack .card-audio-media .dur{display:none}
+.audio-ph{display:grid;place-items:center;width:100%;height:100%;color:#c8a24a;background:linear-gradient(145deg,#006838,#011d10)}
+.audio-player{display:flex;gap:18px;align-items:center;padding:18px;border-radius:var(--radius);background:linear-gradient(150deg,var(--g-800),var(--g-950));color:#fff;box-shadow:var(--shadow-lg)}
+.audio-art{width:132px;height:132px;flex:0 0 auto;border-radius:12px;overflow:hidden}
+.audio-art img{width:100%;height:100%;object-fit:cover}
+.audio-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.audio-main strong{font-family:var(--font-head);font-size:18px;line-height:1.5}
+.audio-main small{opacity:.75}
+.audio-main audio{width:100%}
+.audio-embed iframe{width:100%;height:166px;border:0;border-radius:var(--radius)}
+.audio-tracks{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.audio-track{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:12px}
+.audio-track.is-on{border-color:var(--g-500);background:rgba(9,138,76,.08)}
+.audio-track-play{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;border:0;cursor:pointer;background:var(--g-700);color:#fff}
+.audio-track-art{width:44px;height:44px;flex:0 0 auto;border-radius:8px;overflow:hidden}
+.audio-track-art img{width:100%;height:100%;object-fit:cover}
+.audio-track-art .audio-ph svg{width:20px;height:20px}
+.audio-track-title{flex:1;min-width:0;font-weight:600}
+.audio-track em{font-style:normal;font-size:13px;opacity:.7;direction:ltr}
+.article-audio{margin-top:30px}
+.article-audio h2{font-size:18px;display:flex;gap:9px;align-items:center;margin-bottom:14px}
+.audio-sticky.is-stuck .audio-player{position:fixed;z-index:60;bottom:14px;inset-inline-start:14px;width:min(420px,calc(100vw - 28px));padding:12px}
+.audio-sticky.is-stuck .audio-art{width:64px;height:64px}
+.audio-sticky.is-stuck .audio-main strong{font-size:14px}
+.audio-hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.audio-hero-cover{width:140px;height:140px;object-fit:cover;border-radius:14px;box-shadow:var(--shadow-lg)}
+.album-media .audio-ph{position:absolute;inset:0}
+@media (max-width:980px){.audio-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){
+  .audio-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .audio-player{flex-direction:column;text-align:center}
+  .audio-main{width:100%}
+  .audio-sticky.is-stuck .audio-player{flex-direction:row;text-align:start}
+  .audio-sticky.is-stuck .audio-art{display:none}
+}

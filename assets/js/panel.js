@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -906,4 +906,108 @@
   })();
 
 
+})();
+
+/* مكتبة الصوتيات: رفع متعدد، قراءة المدة، والتحديد الجماعي */
+(function () {
+  var base = ((document.querySelector('meta[name="base-url"]') || {}).content || '').replace(/\/$/, '');
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+
+  function readDuration(file, cb) {
+    var a = new Audio(), url = URL.createObjectURL(file), done = false;
+    function finish(v) { if (done) return; done = true; URL.revokeObjectURL(url); cb(v); }
+    a.preload = 'metadata';
+    a.onloadedmetadata = function () {
+      var s = Math.round(a.duration);
+      if (!isFinite(s) || s <= 0) return finish('');
+      var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = ('0' + (s % 60)).slice(-2);
+      finish(h ? h + ':' + ('0' + m).slice(-2) + ':' + r : m + ':' + r);
+    };
+    a.onerror = function () { finish(''); };
+    setTimeout(function () { finish(''); }, 4000);
+    a.src = url;
+  }
+
+  var fileInput = document.querySelector('[data-audio-file]');
+  var durInput = document.querySelector('[data-audio-duration]');
+  if (fileInput && durInput) {
+    fileInput.addEventListener('change', function () {
+      if (fileInput.files[0]) readDuration(fileInput.files[0], function (d) { if (d) durInput.value = d; });
+    });
+  }
+
+  var drop = document.querySelector('[data-audio-drop]');
+  if (drop) {
+    var input = drop.querySelector('input[type="file"]');
+    var list = document.querySelector('[data-audio-list]');
+    var busy = false;
+    function send(file, duration, li, st, bar, next) {
+      var xhr = new XMLHttpRequest(), fd = new FormData();
+      var album = document.querySelector('[data-audio-album]');
+      var pub = document.querySelector('[data-audio-publish]');
+      fd.append('files[]', file);
+      fd.append('duration', duration);
+      if (album) fd.append('album_id', album.value);
+      if (pub && pub.checked) fd.append('publish', '1');
+      xhr.open('POST', base + '/api/audio_upload.php');
+      xhr.setRequestHeader('X-CSRF-Token', csrf);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        var p = Math.round(e.loaded / e.total * 100);
+        bar.firstChild.style.width = p + '%'; st.textContent = p + '%';
+      };
+      function fail(msg) { li.className = 'err'; st.textContent = msg; bar.remove(); next(false); }
+      xhr.onload = function () {
+        var r = null;
+        try { r = JSON.parse(xhr.responseText); } catch (e) {}
+        if (r && r.ok) { li.className = 'ok'; st.textContent = 'تم ✓'; bar.remove(); next(true); }
+        else fail((r && r.error) || (xhr.status === 413 ? 'الملف أكبر من حد السيرفر.' : 'فشل الرفع (' + xhr.status + ').'));
+      };
+      xhr.onerror = function () { fail('تعذّر الاتصال بالسيرفر.'); };
+      xhr.send(fd);
+    }
+    function upload(files) {
+      if (busy || !files.length) return;
+      busy = true;
+      var i = 0, ok = 0, failed = 0;
+      (function step() {
+        if (i >= files.length) {
+          busy = false;
+          if (ok && !failed) setTimeout(function () { location.reload(); }, 900);
+          return;
+        }
+        var file = files[i++];
+        var li = document.createElement('li');
+        var name = document.createElement('span'); name.textContent = file.name;
+        var bar = document.createElement('span'); bar.className = 'prog'; bar.appendChild(document.createElement('i'));
+        var st = document.createElement('span'); st.textContent = '0%';
+        li.appendChild(name); li.appendChild(bar); li.appendChild(st);
+        list.appendChild(li);
+        readDuration(file, function (d) {
+          send(file, d, li, st, bar, function (good) { if (good) ok++; else failed++; step(); });
+        });
+      })();
+    }
+    drop.addEventListener('click', function (e) { if (e.target !== input) input.click(); });
+    input.addEventListener('change', function () { upload(Array.prototype.slice.call(input.files)); input.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+    ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+    drop.addEventListener('drop', function (e) { upload(Array.prototype.slice.call(e.dataTransfer.files)); });
+  }
+
+  var bar = document.querySelector('[data-audio-bulk]');
+  if (bar) {
+    var all = bar.querySelector('[data-audio-all]');
+    var count = bar.querySelector('[data-audio-count]');
+    document.addEventListener('change', function (e) {
+      if (e.target !== all && !e.target.matches('[data-audio-check]')) return;
+      var boxes = document.querySelectorAll('[data-audio-check]');
+      if (e.target === all) boxes.forEach(function (b) { b.checked = all.checked; });
+      var n = document.querySelectorAll('[data-audio-check]:checked').length;
+      bar.hidden = n === 0;
+      count.textContent = n + ' محددة';
+      all.checked = n > 0 && n === boxes.length;
+    });
+  }
 })();

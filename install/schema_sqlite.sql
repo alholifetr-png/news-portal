@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : install/schema_sqlite.sql
 -- Description : هيكل قاعدة بيانات SQLite
--- Version     : 2.0.9 (Hooks API 1)
+-- Version     : 2.1.0 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — SQLite schema (schema_version 15) — بنية فقط بدون بيانات
+-- News Portal — SQLite schema (schema_version 16) — بنية فقط بدون بيانات
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NULL, action VARCHAR(60) NOT NULL, entity VARCHAR(40) NULL, entity_id INT NULL, details VARCHAR(500) NULL, ip VARCHAR(45) NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_activity_created ON activity_log (created_at);
 CREATE INDEX idx_activity_user ON activity_log (user_id);
@@ -79,3 +79,10 @@ CREATE TABLE IF NOT EXISTS panel_notifications (
   created_at DATETIME NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notif_user ON panel_notifications (user_id, is_read, created_at);
+
+CREATE TABLE audio_albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(160) NOT NULL, slug VARCHAR(180) NOT NULL, description TEXT NULL, cover_thumb VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL);
+CREATE TABLE audios (id INTEGER PRIMARY KEY AUTOINCREMENT, title VARCHAR(190) NOT NULL, description TEXT NULL, source VARCHAR(20) NOT NULL DEFAULT 'file', file_path VARCHAR(255) NULL, external_url VARCHAR(500) NULL, thumb_path VARCHAR(255) NULL, duration VARCHAR(12) NULL, status VARCHAR(12) NOT NULL DEFAULT 'draft', is_featured INT NOT NULL DEFAULT 0, views INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL, published_at DATETIME NULL, album_id INT NULL);
+CREATE INDEX idx_audios_status ON audios (status, published_at);
+CREATE INDEX idx_audios_album ON audios (album_id);
+ALTER TABLE news ADD COLUMN audio_id INT NULL;
+ALTER TABLE news ADD COLUMN audio_album_id INT NULL;

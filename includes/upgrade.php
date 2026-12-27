@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 15) {
+    if ($ver >= 16) {
         return;
     }
     try {
@@ -265,7 +265,24 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '15');
+        if ($ver < 16) {
+            // v2.1.0: مكتبة الصوتيات وألبوماتها
+            $pdo->exec("CREATE TABLE IF NOT EXISTS audio_albums (id {$pk}, name VARCHAR(160) NOT NULL, slug VARCHAR(180) NOT NULL, description TEXT NULL, cover_thumb VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL){$eng}");
+            $pdo->exec("CREATE TABLE IF NOT EXISTS audios (id {$pk}, title VARCHAR(190) NOT NULL, description TEXT NULL, source VARCHAR(20) NOT NULL DEFAULT 'file', file_path VARCHAR(255) NULL, external_url VARCHAR(500) NULL, thumb_path VARCHAR(255) NULL, duration VARCHAR(12) NULL, status VARCHAR(12) NOT NULL DEFAULT 'draft', is_featured INT NOT NULL DEFAULT 0, views INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL, published_at DATETIME NULL, album_id INT NULL){$eng}");
+            foreach (['audio_id', 'audio_album_id'] as $col) {
+                if (!schema_col_exists('news', $col)) {
+                    $pdo->exec("ALTER TABLE news ADD COLUMN {$col} INT NULL");
+                }
+            }
+            foreach (['idx_audios_status' => 'audios (status, published_at)', 'idx_audios_album' => 'audios (album_id)'] as $name => $def) {
+                try {
+                    $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE INDEX {$name} ON {$def}");
+                } catch (Throwable $e) {
+                }
+            }
+        }
+
+        set_setting('schema_version', '16');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

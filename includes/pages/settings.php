@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -107,6 +107,7 @@ if ($action === 'save') {
         set_setting('per_page', (string)min(48, max(6, post_int('per_page', 12))));
         set_setting('max_image_mb', (string)min(30, max(1, post_int('max_image_mb', 8))));
         set_setting('max_video_mb', (string)min(2000, max(5, post_int('max_video_mb', 200))));
+        set_setting('max_audio_mb', (string)min(500, max(1, post_int('max_audio_mb', 50))));
         set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
 
         $lm = post_str('login_mode', 'password');
@@ -185,7 +186,7 @@ if ($action === 'save') {
         set_setting('tts_enabled', isset($_POST['tts_enabled']) ? '1' : '0');
         set_setting('members_register', isset($_POST['members_register']) ? '1' : '0');
         set_setting('members_verify_email', isset($_POST['members_verify_email']) ? '1' : '0');
-        foreach (['comments_news', 'comments_media', 'comments_video'] as $ck) {
+        foreach (['comments_news', 'comments_media', 'comments_video', 'comments_audio'] as $ck) {
             set_setting($ck, isset($_POST[$ck]) ? '1' : '0');
         }
         set_setting('google_login', isset($_POST['google_login']) ? '1' : '0');
@@ -672,6 +673,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_news" value="1" <?= $S('comments_news') === '1' ? 'checked' : '' ?>><span>التعليقات على الأخبار</span></label></div>
       <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_media" value="1" <?= $S('comments_media') === '1' ? 'checked' : '' ?>><span>التعليقات على الصور</span></label></div>
       <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_video" value="1" <?= $S('comments_video') === '1' ? 'checked' : '' ?>><span>التعليقات على الفيديو</span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="comments_audio" value="1" <?= $S('comments_audio') === '1' ? 'checked' : '' ?>><span>التعليقات على الصوتيات</span></label></div>
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="google_login" value="1" <?= $S('google_login') === '1' ? 'checked' : '' ?>><span><strong>التسجيل وتسجيل الدخول بحساب جوجل</strong> <small>(يتطلب ضبط «رابط الموقع» وبيانات OAuth أدناه)</small></span></label></div>
       <div><label class="lbl">Google Client ID</label><input class="in" name="google_client_id" dir="ltr" value="<?= e($S('google_client_id')) ?>" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>
       <div><label class="lbl">Google Client Secret</label><input class="in" name="google_client_secret" type="password" dir="ltr" value="" placeholder="<?= $S('google_client_secret') !== '' ? '•••••• (محفوظ — اتركه فارغاً للإبقاء عليه)' : '' ?>" autocomplete="new-password"></div>
@@ -770,6 +772,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div class="chk-col"><label class="chk"><input type="checkbox" name="ticker_enabled" value="1" <?= $S('ticker_enabled') === '1' ? 'checked' : '' ?>><span>إظهار شريط الأخبار العاجلة</span></label></div>
       <div><label class="lbl">أقصى حجم للصورة (م.ب)</label><input class="in" type="number" min="1" max="30" name="max_image_mb" value="<?= e($S('max_image_mb')) ?>"></div>
       <div><label class="lbl">أقصى حجم للفيديو (م.ب)</label><input class="in" type="number" min="5" max="2000" name="max_video_mb" value="<?= e($S('max_video_mb')) ?>"></div>
+      <div><label class="lbl">أقصى حجم للملف الصوتي (م.ب)</label><input class="in" type="number" min="1" max="500" name="max_audio_mb" value="<?= e($S('max_audio_mb')) ?>"></div>
     </div>
     <p class="hint">السيرفر الحالي: upload_max_filesize = <?= e((string)ini_get('upload_max_filesize')) ?> ، post_max_size = <?= e((string)ini_get('post_max_size')) ?>.</p>
   </section>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -126,6 +126,8 @@ if ($action !== '') {
             } else {
                 db_update('media', ['uploaded_by' => null], 'uploaded_by = ?', [$id]);
                 db_update('videos', ['created_by' => null], 'created_by = ?', [$id]);
+                db_update('audios', ['created_by' => null], 'created_by = ?', [$id]);
+                db_update('audio_albums', ['created_by' => null], 'created_by = ?', [$id]);
                 db_update('albums', ['created_by' => null], 'created_by = ?', [$id]);
                 foreach (db_all('SELECT id FROM comments WHERE user_id = ? AND parent_id IS NULL', [$id]) as $cr) {
                     comment_delete_tree((int)$cr['id']);

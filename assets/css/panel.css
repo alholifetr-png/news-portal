@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/panel.css
  *  Description : أنماط لوحات التحكم
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -796,3 +796,8 @@ dialog.modal.legal{width:min(600px,94vw);max-height:92vh;overflow:auto}
   .table-news td.t-main{min-width:0}
   .table-news td[data-l]{display:block}
 }
+
+/* ---------- مكتبة الصوتيات ---------- */
+.va-thumb .media-check{position:absolute;top:8px;inset-inline-start:8px;z-index:2}
+.audio-cover-now{display:flex;gap:12px;align-items:center;margin-top:10px}
+.audio-cover-now img{width:72px;height:72px;object-fit:cover;border-radius:10px}

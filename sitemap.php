@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : sitemap.php
  *  Description : خريطة الموقع XML
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -56,6 +56,7 @@ echo $remember('sitemap_main_xml', function () use ($x) {
     $u(abs_url(url('')), 'hourly', '1.0');
     $u(abs_url(url('gallery.php')), 'daily', '0.7');
     $u(abs_url(url('videos.php')), 'daily', '0.7');
+    $u(abs_url(url('audios.php')), 'daily', '0.7');
 
     foreach (nav_categories() as $c) {
         if (!empty($c['link_url'])) continue;
@@ -75,6 +76,12 @@ echo $remember('sitemap_main_xml', function () use ($x) {
     }
     foreach (db_all('SELECT id FROM video_albums ORDER BY id DESC LIMIT 200') as $va) {
         $u(abs_url(video_album_url($va)), 'weekly', '0.6');
+    }
+    foreach (latest_audios(200) as $au) {
+        $u(abs_url(audio_url($au)), 'weekly', '0.6', (string)$au['published_at']);
+    }
+    foreach (db_all('SELECT id FROM audio_albums ORDER BY id DESC LIMIT 200') as $aa) {
+        $u(abs_url(audio_album_url($aa)), 'weekly', '0.6');
     }
     return $out . "</urlset>\n";
 });

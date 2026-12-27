@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -89,7 +89,7 @@ function db_val(string $sql, array $params = [])
 
 function cache_flush_for_table(string $table): void
 {
-    if (function_exists('cache_flush') && in_array($table, ['news', 'categories', 'media', 'albums', 'videos', 'video_albums', 'settings', 'tags', 'news_tags', 'users'], true)) {
+    if (function_exists('cache_flush') && in_array($table, ['news', 'categories', 'media', 'albums', 'videos', 'video_albums', 'audios', 'audio_albums', 'settings', 'tags', 'news_tags', 'users'], true)) {
         cache_flush();
     }
 }
@@ -183,6 +183,7 @@ function settings_defaults(): array
         'ticker_enabled'    => '1',
         'max_image_mb'      => '8',
         'max_video_mb'      => '200',
+        'max_audio_mb'      => '50',
         'demo_ids'          => '',
         'ads_enabled'       => '0',
         'ad_header'         => '',
@@ -205,6 +206,7 @@ function settings_defaults(): array
         'comments_news'     => '1',
         'comments_media'    => '1',
         'comments_video'    => '1',
+        'comments_audio'    => '1',
         'comments_moderation' => 'all',
         'nav_more_after'    => '7',
         'ticker_style'      => 'scroll',

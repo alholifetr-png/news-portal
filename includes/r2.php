@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/r2.php
  *  Description : ربط اختياري مع Cloudflare R2 (رفع الصور والفيديو والنسخ الاحتياطي) عبر واجهة S3 وتوقيع SigV4
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -106,7 +106,8 @@ function r2_mime_for(string $path): string
 {
     static $m = [
         'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif',
-        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogv' => 'video/ogg', 'zip' => 'application/zip',
+        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogv' => 'video/ogg',
+        'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'ogg' => 'audio/ogg', 'oga' => 'audio/ogg', 'wav' => 'audio/wav', 'zip' => 'application/zip',
     ];
     return $m[strtolower((string)pathinfo($path, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
 }
@@ -487,6 +488,8 @@ function r2_migration_targets(): array
         ['media', ['path', 'thumb_path']],
         ['videos', ['file_path', 'thumb_path']],
         ['video_albums', ['cover_thumb']],
+        ['audios', ['file_path', 'thumb_path']],
+        ['audio_albums', ['cover_thumb']],
     ];
 }
 

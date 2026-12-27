@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -38,6 +38,7 @@ $mostRead = cache_remember('home_most_read', 300, function () {
 });
 $photos = cache_remember('home_photos_8', 120, fn() => latest_photos(8));
 $videos = cache_remember('home_videos', 120, fn() => latest_videos(3));
+$audios = cache_remember('home_audios', 120, fn() => latest_audios(4));
 $tags = cache_remember('home_tags', 300, fn() => popular_tags(14));
 $cats = array_values(array_filter(nav_categories(), fn($c) => empty($c['link_url'])));
 $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
@@ -149,6 +150,15 @@ ext_zone('home_top');
 </section>
 <?php endif; ?>
 <?php ext_zone('home_after_photos'); ?>
+
+<?php if ($audios): ?>
+<section class="container section">
+  <?= section_head('مكتبة الصوتيات', url('audios.php')) ?>
+  <div class="audio-grid">
+    <?php foreach ($audios as $au): ?><?= audio_card($au) ?><?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php if ($videos): ?>
 <section class="container section">

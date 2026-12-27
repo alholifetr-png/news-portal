@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -39,6 +39,10 @@ function panel_menu(): array
     $m[] = ['videos.php', 'videos', 'مكتبة الفيديو', 'video', 0, 'library'];
     if (can('albums.manage')) {
         $m[] = ['video_albums.php', 'video_albums', 'ألبومات الفيديو', 'folder', 0, 'library'];
+    }
+    $m[] = ['audios.php', 'audios', 'مكتبة الصوتيات', 'music', 0, 'library'];
+    if (can('albums.manage')) {
+        $m[] = ['audio_albums.php', 'audio_albums', 'الألبومات الصوتية', 'folder', 0, 'library'];
     }
     if (can('comment.moderate')) {
         $m[] = ['comments.php', 'comments', 'التعليقات', 'message', comments_pending_count(), 'engage'];

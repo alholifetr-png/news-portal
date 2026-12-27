@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/subscribers.php
  *  Description : صفحة مشتركي النشرة البريدية وإرسال الحملات
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -32,6 +32,7 @@ $stats = [
 ];
 $photos = (int)db_val('SELECT COUNT(*) FROM media WHERE is_cover = 0');
 $videos = (int)db_val('SELECT COUNT(*) FROM videos');
+$audios = (int)db_val('SELECT COUNT(*) FROM audios');
 
 $attention = [];
 if ($seeAll) {
@@ -148,6 +149,7 @@ panel_begin('لوحة المعلومات', 'dashboard');
     <?php if (can('news.create')): ?><a class="btn btn-gold" href="<?= e(panel_url('news_edit.php')) ?>"><?= icon('plus', 18) ?> خبر جديد</a><?php endif; ?>
     <a class="btn btn-glass" href="<?= e(panel_url('media.php')) ?>"><?= icon('image', 17) ?> رفع صور</a>
     <a class="btn btn-glass" href="<?= e(panel_url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
+    <a class="btn btn-glass" href="<?= e(panel_url('audios.php')) ?>"><?= icon('music', 17) ?> الصوتيات</a>
     <?php if ($isAdmin): ?><a class="btn btn-glass" href="<?= e(panel_url('settings.php')) ?>"><?= icon('settings', 17) ?> الإعدادات</a><?php endif; ?>
   </div>
 </section>
@@ -159,6 +161,7 @@ panel_begin('لوحة المعلومات', 'dashboard');
   <?= stat_card('إجمالي المشاهدات', $stats['views'], 'eye', 'gold') ?>
   <?= stat_card('صورة في المكتبة', $photos, 'image', 'blue', panel_url('media.php')) ?>
   <?= stat_card('فيديو', $videos, 'video', 'purple', panel_url('videos.php')) ?>
+  <?= stat_card('مقطع صوتي', $audios, 'music', 'blue', panel_url('audios.php')) ?>
   <?php if (can('comment.moderate')): ?><?= stat_card('تعليقات بانتظار الموافقة', comments_pending_count(), 'message', 'amber', panel_url('comments.php')) ?><?php endif; ?>
   <?php do_action('dashboard_stats', $user); ?>
 </section>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -280,6 +280,7 @@ function can_core(string $perm, ?array $row = null): bool
         case 'news.create':
         case 'media.upload':
         case 'video.create':
+        case 'audio.create':
             return true;
         case 'news.edit':
             return $role === 'editor' || ($own && in_array($row['status'] ?? '', ['draft', 'pending'], true));
@@ -287,6 +288,7 @@ function can_core(string $perm, ?array $row = null): bool
             return $role === 'editor' || ($own && ($row['status'] ?? '') === 'draft');
         case 'news.publish':
         case 'video.publish':
+        case 'audio.publish':
         case 'albums.manage':
             return $role === 'editor';
         case 'media.edit':
@@ -294,6 +296,8 @@ function can_core(string $perm, ?array $row = null): bool
             return $role === 'editor' || $own;
         case 'video.edit':
         case 'video.delete':
+        case 'audio.edit':
+        case 'audio.delete':
             return $role === 'editor' || ($own && ($row['status'] ?? '') !== 'published');
         case 'news.view_all':
             return $role === 'editor';
@@ -385,6 +389,7 @@ function activity_label(string $action): string
         'media.upload' => 'رفع صورة', 'media.update' => 'تعديل صورة', 'media.delete' => 'حذف صورة',
         'album.create' => 'إنشاء ألبوم', 'album.update' => 'تعديل ألبوم', 'album.delete' => 'حذف ألبوم',
         'video.create' => 'إضافة فيديو', 'video.update' => 'تعديل فيديو', 'video.delete' => 'حذف فيديو',
+        'audio.create' => 'إضافة مقطع صوتي', 'audio.update' => 'تعديل مقطع صوتي', 'audio.delete' => 'حذف مقطع صوتي',
         'category.create' => 'إضافة تصنيف', 'category.update' => 'تعديل تصنيف', 'category.delete' => 'حذف تصنيف',
         'user.create' => 'إضافة مستخدم', 'user.update' => 'تعديل مستخدم', 'user.delete' => 'حذف مستخدم',
         'plugin.enable' => 'تفعيل إضافة', 'plugin.disable' => 'تعطيل إضافة', 'plugin.upload' => 'رفع إضافة', 'plugin.remove' => 'حذف إضافة', 'plugin.placement' => 'تغيير مواضع الإضافات', 'system.update' => 'تحديث النظام',

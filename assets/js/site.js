@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/site.js
  *  Description : سكربت الموقع العام
- *  Version     : 2.0.9 (Hooks API 1)
+ *  Version     : 2.1.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -322,4 +322,54 @@
     }
   }
 
+})();
+
+/* مكتبة الصوتيات: قائمة التشغيل، إيقاف المشغّلات الأخرى، والمشغّل العائم */
+(function () {
+  document.addEventListener('play', function (e) {
+    if (e.target.tagName !== 'AUDIO') return;
+    document.querySelectorAll('audio,video').forEach(function (m) { if (m !== e.target) m.pause(); });
+  }, true);
+
+  document.querySelectorAll('[data-playlist]').forEach(function (box) {
+    var audio = box.querySelector('[data-pl-audio]');
+    if (!audio) return;
+    var title = box.querySelector('[data-pl-title]');
+    var art = box.querySelector('[data-pl-art]');
+    var buttons = Array.prototype.slice.call(box.querySelectorAll('button[data-src]'));
+    function load(btn) {
+      audio.src = btn.getAttribute('data-src');
+      title.textContent = btn.getAttribute('data-title');
+      var cover = btn.getAttribute('data-cover');
+      var row = btn.closest('li').querySelector('.audio-track-art');
+      art.innerHTML = '';
+      if (cover) { var img = document.createElement('img'); img.src = cover; img.alt = ''; art.appendChild(img); }
+      else if (row) art.appendChild(row.firstElementChild.cloneNode(true));
+      box.querySelectorAll('.audio-track').forEach(function (li) { li.classList.toggle('is-on', li === btn.closest('li')); });
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+    buttons.forEach(function (b) { b.addEventListener('click', function () { load(b); }); });
+    audio.addEventListener('ended', function () {
+      var current = box.querySelector('.audio-track.is-on button[data-src]');
+      var next = buttons[buttons.indexOf(current) + 1];
+      if (next) load(next);
+    });
+  });
+
+  var sticky = document.querySelector('[data-audio-sticky]');
+  var player = sticky && sticky.querySelector('audio');
+  if (player) {
+    window.addEventListener('scroll', function () {
+      var stuck = sticky.classList.contains('is-stuck');
+      var out = sticky.getBoundingClientRect().bottom < 60;
+      if (out && !stuck && !player.paused) {
+        sticky.style.minHeight = sticky.offsetHeight + 'px';
+        sticky.classList.add('is-stuck');
+      } else if (!out && stuck) {
+        sticky.classList.remove('is-stuck');
+        sticky.style.minHeight = '';
+      }
+    }, { passive: true });
+  }
 })();
