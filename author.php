@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : author.php
  *  Description : صفحة الكاتب
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Version     : 2.1.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/scheduler.php
  *  Description : محرك التذكيرات والأتمتة والتقرير التنفيذي اليومي
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Version     : 2.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -42,6 +42,7 @@ function aic_generate_daily_report(bool $force = false): ?array
     }
 
     $yday = date('Y-m-d', strtotime('-1 day'));
+    $since7 = date('Y-m-d H:i:s', strtotime('-7 day'));
     $ydayViews = (int)db_val('SELECT COALESCE(views,0) FROM daily_stats WHERE stat_date = ?', [$yday]);
     $avg7d = (int)round((float)db_val('SELECT COALESCE(AVG(views),0) FROM daily_stats WHERE stat_date >= ? AND stat_date < ?', [date('Y-m-d', strtotime('-8 day')), $yday]));
     $ydayPublished = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published' AND published_at >= ? AND published_at < ?", [$yday . ' 00:00:00', $today . ' 00:00:00']);
@@ -49,9 +50,24 @@ function aic_generate_daily_report(bool $force = false): ?array
     $pendingCmts = comments_pending_count();
     $fails24h = (int)db_val('SELECT COUNT(*) FROM login_attempts WHERE created_at >= ?', [date('Y-m-d H:i:s', time() - 86400)]);
     $topYday = db_all(
-        'SELECT n.title, v.views FROM news_views_daily v JOIN news n ON n.id = v.news_id WHERE v.stat_date = ? ORDER BY v.views DESC LIMIT 3',
+        'SELECT n.id, n.title, v.views FROM news_views_daily v JOIN news n ON n.id = v.news_id WHERE v.stat_date = ? ORDER BY v.views DESC LIMIT 3',
         [$yday]
     );
+    $topCats = db_all(
+        "SELECT c.name, COUNT(n.id) AS cnt, COALESCE(SUM(n.views),0) AS views
+         FROM categories c JOIN news n ON n.category_id = c.id
+         WHERE n.status = 'published' AND n.published_at >= ?
+         GROUP BY c.id, c.name ORDER BY views DESC LIMIT 3",
+        [$since7]
+    );
+    $noCover7d = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published' AND published_at >= ? AND (cover_id IS NULL OR cover_id = 0)", [$since7]);
+    $noSummary7d = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published' AND published_at >= ? AND (summary IS NULL OR summary = '')", [$since7]);
+    $ahli24h = 0;
+    try {
+        $ahli24h = (int)db_val('SELECT COUNT(*) FROM ' . plugin_table(AIC_SLUG, 'ahli_news') . ' WHERE fetched_at >= ?', [date('Y-m-d H:i:s', time() - 86400)]);
+    } catch (Throwable $e) {
+    }
+    $aiHealth = function_exists('ai_health_snapshot') ? ai_health_snapshot() : [];
 
     $metrics = [
         'yesterday_views'     => $ydayViews,
@@ -61,13 +77,22 @@ function aic_generate_daily_report(bool $force = false): ?array
         'pending_comments'    => $pendingCmts,
         'failed_logins_24h'   => $fails24h,
         'top_yesterday'       => $topYday,
+        'top_categories_7d'   => $topCats,
+        'missing_cover_7d'    => $noCover7d,
+        'missing_summary_7d'  => $noSummary7d,
+        'ahli_detected_24h'   => $ahli24h,
+        'ai_usage_today'      => aic_usage_stats(),
+        'ai_ready_models'     => (int)($aiHealth['ready_count'] ?? 0),
     ];
 
-    $prompt = "اكتب تقريراً تنفيذياً يومياً موجزاً ومهنياً لمدير الموقع الإخباري بالعربية في 4 أقسام قصيرة:\n"
-        . "1) ملخص الأداء والمشاهدات\n2) حالة غرفة الأخبار والتعليقات\n3) ملاحظات الأمان والمخاطر\n4) 3 توصيات عملية لليوم\n\n"
-        . 'الأرقام الفعلية: ' . json_encode($metrics, JSON_UNESCAPED_UNICODE);
+    $prompt = "اكتب تقريراً تنفيذياً يومياً موجزاً ومهنياً لمدير الموقع الإخباري بالعربية في 4 أقسام واضحة:\n"
+        . "1) ملخص الأداء والمشاهدات (مع مقارنة الأمس بمتوسط 7 أيام وأبرز الأخبار والتصنيفات)\n"
+        . "2) حالة غرفة الأخبار وجودة الـ SEO (المعلّق، التعليقات، النواقص من أغلفة وملخصات، ورادار الأهلي)\n"
+        . "3) ملاحظات الأمان واستقرار النظام والذكاء الاصطناعي (بما فيها حالات التبديل التلقائي إن وُجدت)\n"
+        . "4) 3 توصيات عملية محددة التنفيذ لليوم\n\n"
+        . 'البيانات الفعلية: ' . json_encode($metrics, JSON_UNESCAPED_UNICODE);
 
-    $body = aic_call('أنت مدير تحرير وعمليات محترف. اكتب باختصار ووضوح دون حشو.', $prompt, 950, 0.3, 45);
+    $body = aic_call('أنت مدير تحرير وعمليات محترف. التزم بالأرقام الفعلية واكتب باختصار ووضوح دون حشو أو اختلاق.', $prompt, 1100, 0.3, 45);
     $title = 'التقرير التنفيذي اليومي — ' . ar_date($today);
 
     $id = db_insert($tRep, [
@@ -197,6 +222,15 @@ function aic_run_background_tasks(bool $force = false, bool $forceReport = false
 
     $sent = 0;
     try {
+        if (plugin_option(AIC_SLUG, 'ahli_auto_sync', '1') === '1' && function_exists('aic_ahli_sync_feeds')) {
+            try {
+                $ahliRes = aic_ahli_sync_feeds($force, 'all');
+                $sent += (int)($ahliRes['inserted'] ?? 0);
+            } catch (Throwable $e) {
+                error_log('ai-copilot ahli sync: ' . $e->getMessage());
+            }
+        }
+
         if ($forceReport || (plugin_option(AIC_SLUG, 'auto_daily_report', '1') === '1' && (string)aic_state_get('daily_rep_date', '') !== date('Y-m-d'))) {
             aic_state_set('daily_rep_date', date('Y-m-d'));
             try {
@@ -205,15 +239,6 @@ function aic_run_background_tasks(bool $force = false, bool $forceReport = false
                 }
             } catch (Throwable $e) {
                 error_log('ai-copilot daily report: ' . $e->getMessage());
-            }
-        }
-
-        if (plugin_option(AIC_SLUG, 'ahli_auto_sync', '1') === '1' && function_exists('aic_ahli_sync_feeds')) {
-            try {
-                $ahliRes = aic_ahli_sync_feeds($force, 'all');
-                $sent += (int)($ahliRes['inserted'] ?? 0);
-            } catch (Throwable $e) {
-                error_log('ai-copilot ahli sync: ' . $e->getMessage());
             }
         }
     } finally {
@@ -240,3 +265,26 @@ add_action('panel_notices', function (): void {
         aic_run_local_checks(false);
     }
 });
+
+/**
+ * جدولة احتياطية دون Cron: أي زيارة للموقع تشغّل المهام المستحقة بعد إرسال الصفحة للزائر.
+ * تعمل فقط على الخوادم التي تدعم إنهاء الاستجابة مبكراً (PHP-FPM / LiteSpeed) كي لا يتأخر الزائر.
+ */
+if (PHP_SAPI !== 'cli') {
+    register_shutdown_function(static function (): void {
+        $finish = function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request'
+            : (function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : null);
+        try {
+            if ($finish === null || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !aic_bg_due()) {
+                return;
+            }
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $finish();
+            aic_run_background_tasks(false, false);
+        } catch (Throwable $e) {
+            error_log('ai-copilot web scheduler: ' . $e->getMessage());
+        }
+    });
+}

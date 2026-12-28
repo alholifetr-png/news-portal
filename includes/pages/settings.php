@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Version     : 2.1.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -153,7 +153,7 @@ if ($action === 'save') {
         set_setting('breaking_alerts', isset($_POST['breaking_alerts']) ? '1' : '0');
         set_setting('breaking_poll', (string)max(30, min(600, (int)post_str('breaking_poll', '60'))));
 
-        /* ---------- الذكاء الاصطناعي ---------- */
+        /* ---------- الذكاء الاصطناعي والتبديل التلقائي ---------- */
         set_setting('ai_enabled', isset($_POST['ai_enabled']) ? '1' : '0');
         $aiProv = post_str('ai_provider');
         set_setting('ai_provider', isset(AI_PROVIDERS[$aiProv]) ? $aiProv : 'gemini');
@@ -161,10 +161,23 @@ if ($action === 'save') {
             $kNew = trim((string)($_POST[$kName] ?? ''));
             if (isset($_POST[$kName . '_remove'])) {
                 set_setting($kName, '');
-            } elseif ($kNew !== '' && preg_match('/^[A-Za-z0-9_.\-]{20,300}$/', $kNew)) {
-                set_setting($kName, $kNew);
             } elseif ($kNew !== '') {
-                flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
+                $parts = array_values(array_filter(preg_split('/[\s,،]+/u', $kNew) ?: [], fn($x) => $x !== ''));
+                $validKeys = [];
+                $badKey = false;
+                foreach ($parts as $kp) {
+                    if (preg_match('/^[A-Za-z0-9_.\-]{20,300}$/', $kp)) {
+                        $validKeys[] = $kp;
+                    } else {
+                        $badKey = true;
+                        break;
+                    }
+                }
+                if (!$badKey && $validKeys !== []) {
+                    set_setting($kName, implode(', ', array_unique($validKeys)));
+                } else {
+                    flash('error', 'صيغة مفتاح API غير صحيحة؛ لم يُحفظ.');
+                }
             }
         }
         $mGem = post_str('ai_model_gemini');
@@ -172,9 +185,32 @@ if ($action === 'save') {
         $mG = post_str('ai_model_groq');
         set_setting('ai_model_groq', isset(AI_MODELS_BY_PROVIDER['groq'][$mG]) ? $mG : 'openai/gpt-oss-120b');
         $mO = post_str('ai_model_openai');
-        set_setting('ai_model_openai', isset(AI_MODELS_BY_PROVIDER['openai'][$mO]) ? $mO : 'gpt-4o-mini');
+        set_setting('ai_model_openai', isset(AI_MODELS_BY_PROVIDER['openai'][$mO]) ? $mO : 'gpt-6-luna');
         $mA = post_str('ai_model');
         set_setting('ai_model', isset(AI_MODELS_BY_PROVIDER['anthropic'][$mA]) ? $mA : 'claude-haiku-5-5');
+
+        set_setting('ai_failover_enabled', isset($_POST['ai_failover_enabled']) ? '1' : '0');
+        set_setting('ai_failover_providers', isset($_POST['ai_failover_providers']) ? '1' : '0');
+        $rawOrder = array_values(array_filter(array_map('trim', explode(',', post_str('ai_fallback_order'))), fn($p) => isset(AI_PROVIDERS[$p])));
+        foreach (array_keys(AI_PROVIDERS) as $ap) {
+            if (!in_array($ap, $rawOrder, true)) {
+                $rawOrder[] = $ap;
+            }
+        }
+        set_setting('ai_fallback_order', implode(',', $rawOrder));
+        set_setting('ai_cooldown_sec', (string)min(3600, max(30, post_int('ai_cooldown_sec', 180))));
+        foreach (array_keys(AI_PROVIDERS) as $ap) {
+            $cmRaw = post_str('ai_custom_models_' . $ap);
+            $cmParts = preg_split('/[\r\n,،]+/u', $cmRaw) ?: [];
+            $cmValid = [];
+            foreach ($cmParts as $cm) {
+                $cm = trim($cm);
+                if ($cm !== '' && preg_match('/^[A-Za-z0-9._:\/\-]{2,120}$/', $cm) && !in_array($cm, $cmValid, true)) {
+                    $cmValid[] = $cm;
+                }
+            }
+            set_setting('ai_custom_models_' . $ap, implode(', ', array_slice($cmValid, 0, 12)));
+        }
 
         set_setting('ai_reader_summary', isset($_POST['ai_reader_summary']) ? '1' : '0');
         set_setting('ai_reader_translate', isset($_POST['ai_reader_translate']) ? '1' : '0');
@@ -271,6 +307,7 @@ if ($action === 'save') {
     if (ai_enabled() && !is_dir(ai_dir())) {
         @mkdir(ai_dir(), 0755, true);
     }
+    ai_health_reset();
     log_activity('settings.update', 'settings', null, 'تحديث إعدادات الموقع');
     cache_flush();
     flash('success', 'تم حفظ الإعدادات.');
@@ -285,17 +322,39 @@ if ($action === 'save') {
     redirect($tabUrl);
 }
 if ($action === 'ai_test') {
-    if (ai_api_key() === '') {
-        flash('error', 'احفظ مفتاح API أولاً ثم اختبر الاتصال.');
+    if (!ai_has_any_key()) {
+        flash('error', 'احفظ مفتاح API واحداً على الأقل أولاً ثم اختبر الاتصال.');
     } else {
         try {
-            $r = ai_call('أجب بكلمة واحدة فقط.', 'قل: جاهز', 20);
-            $provName = explode(' — ', AI_PROVIDERS[ai_provider()] ?? '')[0];
-            flash('success', 'نجح الاتصال بـ ' . $provName . ' (' . ai_model() . ') — الرد: ' . mb_substr($r, 0, 40));
+            $r = ai_call_detailed('أجب بكلمة واحدة فقط.', 'قل: جاهز', 24);
+            $provName = ai_provider_label($r['provider']);
+            $note = $r['failover'] ? ' (تم التحويل التلقائي من المزوّد الأساسي!)' : '';
+            flash('success', 'نجح الاتصال بـ ' . $provName . ' (' . $r['model'] . ') خلال ' . $r['ms'] . ' مللي ثانية' . $note . ' — الرد: ' . mb_substr($r['text'], 0, 40));
         } catch (RuntimeException $ex) {
             flash('error', 'فشل الاختبار: ' . $ex->getMessage());
         }
     }
+    redirect($tabUrl . '#ai');
+}
+if ($action === 'ai_test_all') {
+    $results = ai_test_all_providers();
+    if (!$results) {
+        flash('error', 'لا توجد مفاتيح API محفوظة لأي مزوّد.');
+    } else {
+        foreach ($results as $tr) {
+            $name = ai_provider_label((string)$tr['provider']) . ' (' . $tr['model'] . ')';
+            if (!empty($tr['ok'])) {
+                flash('success', $name . ': متصل ✓ (' . (int)$tr['ms'] . ' مللي ثانية)');
+            } else {
+                flash('error', $name . ': فشل — ' . (string)$tr['error']);
+            }
+        }
+    }
+    redirect($tabUrl . '#ai');
+}
+if ($action === 'ai_reset_health') {
+    ai_health_reset();
+    flash('success', 'تم تصفير حالة التهدئة لجميع النماذج والمزودين.');
     redirect($tabUrl . '#ai');
 }
 if ($action === 'r2_test') {
@@ -614,33 +673,76 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
   </section>
 
   <section class="panel-card" id="ai" data-stab="ai"<?= $stHide('ai') ?>>
-    <div class="card-head"><h3>الذكاء الاصطناعي — تلخيص وترجمة الأخبار</h3></div>
+    <div class="card-head"><h3>الذكاء الاصطناعي — التبديل التلقائي وتلخيص الأخبار</h3></div>
     <div class="form-grid">
       <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="ai_enabled" value="1" <?= $S('ai_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل ميزات الذكاء الاصطناعي</strong> <small>(زرّا «لخّص» و«ترجم» للقراء وللمحررين + إضافة المدير الذكي)</small></span></label></div>
       <div class="span-2">
-        <label class="lbl">مزوّد الخدمة</label>
+        <label class="lbl">المزوّد الأساسي المفضّل</label>
         <select class="in" name="ai_provider" id="ai-provider">
           <?php foreach (AI_PROVIDERS as $pk => $pl): ?><option value="<?= e($pk) ?>" <?= ai_provider() === $pk ? 'selected' : '' ?>><?= e($pl) ?></option><?php endforeach; ?>
         </select>
       </div>
-      <?php foreach ([
-        'gemini'    => ['ai_gemini_key', 'ai_model_gemini', 'مفتاح Google Gemini API', 'aistudio.google.com/apikey', 'AIza...'],
-        'groq'      => ['ai_groq_key', 'ai_model_groq', 'مفتاح Groq API', 'console.groq.com/keys', 'gsk_...'],
-        'openai'    => ['ai_openai_key', 'ai_model_openai', 'مفتاح OpenAI API', 'platform.openai.com/api-keys', 'sk-...'],
-        'anthropic' => ['ai_api_key', 'ai_model', 'مفتاح Anthropic API', 'console.anthropic.com', 'sk-ant-...'],
-      ] as $pv => [$kName, $mName, $kLbl, $kHelp, $kPh]): ?>
-      <div data-ai-prov="<?= e($pv) ?>">
-        <label class="lbl"><?= e($kLbl) ?> <?= $S($kName) !== '' ? '<small>(محفوظ ينتهي بـ <bdi dir="ltr">…' . e(substr($S($kName), -4)) . '</bdi> — اتركه فارغاً للإبقاء عليه)</small>' : '<small>(من <bdi dir="ltr">' . e($kHelp) . '</bdi>)</small>' ?></label>
-        <input class="in" dir="ltr" type="password" name="<?= e($kName) ?>" autocomplete="new-password" placeholder="<?= e($kPh) ?>">
-        <?php if ($S($kName) !== ''): ?><label class="chk chk-inline"><input type="checkbox" name="<?= e($kName) ?>_remove" value="1"><span>حذف المفتاح المحفوظ</span></label><?php endif; ?>
-      </div>
-      <div data-ai-prov="<?= e($pv) ?>">
-        <label class="lbl">النموذج</label>
-        <select class="in" name="<?= e($mName) ?>">
-          <?php foreach (AI_MODELS_BY_PROVIDER[$pv] as $mk => $ml): ?><option value="<?= e($mk) ?>" <?= ai_model($pv) === $mk ? 'selected' : '' ?>><?= e($ml) ?></option><?php endforeach; ?>
+
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="ai_failover_enabled" value="1" <?= $S('ai_failover_enabled') !== '0' ? 'checked' : '' ?>><span><strong>التبديل التلقائي بين نماذج المزوّد نفسه</strong> <small>(عند امتلاء الحصة أو تعطل النموذج الأساسي ينتقل للنماذج البديلة)</small></span></label></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="ai_failover_providers" value="1" <?= $S('ai_failover_providers') !== '0' ? 'checked' : '' ?>><span><strong>الانتقال التلقائي لمزوّد آخر</strong> <small>(إن تعطل المزوّد الأساسي تماماً ينتقل تلقائياً لمزوّد آخر مضبوط)</small></span></label></div>
+
+      <div>
+        <label class="lbl">أولوية ترتيب المزودين الاحتياطيين</label>
+        <?php $ordCur = $S('ai_fallback_order') ?: 'gemini,groq,openai,anthropic'; ?>
+        <select class="in" name="ai_fallback_order">
+          <?php foreach ([
+            'gemini,groq,openai,anthropic' => 'المجاني السريع أولاً (Gemini ← Groq ← OpenAI ← Anthropic)',
+            'groq,gemini,openai,anthropic' => 'السرعة القصوى أولاً (Groq ← Gemini ← OpenAI ← Anthropic)',
+            'openai,anthropic,gemini,groq' => 'المدفوع أولاً (OpenAI ← Anthropic ← Gemini ← Groq)',
+            'anthropic,openai,gemini,groq' => 'Claude أولاً (Anthropic ← OpenAI ← Gemini ← Groq)',
+          ] as $ok => $ol): ?>
+            <option value="<?= e($ok) ?>" <?= $ordCur === $ok ? 'selected' : '' ?>><?= e($ol) ?></option>
+          <?php endforeach; ?>
         </select>
       </div>
+      <div>
+        <label class="lbl">مدة تهدئة النموذج المتعطل (ثانية) <small>(30 إلى 3600)</small></label>
+        <input class="in" type="number" min="30" max="3600" name="ai_cooldown_sec" value="<?= e($S('ai_cooldown_sec') ?: '180') ?>">
+      </div>
+    </div>
+
+    <div style="display:grid;gap:14px;margin-top:16px">
+      <?php foreach ([
+        'gemini'    => ['ai_gemini_key', 'ai_model_gemini', 'Google Gemini', 'aistudio.google.com/apikey', 'AIza...'],
+        'groq'      => ['ai_groq_key', 'ai_model_groq', 'Groq', 'console.groq.com/keys', 'gsk_...'],
+        'openai'    => ['ai_openai_key', 'ai_model_openai', 'OpenAI (GPT)', 'platform.openai.com/api-keys', 'sk-...'],
+        'anthropic' => ['ai_api_key', 'ai_model', 'Claude (Anthropic)', 'console.anthropic.com', 'sk-ant-...'],
+      ] as $pv => [$kName, $mName, $pTitle, $kHelp, $kPh]):
+        $savedKeys = ai_api_keys($pv);
+        $isPrim = ai_provider() === $pv;
+      ?>
+      <div class="panel-card" data-ai-card="<?= e($pv) ?>" style="margin:0;padding:16px;border:1.5px solid <?= $isPrim ? 'var(--g-500)' : 'var(--line-strong)' ?>">
+        <div class="card-head" style="margin-bottom:10px">
+          <h4 style="margin:0"><?= e($pTitle) ?></h4>
+          <span class="badge <?= $isPrim ? 'b-green' : ($savedKeys ? 'b-blue' : 'b-gray') ?>" data-ai-badge="<?= e($pv) ?>"><?= $isPrim ? 'المزوّد الأساسي' : ($savedKeys ? 'احتياطي جاهز (' . count($savedKeys) . ' مفتاح)' : 'احتياطي غير مضبوط') ?></span>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label class="lbl">مفتاح API <?= $savedKeys ? '<small>(محفوظ ' . count($savedKeys) . ' مفتاح، ينتهي الأول بـ <bdi dir="ltr">…' . e(substr($savedKeys[0], -4)) . '</bdi>)</small>' : '<small>(من <bdi dir="ltr">' . e($kHelp) . '</bdi>)</small>' ?></label>
+            <input class="in" dir="ltr" type="password" name="<?= e($kName) ?>" autocomplete="new-password" placeholder="<?= e($kPh) ?> (يمكن وضع أكثر من مفتاح بفاصلة)">
+            <?php if ($savedKeys): ?><label class="chk chk-inline"><input type="checkbox" name="<?= e($kName) ?>_remove" value="1"><span>حذف مفاتيح <?= e($pTitle) ?></span></label><?php endif; ?>
+          </div>
+          <div>
+            <label class="lbl">النموذج الأساسي لهذا المزوّد</label>
+            <select class="in" name="<?= e($mName) ?>">
+              <?php foreach (AI_MODELS_BY_PROVIDER[$pv] as $mk => $ml): ?><option value="<?= e($mk) ?>" <?= ai_model($pv) === $mk ? 'selected' : '' ?>><?= e($ml) ?></option><?php endforeach; ?>
+            </select>
+          </div>
+          <div class="span-2">
+            <label class="lbl">نماذج احتياطية إضافية <small>(اختياري — أسماء نماذج إضافية مفصولة بفاصلة تُجرَّب قبل الانتقال للمزوّد التالي)</small></label>
+            <input class="in" dir="ltr" name="ai_custom_models_<?= e($pv) ?>" value="<?= e($S('ai_custom_models_' . $pv)) ?>" placeholder="مثال: model-1, model-2">
+          </div>
+        </div>
+      </div>
       <?php endforeach; ?>
+    </div>
+
+    <div class="form-grid" style="margin-top:16px">
       <div class="chk-col"><label class="chk"><input type="checkbox" name="ai_reader_summary" value="1" <?= $S('ai_reader_summary') !== '0' ? 'checked' : '' ?>><span>زر «لخّص» في صفحة الخبر للقراء</span></label></div>
       <div class="chk-col"><label class="chk"><input type="checkbox" name="ai_reader_translate" value="1" <?= $S('ai_reader_translate') !== '0' ? 'checked' : '' ?>><span>زر «ترجم» في صفحة الخبر للقراء</span></label></div>
       <div class="span-2">
@@ -654,8 +756,12 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div><label class="lbl">حد الطلبات لكل زائر في الساعة <small>(النتائج المخزَّنة لا تُحتسب)</small></label><input class="in" type="number" min="3" max="200" name="ai_ip_limit" value="<?= e($S('ai_ip_limit') ?: '12') ?>"></div>
       <div><label class="lbl">الحد اليومي الإجمالي لاستدعاءات الخدمة <small>(حماية من تجاوز التكلفة)</small></label><input class="in" type="number" min="10" max="100000" name="ai_daily_limit" value="<?= e($S('ai_daily_limit') ?: '300') ?>"></div>
     </div>
-    <p class="hint"><strong>Google Gemini (AI Studio)</strong> مجاني بدون بطاقة ائتمان ويدعم الصور والعربية بحدود مريحة جداً. تُخزَّن الملخصات والترجمات مؤقتاً بالسيرفر فلا تتكرر لنفس الخبر.</p>
-    <div class="btn-row"><button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال (بعد الحفظ)</button></div>
+    <p class="hint"><strong>نصيحة للاستمرارية الكاملة:</strong> أضف مفتاح Google Gemini مع مفتاح Groq (وكلاهما مجاني)، ليقوم النظام تلقائياً بتبديل النموذج أو المزوّد فوراً إذا تعطل أحدهما أو انتهت حصته.</p>
+    <div class="btn-row">
+      <button class="btn btn-gold" type="submit" form="ai-test-form"><?= icon('sparkles', 17) ?> اختبار الاتصال التلقائي (بعد الحفظ)</button>
+      <button class="btn btn-soft" type="submit" form="ai-test-all-form"><?= icon('activity', 17) ?> اختبار جميع المزودين المفعّلين</button>
+      <button class="btn btn-ghost" type="submit" form="ai-reset-health-form"><?= icon('history', 17) ?> تصفير حالة التهدئة</button>
+    </div>
   </section>
 
   <section class="panel-card" id="reader" data-stab="ai"<?= $stHide('ai') ?>>
@@ -784,8 +890,27 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
   <div class="btn-row settings-save-fallback" style="margin-bottom:22px"><button class="btn btn-primary" type="submit" form="settings-form"><?= icon('check', 18) ?> حفظ الإعدادات</button></div>
 </form>
 
-<script>(function(){var s=document.getElementById('ai-provider');if(!s)return;function u(){document.querySelectorAll('[data-ai-prov]').forEach(function(d){d.hidden=d.getAttribute('data-ai-prov')!==s.value;});}s.addEventListener('change',u);u();})();</script>
+<script>
+(function(){
+  var s=document.getElementById('ai-provider');
+  if(!s)return;
+  function syncCards(){
+    var prim=s.value;
+    document.querySelectorAll('[data-ai-card]').forEach(function(c){
+      var p=c.getAttribute('data-ai-card');
+      var isP=p===prim;
+      c.style.borderColor=isP?'var(--g-500)':'var(--line-strong)';
+      var b=c.querySelector('[data-ai-badge]');
+      if(b&&isP){b.className='badge b-green';b.textContent='المزوّد الأساسي';}
+    });
+  }
+  s.addEventListener('change',syncCards);
+  syncCards();
+})();
+</script>
 <form id="ai-test-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test"></form>
+<form id="ai-test-all-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test_all"></form>
+<form id="ai-reset-health-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_reset_health"></form>
 <script>
 (function(){
   var lp=document.getElementById('lp'); if(!lp)return;

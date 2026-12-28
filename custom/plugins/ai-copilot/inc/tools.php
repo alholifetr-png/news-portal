@@ -4,16 +4,11 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/tools.php
- *  Description : أدوات المدير الذكي
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Description : أدوات المدير الذكي (القراءة التحليلية والتنفيذ المحمي)
+ *  Version     : 2.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
- */
-/**
- * أدوات «المدير الذكي»:
- * - 12 أداة قراءة وتحليل فوري (ينفذها المساعد تلقائياً أثناء المحادثة)
- * - 10 أدوات تنفيذية محمية (تُعرض كبطاقة تأكيد ولا تُنفّذ إلا بضغطة زر مع فحص CSRF و can())
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
@@ -24,14 +19,20 @@ defined('APP_ROOT') || exit;
 function aic_read_tools_schema(array $user): array
 {
     $tools = [
+        'get_priorities'        => 'قائمة مرتبة بأهم ما يحتاج عملاً الآن (معلّق، مُعاد، نواقص، تذكيرات مستحقة). استخدمها عند سؤال «ماذا أعمل؟».',
+        'get_site_audit'        => 'بيانات مجمّعة لتقييم الموقع ووضع خطة تطويره: الأداء، التصنيفات، الفجوات، الأكثر قراءة، الكتّاب، الصحة. استخدمها لأي طلب عن نقاط القوة والضعف أو اقتراحات التطوير أو خطة العمل.',
         'get_overview'          => 'نظرة عامة شاملة على أعداد الأخبار والوسائط والمشاهدات والمهام.',
         'search_news'           => 'البحث في الأخبار المحلية بالموقع. args: {q?, status?(draft|pending|published|archived|scheduled), category_id?, limit?(1..15)}',
         'get_news_detail'       => 'قراءة تفاصيل خبر محدد ونصه وملاحظات المراجعة. args: {news_id}',
         'get_top_news'          => 'الأخبار الأكثر قراءة. args: {days?(1|7|30), limit?(1..10)}',
         'get_categories_report' => 'تقرير أداء التصنيفات وعدد الأخبار والمشاهدات لكل تصنيف.',
+        'analyze_content_gaps'  => 'تحليل فجوات المحتوى والـ SEO خلال آخر 14 يوماً: التصنيفات المهملة، الأخبار بدون غلاف أو ملخص، ومؤشرات الأداء.',
+        'get_editorial_calendar'=> 'التقويم التحريري: الأخبار المجدولة والتذكيرات المفتوحة خلال 14 يوماً قادمة.',
+        'search_internal_links' => 'البحث عن أخبار منشورة ذات صلة لاستخدامها كروابط داخلية. args: {q, exclude_id?, limit?(1..10)}',
         'get_reminders'         => 'عرض قائمة التذكيرات والمهام الحالية للمستخدم. args: {include_done?(bool)}',
         'fetch_ahli_news'       => 'جلب أخبار النادي الأهلي السعودي من الصحافة السعودية والصحافة العالمية ووسائل الإعلام. args: {region?(all|saudi|global|media), q?, limit?(1..20), refresh?(bool)}',
         'get_ahli_digest'       => 'تقرير موجز لأحدث أخبار الأهلي السعودي موزعة حسب الصحافة السعودية والعالمية ووسائل الإعلام. args: {hours?(48)}',
+        'get_ai_status'         => 'فحص حالة نماذج الذكاء الاصطناعي وسلسلة التبديل التلقائي وإحصائيات الاستهلاك اليوم.',
     ];
 
     if (can('news.view_all')) {
@@ -39,6 +40,7 @@ function aic_read_tools_schema(array $user): array
     }
     if (can('comment.moderate')) {
         $tools['get_comments_queue'] = 'جلب التعليقات للمراجعة. args: {status?(pending|approved|rejected), limit?(1..15)}';
+        $tools['get_copilot_logs']   = 'سجل عمليات المساعد الذكي (رقابة التعليقات، التبديل التلقائي، الرادار، التنبيهات). args: {kind?, limit?(1..25)}';
     }
     if ($user['role'] === 'admin') {
         $tools['get_security_report']   = 'تقرير الأمان والجاهزية، محاولات الدخول الفاشلة، وسجل النشاط الأخير.';
@@ -53,12 +55,17 @@ function aic_read_tools_schema(array $user): array
 function aic_write_tools_schema(array $user): array
 {
     $tools = [
-        'create_reminder' => 'إنشاء تذكير مجدول. params: {title, note?, remind_at(YYYY-MM-DD HH:MM:SS), repeat_mode?(none|daily|weekly|monthly), role_target?(للمدير والمحرر فقط: null|editor|admin|staff)}',
+        'create_reminder'   => 'إنشاء تذكير مجدول. params: {title, note?, remind_at(YYYY-MM-DD HH:MM:SS), repeat_mode?(none|daily|weekly|monthly), role_target?(للمدير والمحرر فقط: null|editor|admin|staff)}',
+        'complete_reminder' => 'تعليم تذكير كمُنجز. params: {id}',
     ];
 
     if (can('news.create')) {
-        $tools['create_draft']         = 'إنشاء مسودة خبر جديدة. params: {title, summary?, body, category_id?, tags?(مفصولة بفاصلة عربية)}';
-        $tools['draft_from_ahli_news'] = 'صياغة مسودة خبر عربي احترافي من أحد أخبار النادي الأهلي السعودي (مع الترجمة ونسبة المصدر). params: {ahli_id(رقم الخبر من fetch_ahli_news) أو title+source_name+url+summary}';
+        $tools['create_draft']               = 'إنشاء مسودة خبر جديدة. params: {title, summary?, body, category_id?, tags?(مفصولة بفاصلة عربية)}';
+        $tools['update_news_seo']            = 'تحسين وتحديث بيانات SEO لخبر قائم (العنوان/الملخص/الرابط/الوسوم/التصنيف). params: {news_id, title?, summary?, slug?, tags?, category_id?}';
+        $tools['fix_news_text']              = 'تصحيح أخطاء محددة في خبر دون المساس بتنسيقه وصوره. اقرأ الخبر أولاً. params: {news_id, replacements:[{from:"النص الخاطئ كما هو حرفياً", to:"الصواب"}]}';
+        $tools['draft_from_ahli_news']       = 'صياغة مسودة خبر عربي احترافي من أحد أخبار النادي الأهلي السعودي (مع الترجمة ونسبة المصدر). params: {ahli_id(رقم الخبر من fetch_ahli_news) أو title+source_name+url+summary}';
+        $tools['create_ahli_roundup']        = 'صياغة نشرة مجمّعة شاملة لأحدث أخبار الأهلي السعودي وحفظها مسودة. params: {region?(all|saudi|global|media), limit?(3..8)}';
+        $tools['create_weekly_digest_draft'] = 'توليد مسودة مقال "حصاد الأسبوع" من أهم 5 أخبار منشورة خلال 7 أيام مع روابطها الداخلية. params: {days?(7)}';
     }
     if (can('news.publish')) {
         $tools['publish_or_schedule_news'] = 'نشر خبر فوراً أو جدولته لوقت مستقبلي. params: {news_id, published_at?(اختياري للجدولة YYYY-MM-DD HH:MM:SS)}';
@@ -84,6 +91,194 @@ function aic_write_tool_allowed(array $user, string $type): bool
 }
 
 /* ============================================================
+ *  مساعدات تحليلية مشتركة بين الأدوات والواجهة
+ * ============================================================ */
+function aic_analyze_content_gaps_data(array $user): array
+{
+    $uid = (int)$user['id'];
+    $seeAll = can('news.view_all');
+    $scope = $seeAll ? '1=1' : 'author_id = ' . $uid;
+    $since14 = date('Y-m-d H:i:s', strtotime('-14 day'));
+
+    $neglectedCats = db_all(
+        "SELECT c.id, c.name
+         FROM categories c
+         WHERE c.is_active = 1
+           AND (c.link_url IS NULL OR c.link_url = '')
+           AND NOT EXISTS (
+               SELECT 1 FROM news n
+               WHERE n.category_id = c.id AND n.status = 'published' AND n.published_at >= ?
+           )
+         ORDER BY c.sort_order ASC LIMIT 12",
+        [$since14]
+    );
+
+    $noCover = db_all(
+        "SELECT id, title FROM news
+         WHERE {$scope} AND status = 'published' AND published_at >= ? AND (cover_id IS NULL OR cover_id = 0)
+         ORDER BY id DESC LIMIT 6",
+        [$since14]
+    );
+
+    $noSummary = db_all(
+        "SELECT id, title FROM news
+         WHERE {$scope} AND status = 'published' AND published_at >= ? AND (summary IS NULL OR summary = '')
+         ORDER BY id DESC LIMIT 6",
+        [$since14]
+    );
+
+    $topCats = db_all(
+        "SELECT c.name, COUNT(n.id) AS articles, COALESCE(SUM(n.views),0) AS views
+         FROM categories c
+         JOIN news n ON n.category_id = c.id
+         WHERE n.status = 'published' AND n.published_at >= ?
+         GROUP BY c.id, c.name
+         ORDER BY views DESC LIMIT 5",
+        [$since14]
+    );
+
+    $published14 = (int)db_val("SELECT COUNT(*) FROM news WHERE {$scope} AND status = 'published' AND published_at >= ?", [$since14]);
+    $staleDrafts = (int)db_val("SELECT COUNT(*) FROM news WHERE {$scope} AND status = 'draft' AND updated_at <= ?", [date('Y-m-d H:i:s', strtotime('-7 day'))]);
+
+    return [
+        'period_days'            => 14,
+        'published_14d'          => $published14,
+        'daily_rate'             => round($published14 / 14, 1),
+        'stale_drafts_7d'        => $staleDrafts,
+        'neglected_categories'   => $neglectedCats,
+        'missing_cover_samples'  => $noCover,
+        'missing_summary_samples'=> $noSummary,
+        'top_categories_14d'     => $topCats,
+    ];
+}
+
+function aic_search_internal_links_data(string $q, int $excludeId = 0, int $limit = 6): array
+{
+    $words = array_values(array_unique(array_filter(
+        preg_split('/\s+/u', trim($q)) ?: [],
+        fn($w) => mb_strlen($w) >= 3
+    )));
+    if (!$words) {
+        return [];
+    }
+
+    $conds = [];
+    $params = [$excludeId, now()];
+    foreach (array_slice($words, 0, 5) as $w) {
+        $lk = '%' . like_escape($w) . '%';
+        $conds[] = "(n.title LIKE ? ESCAPE '!' OR n.summary LIKE ? ESCAPE '!')";
+        array_push($params, $lk, $lk);
+    }
+
+    $rows = db_all(
+        "SELECT n.id, n.title, n.slug, n.published_at, n.views, c.name AS category
+         FROM news n
+         LEFT JOIN categories c ON c.id = n.category_id
+         WHERE n.id <> ? AND n.status = 'published' AND n.published_at <= ?
+           AND (" . implode(' OR ', $conds) . ")
+         ORDER BY n.published_at DESC, n.views DESC
+         LIMIT " . max(1, min(12, $limit)),
+        $params
+    );
+
+    foreach ($rows as &$r) {
+        $r['url'] = news_url($r);
+        $r['date'] = ar_date((string)$r['published_at']);
+    }
+    unset($r);
+    return $rows;
+}
+
+/** أولويات العمل مرتبة حسب الإلحاح، ضمن صلاحيات المستخدم */
+function aic_priorities_data(array $user): array
+{
+    $uid = (int)$user['id'];
+    $items = [];
+    $add = static function (string $urgency, string $title, array $rows) use (&$items): void {
+        if ($rows) {
+            $items[] = ['urgency' => $urgency, 'title' => $title, 'samples' => $rows];
+        }
+    };
+
+    $add('عاجل', 'تذكيرات حان وقتها', db_all(
+        'SELECT id, title, remind_at FROM ' . plugin_table(AIC_SLUG, 'tasks')
+        . " WHERE is_done = 0 AND remind_at <= ? AND (user_id = ? OR role_target = ? OR role_target = 'staff') ORDER BY remind_at LIMIT 8",
+        [now(), $uid, (string)$user['role']]
+    ));
+    if (can('news.publish') && can('news.view_all')) {
+        $add('عاجل', 'أخبار بانتظار المراجعة (الأقدم أولاً)', db_all("SELECT id, title, updated_at FROM news WHERE status = 'pending' ORDER BY updated_at LIMIT 8"));
+    }
+    $add('مهم', 'أخبارك المعادة للتعديل', db_all("SELECT id, title, reject_note FROM news WHERE author_id = ? AND status = 'draft' AND reject_note IS NOT NULL AND reject_note <> '' ORDER BY updated_at LIMIT 8", [$uid]));
+    if (can('comment.moderate') && ($n = comments_pending_count()) > 0) {
+        $add('مهم', 'تعليقات بانتظار القرار', [['count' => $n]]);
+    }
+    $gaps = aic_analyze_content_gaps_data($user);
+    $add('تحسين', 'منشورة دون ملخص (SEO)', $gaps['missing_summary_samples']);
+    $add('تحسين', 'منشورة دون صورة غلاف', $gaps['missing_cover_samples']);
+    $add('تحسين', 'تصنيفات بلا نشر منذ 14 يوماً', $gaps['neglected_categories']);
+
+    return ['items' => $items];
+}
+
+/** لقطة مضغوطة للموقع تُبنى عليها خطة التطوير؛ كل قسم مستقل فلا يُسقطه تعذّر غيره */
+function aic_site_audit_data(array $user): array
+{
+    $out = [
+        'overview' => aic_run_tool_safely($user, 'get_overview', []),
+        'gaps'     => aic_run_tool_safely($user, 'analyze_content_gaps', []),
+        'top_news' => aic_run_tool_safely($user, 'get_top_news', ['days' => 30, 'limit' => 5]),
+    ];
+    $cats = aic_run_tool_safely($user, 'get_categories_report', []);
+    $out['categories'] = array_slice((array)($cats['categories'] ?? []), 0, 15);
+    if (can('news.view_all')) {
+        $writers = aic_run_tool_safely($user, 'get_writers_report', ['days' => 30]);
+        $out['writers'] = array_slice((array)($writers['writers'] ?? []), 0, 8);
+    }
+    if (($user['role'] ?? '') === 'admin') {
+        try {
+            $out['health'] = array_map(fn($c) => strip_tags((string)$c[1]), array_slice(admin_health_checks(), 0, 12));
+        } catch (Throwable $e) {
+        }
+    }
+    return $out;
+}
+
+/** تحويل موعد نصي إلى تاريخ قاعدة البيانات؛ الموعد غير المفهوم يُرفض بدل تنفيذه فوراً */
+function aic_parse_when(string $raw): ?string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return null;
+    }
+    $ts = strtotime($raw);
+    if ($ts === false) {
+        throw new RuntimeException('الموعد «' . mb_substr($raw, 0, 40) . '» غير مفهوم. حدّده بصيغة 2026-01-31 14:00.');
+    }
+    return date('Y-m-d H:i:s', $ts);
+}
+
+/** استبدال داخل نصوص HTML فقط دون لمس الوسوم والروابط والصور */
+function aic_replace_in_html(string $html, string $from, string $to, int &$count): string
+{
+    $parts = preg_split('/(<[^>]*>)/u', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
+    foreach ($parts as $i => $part) {
+        if ($part === '' || $part[0] === '<') {
+            continue;
+        }
+        foreach (array_unique([$from, htmlspecialchars($from, ENT_QUOTES, 'UTF-8'), htmlspecialchars($from, ENT_NOQUOTES, 'UTF-8')]) as $needle) {
+            $n = 0;
+            $part = str_replace($needle, htmlspecialchars($to, ENT_NOQUOTES, 'UTF-8'), $part, $n);
+            if ($n > 0) {
+                $count += $n;
+                break;
+            }
+        }
+        $parts[$i] = $part;
+    }
+    return implode('', $parts);
+}
+
+/* ============================================================
  *  تنفيذ أدوات القراءة
  * ============================================================ */
 function aic_run_read_tool(array $user, string $tool, array $args): array
@@ -92,6 +287,18 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
     $seeAll = can('news.view_all');
 
     switch ($tool) {
+        case 'get_ai_status':
+            return [
+                'health' => ai_health_snapshot(),
+                'usage'  => aic_usage_stats(),
+            ];
+
+        case 'get_priorities':
+            return aic_priorities_data($user);
+
+        case 'get_site_audit':
+            return aic_site_audit_data($user);
+
         case 'get_overview':
             $scope = $seeAll ? '1=1' : 'author_id = ' . $uid;
             $out = [
@@ -102,7 +309,11 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
                     'draft'     => (int)db_val("SELECT COUNT(*) FROM news WHERE {$scope} AND status = 'draft'"),
                     'views_sum' => (int)db_val("SELECT COALESCE(SUM(views),0) FROM news WHERE {$scope}"),
                 ],
-                'my_open_tasks' => (int)db_val('SELECT COUNT(*) FROM ' . plugin_table(AIC_SLUG, 'tasks') . ' WHERE user_id = ? AND is_done = 0', [$uid]),
+                'my_open_tasks' => (int)db_val(
+                    'SELECT COUNT(*) FROM ' . plugin_table(AIC_SLUG, 'tasks')
+                    . " WHERE is_done = 0 AND (user_id = ? OR role_target = ? OR role_target = 'staff')",
+                    [$uid, (string)$user['role']]
+                ),
             ];
             if ($seeAll) {
                 $out['media_photos'] = (int)db_val('SELECT COUNT(*) FROM media WHERE is_cover = 0');
@@ -119,9 +330,43 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
             }
             return $out;
 
+        case 'analyze_content_gaps':
+            return aic_analyze_content_gaps_data($user);
+
+        case 'get_editorial_calendar':
+            $scope = $seeAll ? '' : ' AND n.author_id = ' . $uid;
+            $now = now();
+            $until = date('Y-m-d H:i:s', strtotime('+14 day'));
+            $scheduled = db_all(
+                "SELECT n.id, n.title, n.published_at, c.name AS category, u.name AS author
+                 FROM news n
+                 LEFT JOIN categories c ON c.id = n.category_id
+                 LEFT JOIN users u ON u.id = n.author_id
+                 WHERE (n.status = 'scheduled' OR (n.status = 'published' AND n.published_at > ?))
+                   AND n.published_at <= ?{$scope}
+                 ORDER BY n.published_at ASC LIMIT 20",
+                [$now, $until]
+            );
+            $tasks = db_all(
+                'SELECT id, title, note, remind_at, repeat_mode FROM ' . plugin_table(AIC_SLUG, 'tasks')
+                . " WHERE is_done = 0 AND (user_id = ? OR role_target = ? OR role_target = 'staff') AND remind_at <= ?
+                    ORDER BY remind_at ASC LIMIT 20",
+                [$uid, (string)$user['role'], $until]
+            );
+            return [
+                'scheduled_news'         => $scheduled,
+                'due_and_upcoming_tasks' => $tasks,
+            ];
+
+        case 'search_internal_links':
+            $q = trim((string)($args['q'] ?? ''));
+            $exc = (int)($args['exclude_id'] ?? 0);
+            $lim = max(1, min(10, (int)($args['limit'] ?? 6)));
+            return ['items' => aic_search_internal_links_data($q, $exc, $lim)];
+
         case 'fetch_ahli_news':
             $region = in_array((string)($args['region'] ?? 'all'), ['all', 'saudi', 'global', 'media'], true)
-                ? (string)$args['region'] : 'all';
+                ? (string)($args['region'] ?? 'all') : 'all';
             $q = trim((string)($args['q'] ?? ''));
             $lim = max(1, min(20, (int)($args['limit'] ?? 12)));
             $refresh = !empty($args['refresh']);
@@ -135,10 +380,12 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
 
             $items = [];
             foreach ($rows as $r) {
+                $topic = aic_ahli_classify_topic((string)$r['title'], (string)($r['summary'] ?? ''));
                 $items[] = [
                     'id'           => (int)$r['id'],
                     'region'       => (string)$r['region'],
                     'region_label' => aic_ahli_region_label((string)$r['region']),
+                    'topic'        => $topic['label'],
                     'lang'         => (string)$r['lang'],
                     'source_name'  => (string)$r['source_name'],
                     'title'        => (string)$r['title'],
@@ -278,7 +525,7 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
             if (!can('comment.moderate')) {
                 return ['error' => 'غير مصرح'];
             }
-            $st = in_array((string)($args['status'] ?? 'pending'), ['pending', 'approved', 'rejected'], true) ? (string)$args['status'] : 'pending';
+            $st = in_array((string)($args['status'] ?? 'pending'), ['pending', 'approved', 'rejected'], true) ? (string)($args['status'] ?? 'pending') : 'pending';
             $lim = max(1, min(15, (int)($args['limit'] ?? 10)));
             $rows = db_all(
                 'SELECT c.id, c.entity_type, c.entity_id, c.body, c.status, c.created_at, u.name AS author_name
@@ -293,6 +540,21 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
             }
             unset($r);
             return ['status' => $st, 'items' => $rows];
+
+        case 'get_copilot_logs':
+            if (!can('comment.moderate') && $user['role'] !== 'admin') {
+                return ['error' => 'غير مصرح'];
+            }
+            $kind = trim((string)($args['kind'] ?? ''));
+            $lim = max(1, min(25, (int)($args['limit'] ?? 15)));
+            $w = $kind !== '' ? ' WHERE kind = ?' : '';
+            $p = $kind !== '' ? [$kind] : [];
+            $rows = db_all(
+                'SELECT id, kind, severity, summary, details, created_at FROM ' . plugin_table(AIC_SLUG, 'logs')
+                . $w . ' ORDER BY id DESC LIMIT ' . $lim,
+                $p
+            );
+            return ['logs' => $rows];
 
         case 'get_security_report':
             if ($user['role'] !== 'admin') {
@@ -335,6 +597,106 @@ function aic_run_read_tool(array $user, string $tool, array $args): array
 }
 
 /* ============================================================
+ *  مساعد توليد مسودة "حصاد الأسبوع" من أهم الأخبار المنشورة
+ * ============================================================ */
+function aic_create_weekly_digest_draft(array $user, int $days = 7): array
+{
+    if (!can('news.create')) {
+        throw new RuntimeException('ليست لديك صلاحية إنشاء الأخبار.');
+    }
+    $days = max(3, min(30, $days));
+    $since = date('Y-m-d 00:00:00', strtotime("-{$days} day"));
+    $top = db_all(
+        "SELECT n.id, n.title, n.slug, n.summary, n.views, n.published_at, c.name AS category
+         FROM news n
+         LEFT JOIN categories c ON c.id = n.category_id
+         WHERE n.status = 'published' AND n.published_at >= ? AND n.published_at <= ?
+         ORDER BY n.views DESC, n.published_at DESC LIMIT 6",
+        [$since, now()]
+    );
+    if (count($top) < 2) {
+        throw new RuntimeException('لا توجد أخبار منشورة كافية خلال هذه الفترة لتوليد ملخص.');
+    }
+
+    $items = [];
+    foreach ($top as $r) {
+        $items[] = [
+            'title'    => (string)$r['title'],
+            'category' => (string)($r['category'] ?? 'عام'),
+            'summary'  => (string)($r['summary'] ?? ''),
+            'views'    => (int)$r['views'],
+            'url'      => news_url($r),
+        ];
+    }
+
+    $cats = array_map(fn($c) => $c['id'] . ':' . $c['name'], all_categories());
+    $sys = "أنت رئيس تحرير موقع إخباري عربي. صُغ مقال «حصاد الأسبوع» بأسلوب احترافي متماسك يربط أهم الأخبار المرفقة دون اختلاق تفاصيل.\n"
+        . "التصنيفات المتاحة (id:name): " . implode(' | ', $cats) . "\n"
+        . 'أعد JSON فقط: {"title":"عنوان جذاب لحصاد الأسبوع 45-70 حرف","summary":"ملخص 120-160 حرف","slug":"weekly-digest-' . date('Ymd') . '","tags":"حصاد الأسبوع، تقارير، ...","category_id":0,"intro":"فقرة تمهيدية","items":[{"heading":"عنوان المحور","body":"فقرة تحريرية مختصرة","url":"الرابط المرفق كما هو"}]}';
+
+    $ai = aic_call_json($sys, "أهم أخبار الفترة:\n" . json_encode($items, JSON_UNESCAPED_UNICODE), 2000);
+
+    $title = mb_substr(trim((string)($ai['title'] ?? '')), 0, 255) ?: ('حصاد الأسبوع: أبرز ملفات ' . setting('site_name'));
+    $summary = mb_substr(trim((string)($ai['summary'] ?? '')), 0, 600);
+    $slug = trim((string)($ai['slug'] ?? ''));
+    $tags = mb_substr(trim((string)($ai['tags'] ?? 'حصاد الأسبوع، تقارير')), 0, 400);
+    $catId = (int)($ai['category_id'] ?? 0);
+    if ($catId && !category_by_id($catId)) {
+        $catId = 0;
+    }
+
+    $html = '';
+    $intro = trim((string)($ai['intro'] ?? ''));
+    if ($intro !== '') {
+        $html .= '<p>' . nl2br(e($intro)) . '</p>';
+    }
+    foreach ((array)($ai['items'] ?? []) as $sec) {
+        if (!is_array($sec)) {
+            continue;
+        }
+        $hd = trim((string)($sec['heading'] ?? ''));
+        $bd = trim((string)($sec['body'] ?? ''));
+        $u = trim((string)($sec['url'] ?? ''));
+        if ($hd !== '') {
+            $html .= '<h2>' . e($hd) . '</h2>';
+        }
+        if ($bd !== '') {
+            $html .= '<p>' . nl2br(e($bd))
+                . ($u !== '' ? ' <a href="' . e($u) . '">اقرأ التفاصيل</a>' : '')
+                . '</p>';
+        }
+    }
+    if ($html === '') {
+        foreach ($items as $it) {
+            $html .= '<h3>' . e($it['title']) . '</h3><p>' . e($it['summary'] ?: $it['title']) . ' <a href="' . e($it['url']) . '">اقرأ المزيد</a></p>';
+        }
+    }
+
+    $nid = db_insert('news', [
+        'title'       => $title,
+        'slug'        => unique_slug('news', 'slug', $slug !== '' ? $slug : $title),
+        'summary'     => $summary !== '' ? $summary : null,
+        'body'        => clean_html($html),
+        'category_id' => $catId ?: null,
+        'status'      => 'draft',
+        'author_id'   => (int)$user['id'],
+        'created_at'  => now(),
+        'updated_at'  => now(),
+    ]);
+    if ($tags !== '') {
+        sync_news_tags($nid, $tags);
+    }
+    log_activity('news.create', 'news', $nid, 'توليد مسودة حصاد الأسبوع عبر المساعد الذكي');
+
+    return [
+        'message'    => 'تم إعداد مسودة «حصاد الأسبوع» متضمنة الروابط الداخلية لأهم الأخبار.',
+        'news_id'    => $nid,
+        'link'       => panel_url('news_edit.php?id=' . $nid),
+        'link_label' => 'فتح المسودة في المحرر',
+    ];
+}
+
+/* ============================================================
  *  تنفيذ أدوات الكتابة (بعد تأكيد المستخدم + التحقق من الصلاحيات)
  * ============================================================ */
 function aic_execute_confirmed_action(array $user, string $type, array $params): array
@@ -347,6 +709,12 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
     switch ($type) {
         case 'draft_from_ahli_news':
             return aic_ahli_create_draft($user, $params);
+
+        case 'create_ahli_roundup':
+            return aic_ahli_create_roundup_draft($user, $params);
+
+        case 'create_weekly_digest_draft':
+            return aic_create_weekly_digest_draft($user, (int)($params['days'] ?? 7));
 
         case 'create_draft':
             $title = mb_substr(trim((string)($params['title'] ?? '')), 0, 255);
@@ -381,15 +749,101 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
             log_activity('news.create', 'news', $nid, 'بواسطة المدير الذكي: ' . $title);
             return ['message' => 'تم إنشاء مسودة الخبر بنجاح.', 'link' => panel_url('news_edit.php?id=' . $nid), 'link_label' => 'فتح في المحرر'];
 
+        case 'update_news_seo':
+            $nid = (int)($params['news_id'] ?? 0);
+            $n = db_row('SELECT * FROM news WHERE id = ?', [$nid]);
+            if (!$n) {
+                throw new RuntimeException('الخبر غير موجود.');
+            }
+            if (!can('news.view_all') && !can('news.publish') && (int)$n['author_id'] !== $uid) {
+                throw new RuntimeException('ليست لديك صلاحية تعديل هذا الخبر.');
+            }
+            if (in_array($n['status'], ['published', 'scheduled'], true) && !can('news.publish')) {
+                throw new RuntimeException('تعديل خبر منشور يحتاج صلاحية النشر.');
+            }
+            $upd = ['updated_at' => now()];
+            if (!empty($params['title']) && mb_strlen(trim((string)$params['title'])) >= 5) {
+                $upd['title'] = mb_substr(trim((string)$params['title']), 0, 255);
+            }
+            if (isset($params['summary'])) {
+                $s = mb_substr(trim((string)$params['summary']), 0, 600);
+                $upd['summary'] = $s !== '' ? $s : null;
+            }
+            if (!empty($params['slug'])) {
+                $upd['slug'] = unique_slug('news', 'slug', (string)$params['slug'], $nid);
+            }
+            if (!empty($params['category_id'])) {
+                $cid = (int)$params['category_id'];
+                if ($cid > 0 && category_by_id($cid)) {
+                    $upd['category_id'] = $cid;
+                }
+            }
+            db_update('news', $upd, 'id = ?', [$nid]);
+            if (isset($params['tags']) && trim((string)$params['tags']) !== '') {
+                sync_news_tags($nid, (string)$params['tags']);
+            }
+            log_activity('news.update', 'news', $nid, 'تحسين SEO عبر المدير الذكي');
+            return [
+                'message'    => "تم تحديث بيانات الـ SEO للخبر #{$nid} بنجاح.",
+                'link'       => panel_url('news_edit.php?id=' . $nid),
+                'link_label' => 'مراجعة في المحرر',
+            ];
+
+        case 'fix_news_text':
+            $nid = (int)($params['news_id'] ?? 0);
+            $n = db_row('SELECT * FROM news WHERE id = ?', [$nid]);
+            if (!$n) {
+                throw new RuntimeException('الخبر غير موجود.');
+            }
+            if (!can('news.view_all') && (int)$n['author_id'] !== $uid) {
+                throw new RuntimeException('ليست لديك صلاحية تعديل هذا الخبر.');
+            }
+            if (in_array($n['status'], ['published', 'scheduled'], true) && !can('news.publish')) {
+                throw new RuntimeException('تعديل خبر منشور يحتاج صلاحية النشر.');
+            }
+            $title = (string)$n['title'];
+            $summary = (string)($n['summary'] ?? '');
+            $body = (string)$n['body'];
+            $total = 0;
+            $missed = 0;
+            foreach (array_slice((array)($params['replacements'] ?? []), 0, 30) as $r) {
+                $from = is_array($r) ? (string)($r['from'] ?? '') : '';
+                $to = is_array($r) ? (string)($r['to'] ?? '') : '';
+                if (mb_strlen($from) < 2 || $from === $to) {
+                    continue;
+                }
+                $c = 0;
+                $c1 = 0;
+                $c2 = 0;
+                $title = str_replace($from, $to, $title, $c1);
+                $summary = str_replace($from, $to, $summary, $c2);
+                $body = aic_replace_in_html($body, $from, $to, $c);
+                $total += $c + $c1 + $c2;
+                $missed += ($c + $c1 + $c2) === 0 ? 1 : 0;
+            }
+            if ($total === 0) {
+                throw new RuntimeException('لم أجد النصوص المطلوب تصحيحها في الخبر كما هي؛ لم يتغير شيء.');
+            }
+            db_update('news', [
+                'title'      => mb_substr($title, 0, 255),
+                'summary'    => $summary !== '' ? mb_substr($summary, 0, 600) : null,
+                'body'       => $body,
+                'updated_at' => now(),
+            ], 'id = ?', [$nid]);
+            log_activity('news.update', 'news', $nid, 'تصحيح نصي عبر المدير الذكي');
+            return [
+                'message'    => "تم إجراء {$total} تصحيحاً في الخبر #{$nid}." . ($missed ? " ({$missed} لم يُعثر على نصه)" : ''),
+                'link'       => panel_url('news_edit.php?id=' . $nid),
+                'link_label' => 'مراجعة في المحرر',
+            ];
+
         case 'publish_or_schedule_news':
             $nid = (int)($params['news_id'] ?? 0);
             $n = db_row('SELECT * FROM news WHERE id = ?', [$nid]);
             if (!$n) {
                 throw new RuntimeException('الخبر غير موجود.');
             }
-            $atRaw = trim((string)($params['published_at'] ?? ''));
-            $ts = $atRaw !== '' ? strtotime($atRaw) : false;
-            $pubAt = $ts ? date('Y-m-d H:i:s', $ts) : ($n['published_at'] ?: now());
+            $pubAt = aic_parse_when((string)($params['published_at'] ?? '')) ?: ($n['published_at'] ?: now());
             $isFuture = strtotime($pubAt) > time();
             $upd = ['status' => 'published', 'published_at' => $pubAt, 'reject_note' => null, 'updated_at' => now()];
             if ($isFuture && function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
@@ -460,11 +914,9 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
                 throw new RuntimeException('عنوان التذكير مطلوب.');
             }
             $note = mb_substr(trim((string)($params['note'] ?? '')), 0, 500);
-            $atRaw = trim((string)($params['remind_at'] ?? ''));
-            $ts = $atRaw !== '' ? strtotime($atRaw) : false;
-            $remindAt = $ts ? date('Y-m-d H:i:s', $ts) : date('Y-m-d H:i:s', time() + 3600);
+            $remindAt = aic_parse_when((string)($params['remind_at'] ?? '')) ?: date('Y-m-d H:i:s', time() + 3600);
             $rep = in_array((string)($params['repeat_mode'] ?? 'none'), ['none', 'daily', 'weekly', 'monthly'], true)
-                ? (string)$params['repeat_mode'] : 'none';
+                ? (string)($params['repeat_mode'] ?? 'none') : 'none';
             $roleTarget = null;
             if (!empty($params['role_target']) && in_array($user['role'], ['admin', 'editor'], true)) {
                 $rt = (string)$params['role_target'];
@@ -484,6 +936,19 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
                 'created_at'  => now(),
             ]);
             return ['message' => 'تمت جدولة التذكير لـ ' . ar_date($remindAt, true)];
+
+        case 'complete_reminder':
+            $tid = (int)($params['id'] ?? 0);
+            $tTasks = plugin_table(AIC_SLUG, 'tasks');
+            $task = db_row(
+                "SELECT * FROM {$tTasks} WHERE id = ? AND (user_id = ? OR role_target = ? OR role_target = 'staff')",
+                [$tid, $uid, (string)$user['role']]
+            );
+            if (!$task) {
+                throw new RuntimeException('التذكير غير موجود أو غير مصرح بتعديله.');
+            }
+            db_update($tTasks, ['is_done' => 1], 'id = ?', [$tid]);
+            return ['message' => 'تم تعليم التذكير «' . $task['title'] . '» كمُنجز.'];
 
         case 'prepare_newsletter':
             $subj = mb_substr(trim((string)($params['subject'] ?? '')), 0, 150) ?: ('أهم أخبار ' . setting('site_name'));

@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : api/ai.php
- *  Description : API الذكاء الاصطناعي (تلخيص وترجمة الأخبار)
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Description : API الذكاء الاصطناعي (تلخيص وترجمة الأخبار مع التبديل التلقائي)
+ *  Version     : 2.1.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,9 +41,19 @@ try {
         if (!ai_counter_hit('u' . (int)$u['id'], 60, 3600) || !ai_counter_hit('day' . date('Ymd'), $daily, 86400)) {
             json_out(['ok' => false, 'error' => 'تجاوزت الحد المسموح من الطلبات حالياً. حاول لاحقاً.'], 429);
         }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $out = $action === 'summary' ? ai_summarize($title, $text) : ai_translate($title, $text, $lang);
         log_activity('ai.' . $action, 'news', null, $action === 'translate' ? $lang : '');
-        json_out(['ok' => true, 'text' => $out, 'cached' => false]);
+        $active = ai_circuit_all()['active'] ?? null;
+        json_out([
+            'ok'       => true,
+            'text'     => $out,
+            'cached'   => false,
+            'provider' => is_array($active) ? (string)($active['provider'] ?? '') : ai_provider(),
+            'model'    => is_array($active) ? (string)($active['model'] ?? '') : ai_model(),
+        ]);
     }
 
     // القارئ: النص يُؤخذ من قاعدة البيانات (خبر منشور فقط) ولا يُقبل من الزائر
@@ -70,6 +80,12 @@ try {
     $text = mb_substr($full, 0, $limit);
     if (mb_strlen($text) < 40) {
         $text = trim((string)$n['summary'] . "\n\n" . $text);
+    }
+    if (mb_strlen($text) < 20) {
+        json_out(['ok' => false, 'error' => 'محتوى الخبر قصير جداً ولا يكفي للمعالجة.'], 422);
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
     }
     $out = $action === 'summary' ? ai_summarize((string)$n['title'], $text) : ai_translate((string)$n['title'], $text, $lang);
     ai_cache_put($key, ['text' => $out, 'truncated' => $truncated && $action === 'translate']);

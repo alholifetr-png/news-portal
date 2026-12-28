@@ -4,19 +4,11 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/editor.php
- *  Description : مساعد التحرير الذكي
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Description : مساعد التحرير الذكي (مؤشر جاهزية + Vision Dropzone + تبويبات مرتبة + تبديل تلقائي)
+ *  Version     : 2.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
- */
-/**
- * مساعد التحرير الذكي داخل محرر الخبر (news_edit.php):
- * - صياغة خبر كامل من 1-3 صور ونقاط (Vision AI)
- * - تدقيق إملائي ونحوي مع تصحيح فوري
- * - تقييم جودة الخبر (0 - 100)
- * - كاشف التكرار والتشابه
- * - إعادة صياغة بأساليب صحفية + باقة SEO + منشورات التواصل + ترجمة كمسودة
  */
 declare(strict_types=1);
 defined('APP_ROOT') || exit;
@@ -34,32 +26,63 @@ add_action('news_edit_sidebar', function ($news): void {
         return;
     }
 
-    echo '<details class="aic-vision-box" open>'
-        . '<summary class="btn btn-gold btn-sm btn-block">' . icon('image', 15) . ' صياغة خبر من صور ونقاط</summary>'
-        . '<div class="aic-vision-body">'
-        . '<label class="lbl" style="margin-top:8px">أرفق حتى 3 صور</label>'
-        . '<input class="in in-sm" type="file" id="aic-vis-files" accept="image/jpeg,image/png,image/webp,image/gif" multiple>'
-        . '<div id="aic-vis-preview" class="aic-vis-preview"></div>'
-        . '<label class="lbl">النقاط أو المعلومات الأساسية</label>'
-        . '<textarea class="in" id="aic-vis-points" rows="4" placeholder="• النقطة الأولى&#10;• النقطة الثانية&#10;• النقطة الثالثة"></textarea>'
-        . '<button type="button" class="btn btn-primary btn-sm btn-block" style="margin-top:8px" data-aic-vision="fill">' . icon('sparkles', 15) . ' تحليل الصور وصياغة الخبر هنا</button>'
-        . '</div></details>';
+    // مؤشر الجاهزية الفوري (يعمل محلياً بدون استهلاك طلبات AI)
+    echo '<div id="aic-live-readiness" class="aic-readiness">'
+        . '<div class="aic-readiness-top"><span>جاهزية الخبر الفورية</span><b data-aic-r-score>0%</b></div>'
+        . '<div class="aic-readiness-bar"><div class="aic-readiness-fill"></div></div>'
+        . '<div class="aic-readiness-tags">'
+        . '<span class="aic-rtag" data-aic-r="title">العنوان</span>'
+        . '<span class="aic-rtag" data-aic-r="summary">الملخص</span>'
+        . '<span class="aic-rtag" data-aic-r="cover">الغلاف</span>'
+        . '<span class="aic-rtag" data-aic-r="words">النص (0 كلمة)</span>'
+        . '</div></div>';
 
-    echo '<div class="aic-btn-grid" style="margin-top:10px">'
+    // تبويبات تنظيم أدوات المحرر
+    echo '<div class="aic-ed-tabs" role="tablist">'
+        . '<button type="button" class="aic-ed-tab is-active" data-aic-ed-tab="quality">فحص وجودة</button>'
+        . '<button type="button" class="aic-ed-tab" data-aic-ed-tab="produce">إنتاج وتنسيق</button>'
+        . '<button type="button" class="aic-ed-tab" data-aic-ed-tab="vision">صور وترجمة</button>'
+        . '</div>';
+
+    // التبويب 1: الفحص والجودة
+    echo '<div class="aic-ed-pane" data-aic-ed-pane="quality">'
+        . '<div class="aic-btn-grid">'
+        . '<button type="button" class="btn btn-primary btn-sm" data-aic-op="prepublish">' . icon('check', 15) . ' فحص ما قبل النشر (شامل)</button>'
         . '<button type="button" class="btn btn-soft btn-sm" data-aic-op="proofread">' . icon('check', 15) . ' تدقيق إملائي ولغوي</button>'
         . '<button type="button" class="btn btn-soft btn-sm" data-aic-op="audit">' . icon('shield', 15) . ' تقييم جودة الخبر (100/100)</button>'
         . '<button type="button" class="btn btn-soft btn-sm" data-aic-op="duplicate_check">' . icon('search', 15) . ' فحص التكرار والتشابه</button>'
+        . '<button type="button" class="btn btn-ghost btn-sm" data-aic-pro-op="fact_check">' . icon('alert', 15) . ' فحص الاتساق والأركان (5Ws)</button>'
+        . '</div></div>';
+
+    // التبويب 2: الإنتاج والتحسين
+    echo '<div class="aic-ed-pane" data-aic-ed-pane="produce" hidden>'
+        . '<div class="aic-btn-grid">'
         . '<button type="button" class="btn btn-soft btn-sm" data-aic-op="seo">' . icon('tag', 15) . ' باقة SEO كاملة</button>'
         . '<button type="button" class="btn btn-soft btn-sm" data-aic-op="social">' . icon('share', 15) . ' منشورات التواصل (4 منصات)</button>'
-        . '</div>';
-
-    echo '<div class="aic-tr-row">'
+        . '<button type="button" class="btn btn-ghost btn-sm" data-aic-pro-op="structure_enhance">' . icon('activity', 15) . ' هيكلة المقال وقابلية القراءة</button>'
+        . '<button type="button" class="btn btn-ghost btn-sm" data-aic-pro-op="internal_links">' . icon('external', 15) . ' اقتراح روابط داخلية من الأرشيف</button>'
+        . '</div>'
+        . '<div class="aic-tr-row">'
         . '<select class="in in-sm" id="aic-rw-style" aria-label="أسلوب إعادة الصياغة">'
         . '<option value="news">أسلوب خبر صحفي رصين</option>'
         . '<option value="breaking">أسلوب عاجل ومختصر</option>'
         . '<option value="report">أسلوب تقرير تحليلي</option>'
         . '</select>'
         . '<button type="button" class="btn btn-ghost btn-sm" data-aic-op="rewrite">' . icon('edit', 15) . ' إعادة صياغة</button>'
+        . '</div></div>';
+
+    // التبويب 3: الرؤية البصرية والترجمة
+    echo '<div class="aic-ed-pane" data-aic-ed-pane="vision" hidden>'
+        . '<div class="aic-vision-body">'
+        . '<div class="aic-dropzone" data-aic-dropzone data-aic-preview="#aic-vis-preview">'
+        . '<strong>اسحب الصور هنا أو اضغط للاختيار</strong>'
+        . '<small>حتى 3 صور — يدعم اللصق المباشر (Ctrl+V)</small>'
+        . '<input type="file" id="aic-vis-files" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="إرفاق صور">'
+        . '</div>'
+        . '<div id="aic-vis-preview" class="aic-vis-preview"></div>'
+        . '<label class="lbl aic-mt-2" for="aic-vis-points">النقاط أو المعلومات الأساسية</label>'
+        . '<textarea class="in" id="aic-vis-points" rows="4" placeholder="• النقطة الأولى&#10;• النقطة الثانية&#10;• النقطة الثالثة"></textarea>'
+        . '<button type="button" class="btn btn-gold btn-sm btn-block aic-mt-2" data-aic-vision="fill">' . icon('sparkles', 15) . ' تحليل الصور وصياغة الخبر هنا</button>'
         . '</div>';
 
     if ($langs) {
@@ -72,9 +95,13 @@ add_action('news_edit_sidebar', function ($news): void {
             . '<button type="button" class="btn btn-ghost btn-sm" data-aic-op="translate_draft">' . icon('globe', 15) . ' ترجمة كمسودة</button>'
             . '</div>';
     }
+    echo '</div>';
 
-    echo '<div id="aic-editor-out" class="aic-out" hidden></div>'
-        . '</div></details>';
+    echo '<button type="button" id="aic-undo" class="btn btn-ghost btn-sm btn-block aic-mt-2" hidden>↶ تراجع عن آخر تطبيق</button>';
+    echo '<div id="aic-editor-out" class="aic-out" role="status" hidden></div>';
+    echo '<div id="aic-pro-editor-tools"><div id="aic-pro-editor-out" class="aic-out" hidden></div></div>';
+
+    echo '</div></details>';
 });
 
 add_action('news_saved', function (int $newsId, array $data, $oldNews, string $act): void {
@@ -154,7 +181,7 @@ function aic_compose_article_from_media(array $user, array $rawFiles, string $po
                 'size'        => $saved['size'],
                 'mime'        => $saved['mime'],
                 'album_id'    => null,
-                'is_cover'    => 1, // صور المساعد لا تظهر في ألبوم الصور ولا مكتبة الصور
+                'is_cover'    => 1,
                 'uploaded_by' => $uid,
                 'created_at'  => now(),
             ]);
@@ -168,15 +195,13 @@ function aic_compose_article_from_media(array $user, array $rawFiles, string $po
         }
 
         $cats = array_map(fn($c) => $c['id'] . ':' . $c['name'], all_categories());
-        // تعليمات موجزة للاقتصاد في التوكن مع 3 صور
-        $sys = "أنت رئيس تحرير عربي. ادمج محتوى الصور مع النقاط لصياغة خبر صحفي رصين دون اختلاق وقائع. "
-            . "التصنيفات (" . implode('|', $cats) . ")."
+        $sys = "أنت رئيس تحرير عربي. ادمج محتوى الصور مع النقاط لصياغة خبر صحفي رصين دون اختلاق وقائع." . aic_persona()
+            . "\nالتصنيفات (" . implode('|', $cats) . ")."
             . ' أعد JSON فقط: {"title":"عنوان 45-70 حرف","summary":"ملخص 120-155 حرف","slug":"english-slug","tags":"وسم1، وسم2، وسم3، وسم4","category_id":0,"paragraphs":["فقرة1","فقرة2","فقرة3","فقرة4"],"image_captions":["وصف1","وصف2","وصف3"]}';
 
         $prompt = "النقاط:\n{$points}\nعدد الصور: " . count($uploaded);
-        $ai = aic_call_vision_json($sys, $prompt, $imagesB64, 1300);
+        $ai = aic_call_vision_json($sys, $prompt, $imagesB64, 1400);
     } catch (Throwable $e) {
-        // تنظيف الصور التي رُفعت في هذه المحاولة الفاشلة حتى لا تتراكم
         foreach ($uploaded as $um) {
             delete_upload($um['path']);
             delete_upload($um['thumb']);
@@ -249,12 +274,14 @@ function aic_compose_article_from_media(array $user, array $rawFiles, string $po
             sync_news_tags($nid, $tags);
         }
         log_activity('news.create', 'news', $nid, 'صياغة من صور ونقاط بالرؤية البصرية: ' . $title);
+        $dups = function_exists('aic_find_similar_news') ? aic_find_similar_news($title, $nid) : [];
         return [
-            'ok'      => true,
-            'news_id' => $nid,
-            'title'   => $title,
-            'message' => 'تم تحليل الصور وصياغة الخبر وحفظه كمسودة مع الغلاف والصور.',
-            'link'    => panel_url('news_edit.php?id=' . $nid),
+            'ok'         => true,
+            'news_id'    => $nid,
+            'title'      => $title,
+            'message'    => 'تم تحليل الصور وصياغة الخبر وحفظه كمسودة مع الغلاف والصور.' . ($dups ? ' (تنبيه: توجد أخبار مشابهة)' : ''),
+            'link'       => panel_url('news_edit.php?id=' . $nid),
+            'duplicates' => $dups,
         ];
     }
 
@@ -271,11 +298,85 @@ function aic_compose_article_from_media(array $user, array $rawFiles, string $po
     ];
 }
 
+function aic_extract_search_keywords(string $title, string $body): string
+{
+    $text = (string)preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $title . ' ' . mb_substr($body, 0, 500));
+    $text = (string)preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $text);
+    $stop = [
+        'في' => 1, 'من' => 1, 'على' => 1, 'إلى' => 1, 'عن' => 1, 'مع' => 1, 'بعد' => 1, 'قبل' => 1,
+        'أن' => 1, 'إن' => 1, 'هذا' => 1, 'هذه' => 1, 'التي' => 1, 'الذي' => 1, 'الذين' => 1, 'خلال' => 1,
+        'حول' => 1, 'بين' => 1, 'اليوم' => 1, 'أمس' => 1, 'أكد' => 1, 'أوضح' => 1, 'قال' => 1, 'أشار' => 1,
+        'كما' => 1, 'حيث' => 1, 'وقد' => 1, 'كان' => 1, 'كانت' => 1, 'يكون' => 1, 'تكون' => 1, 'ضد' => 1,
+    ];
+    $words = array_filter(
+        preg_split('/\s+/u', trim($text)) ?: [],
+        fn($w) => mb_strlen($w) >= 3 && !isset($stop[mb_strtolower($w)])
+    );
+    $freq = array_count_values($words);
+    arsort($freq);
+    return implode(' ', array_slice(array_keys($freq), 0, 5));
+}
+
+const AIC_EDITOR_LIMIT = 10000;
+
+function aic_str_list($v, int $max = 12): array
+{
+    $out = [];
+    foreach ((array)$v as $x) {
+        $t = trim(is_scalar($x) ? (string)$x : implode(' — ', array_filter((array)$x, 'is_scalar')));
+        if ($t !== '' && count($out) < $max) {
+            $out[] = $t;
+        }
+    }
+    return $out;
+}
+
+function aic_valid_fixes($raw, string $title, string $body): array
+{
+    $out = [];
+    $seen = [];
+    foreach ((array)$raw as $f) {
+        if (!is_array($f)) {
+            continue;
+        }
+        $from = is_string($f['from'] ?? null) ? $f['from'] : '';
+        $to = is_string($f['to'] ?? null) ? $f['to'] : '';
+        if (mb_strlen($from) < 2 || $from === $to || isset($seen[$from])) {
+            continue;
+        }
+        $count = mb_substr_count($title, $from) + mb_substr_count($body, $from);
+        if ($count === 0) {
+            continue;
+        }
+        $seen[$from] = true;
+        $out[] = ['from' => $from, 'to' => $to, 'reason' => is_string($f['reason'] ?? null) ? mb_substr($f['reason'], 0, 140) : '', 'count' => $count];
+        if (count($out) >= 40) {
+            break;
+        }
+    }
+    return $out;
+}
+
 function aic_handle_editor_ajax(array $user, string $op): ?array
 {
     $uid = (int)$user['id'];
     $title = mb_substr(post_str('title'), 0, 255);
-    $body = ai_plain((string)($_POST['body'] ?? ''), 10000);
+    $rawBody = (string)($_POST['body'] ?? '');
+    $body = ai_plain($rawBody, AIC_EDITOR_LIMIT);
+    $isLong = mb_strlen(trim(html_entity_decode(strip_tags($rawBody), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) > AIC_EDITOR_LIMIT;
+
+    $editorOps = ['compose_from_media', 'duplicate_check', 'prepublish', 'proofread', 'audit', 'rewrite', 'seo', 'social', 'structure_enhance', 'fact_check', 'internal_links', 'translate_draft'];
+    if (!in_array($op, $editorOps, true)) {
+        return null;
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    @set_time_limit(240);
+
+    if ($isLong && in_array($op, ['rewrite', 'structure_enhance', 'translate_draft'], true)) {
+        aic_json_out(['ok' => false, 'error' => 'النص أطول من ' . AIC_EDITOR_LIMIT . ' حرف. عالجه على أجزاء حتى لا يضيع آخره.'], 422);
+    }
 
     if ($op === 'compose_from_media') {
         $saveDraft = post_str('save_draft') === '1';
@@ -293,13 +394,62 @@ function aic_handle_editor_ajax(array $user, string $op): ?array
         if (mb_strlen($title . $body) < 20) {
             aic_json_out(['ok' => false, 'error' => 'اكتب العنوان أو النص أولاً للتدقيق.'], 422);
         }
-        $data = aic_call_json(
-            'أنت مدقق لغوي وصحفي عربي محترف. افحص النص وأعد JSON بالمفاتيح: '
-            . '{"issues":["قائمة الأخطاء الإملائية والنحوية وعلامات الترقيم والركاكة"],"corrected_title":"العنوان المصحح","corrected_body":"النص المصحح كاملاً مع سطر فارغ بين كل فقرة"}',
+        $ai = aic_call_json(
+            'أنت مدقق لغوي عربي محترف. استخرج الأخطاء الإملائية والنحوية وعلامات الترقيم والركاكة على شكل تصحيحات موضعية، دون إعادة كتابة النص. '
+            . 'from نسخة حرفية من النص (الكلمة الخاطئة مع كلمة مجاورة عند الحاجة، ولا تتجاوز سطراً)، وto بديلها. لا تغيّر الأسماء أو الأرقام أو الاقتباسات. '
+            . 'أعد JSON: {"fixes":[{"from":"","to":"","reason":"سبب مختصر"}],"notes":["ملاحظة أسلوبية لا تصلح كاستبدال"]}',
             "العنوان:\n{$title}\n\nالنص:\n{$body}",
-            2400
+            4000
         );
-        return ['ok' => true, 'data' => $data];
+        return ['ok' => true, 'data' => [
+            'fixes'   => aic_valid_fixes($ai['fixes'] ?? [], $title, $body),
+            'notes'   => aic_str_list($ai['notes'] ?? []),
+            'partial' => $isLong,
+        ]];
+    }
+
+    if ($op === 'prepublish') {
+        if (mb_strlen($body) < 40) {
+            aic_json_out(['ok' => false, 'error' => 'اكتب نص الخبر أولاً (40 حرفاً على الأقل).'], 422);
+        }
+        $summary = mb_substr(trim(post_str('summary')), 0, 600);
+        $cats = array_map(fn($c) => $c['id'] . ':' . $c['name'], all_categories());
+        $ai = aic_call_json(
+            'أنت رئيس تحرير. افحص الخبر فحصاً نهائياً قبل النشر: اللغة، اتساق الأرقام والتواريخ، الإسناد، الأركان الخمسة، وSEO. لا تختلق وقائع.' . aic_persona()
+            . "\nالتصنيفات (id:name): " . implode(' | ', $cats)
+            . "\n" . 'أعد JSON: {"score":0,"verdict":"جملة","blockers":["ما يمنع النشر، أو [] إن لم يوجد"],"warnings":["تحسينات غير مانعة"],'
+            . '"fixes":[{"from":"نسخة حرفية من النص","to":"التصحيح","reason":""}],'
+            . '"seo":{"title":"40-65 حرفاً","summary":"120-155 حرفاً","slug":"english-slug","tags":"وسم1، وسم2، وسم3","suggested_category_id":0}}',
+            "العنوان: {$title}\nالملخص: {$summary}\n\nالنص:\n{$body}",
+            4000
+        );
+        $seo = is_array($ai['seo'] ?? null) ? array_filter($ai['seo'], 'is_scalar') : [];
+        $blockers = aic_str_list($ai['blockers'] ?? []);
+        $warnings = aic_str_list($ai['warnings'] ?? []);
+        if (mb_strlen($title) < 5) {
+            array_unshift($blockers, 'العنوان مفقود أو قصير جداً.');
+        }
+        if ($summary === '') {
+            $warnings[] = 'لا يوجد ملخص (وصف محركات البحث).';
+        }
+        if (post_int('cover_id') <= 0) {
+            $warnings[] = 'لا توجد صورة غلاف.';
+        }
+        $dups = mb_strlen($title) >= 6 ? aic_find_similar_news($title, post_int('news_id')) : [];
+        if ($dups) {
+            $warnings[] = 'يوجد خبر مشابه: ' . $dups[0]['title'] . ' (' . $dups[0]['score'] . '%)';
+        }
+        if ($isLong) {
+            $warnings[] = 'فُحص أول ' . AIC_EDITOR_LIMIT . ' حرف فقط من النص.';
+        }
+        return ['ok' => true, 'data' => [
+            'score'    => max(0, min(100, (int)($ai['score'] ?? 0))),
+            'verdict'  => is_string($ai['verdict'] ?? null) ? $ai['verdict'] : '',
+            'blockers' => $blockers,
+            'warnings' => $warnings,
+            'fixes'    => aic_valid_fixes($ai['fixes'] ?? [], $title, $body),
+            'seo'      => $seo,
+        ]];
     }
 
     if ($op === 'audit') {
@@ -327,10 +477,10 @@ function aic_handle_editor_ajax(array $user, string $op): ?array
         ][$style] ?? 'خبر صحفي رصين';
 
         $data = aic_call_json(
-            "أنت محرر صحفي محترف. أعد صياغة الخبر التالي بأسلوب: {$styleDesc}، مع الحفاظ التام على الحقائق والأرقام. "
-            . 'أعد JSON: {"rewritten_title":"عنوان مقترح","rewritten_body":"النص المعاد صياغته مع سطر فارغ بين الفقرات"}',
+            "أنت محرر صحفي محترف. أعد صياغة الخبر التالي بأسلوب: {$styleDesc}، مع الحفاظ التام على الحقائق والأرقام." . aic_persona()
+            . ' أعد JSON: {"rewritten_title":"عنوان مقترح","rewritten_body":"النص المعاد صياغته مع سطر فارغ بين الفقرات"}',
             "العنوان: {$title}\n\nالنص:\n{$body}",
-            2200
+            8000
         );
         return ['ok' => true, 'data' => $data];
     }
@@ -361,6 +511,108 @@ function aic_handle_editor_ajax(array $user, string $op): ?array
             1200
         );
         return ['ok' => true, 'data' => $data];
+    }
+
+    if ($op === 'structure_enhance') {
+        if (mb_strlen($body) < 40) {
+            aic_json_out(['ok' => false, 'error' => 'اكتب نص الخبر أولاً لتحسين هيكلته.'], 422);
+        }
+        $words = preg_split('/\s+/u', trim($body)) ?: [];
+        $wordCount = count($words);
+        $readMin = max(1, (int)ceil($wordCount / 180));
+
+        $ai = aic_call_json(
+            'أنت محرر ديسك صحفي خبير بتجربة القارئ والـ SEO. أعد تنظيم المقال التالي بعناوين فرعية جذابة وفقرات متوازنة مع الحفاظ التام على جميع الحقائق والأرقام دون حذف أو اختلاق.'
+            . ' أعد JSON بالمفاتيح: {"readability_score":85,"highlights":["3 نقاط مختصرة تلخص أبرز ما جاء في الخبر"],"sections":[{"heading":"عنوان فرعي (اختياري لأول فقرة)","body":"نص الفقرة"}],"notes":["ملاحظة تحسين"]}',
+            "العنوان: {$title}\n\nالنص:\n{$body}",
+            8000
+        );
+
+        $html = '';
+        $highlights = aic_str_list($ai['highlights'] ?? [], 4);
+        if ($highlights) {
+            $html .= '<h3>أبرز ما جاء في الخبر</h3><ul>';
+            foreach (array_slice($highlights, 0, 4) as $hl) {
+                $html .= '<li>' . e($hl) . '</li>';
+            }
+            $html .= '</ul>';
+        }
+        foreach ((array)($ai['sections'] ?? []) as $sec) {
+            if (!is_array($sec)) {
+                continue;
+            }
+            $hd = trim((string)($sec['heading'] ?? ''));
+            $bd = trim((string)($sec['body'] ?? ''));
+            if ($hd !== '') {
+                $html .= '<h2>' . e($hd) . '</h2>';
+            }
+            if ($bd !== '') {
+                $html .= '<p>' . nl2br(e($bd)) . '</p>';
+            }
+        }
+        if ($html === '') {
+            aic_json_out(['ok' => false, 'error' => 'لم يُرجع النموذج هيكلة صالحة. أعد المحاولة.'], 422);
+        }
+        $clean = clean_html($html);
+
+        return [
+            'ok'   => true,
+            'data' => [
+                'word_count'        => $wordCount,
+                'reading_minutes'   => $readMin,
+                'readability_score' => max(0, min(100, (int)($ai['readability_score'] ?? 80))),
+                'highlights'        => $highlights,
+                'notes'             => aic_str_list($ai['notes'] ?? []),
+                'structured_html'   => $clean,
+            ],
+        ];
+    }
+
+    if ($op === 'fact_check') {
+        if (mb_strlen($title . $body) < 30) {
+            aic_json_out(['ok' => false, 'error' => 'اكتب العنوان ونص الخبر أولاً لفحص الاتساق.'], 422);
+        }
+        $data = aic_call_json(
+            'أنت مدقق حقائق ورئيس ديسك صحفي. افحص الخبر التالي بحثاً عن: تناقض الأرقام أو التواريخ، التعميمات غير المسنودة بمصدر، تطابق العنوان مع المتن، واكتمال الأركان الصحفية الخمسة (من/ماذا/متى/أين/لماذا).'
+            . ' أعد JSON: {"readiness":"جاهز|يحتاج تدقيقاً|ناقص","verdict":"خلاصة الفحص في جملتين","five_ws":{"who":"مكتمل/ناقص","what":"مكتمل/ناقص","when":"مكتمل/ناقص","where":"مكتمل/ناقص","why":"مكتمل/ناقص"},"warnings":["نقاط الخلل أو التناقض أو الإسناد الضعيف"],"checks_needed":["أسئلة ينصح بالتحقق منها قبل النشر"]}',
+            "العنوان: {$title}\n\nالنص:\n{$body}",
+            1500
+        );
+        return ['ok' => true, 'data' => $data];
+    }
+
+    if ($op === 'internal_links') {
+        if (mb_strlen($title . $body) < 12) {
+            aic_json_out(['ok' => false, 'error' => 'اكتب عنواناً أو فقرة أولى للبحث عن روابط داخلية مرتبطة.'], 422);
+        }
+        $excludeId = post_int('news_id');
+        $kw = aic_extract_search_keywords($title, $body);
+        $links = $kw !== '' ? aic_search_internal_links_data($kw, $excludeId, 6) : [];
+
+        if (count($links) < 2 && aic_ready()) {
+            try {
+                $aiKw = aic_call_json(
+                    'استخرج 3 كلمات مفتاحية عربية أساسية (أسماء أشخاص/جهات/موضوع رئيسي) للبحث في الأرشيف. أعد JSON: {"keywords":["كلمة1","كلمة2","كلمة3"]}',
+                    "العنوان: {$title}\n" . mb_substr($body, 0, 500),
+                    150,
+                    25
+                );
+                $q2 = implode(' ', array_slice(array_filter(array_map('trim', (array)($aiKw['keywords'] ?? []))), 0, 4));
+                if ($q2 !== '') {
+                    $more = aic_search_internal_links_data($q2, $excludeId, 6);
+                    $seen = array_flip(array_map(fn($x) => (int)$x['id'], $links));
+                    foreach ($more as $m) {
+                        if (!isset($seen[(int)$m['id']])) {
+                            $links[] = $m;
+                        }
+                    }
+                    $links = array_slice($links, 0, 6);
+                }
+            } catch (Throwable $e) {
+            }
+        }
+
+        return ['ok' => true, 'keywords' => $kw, 'links' => $links];
     }
 
     if ($op === 'translate_draft') {

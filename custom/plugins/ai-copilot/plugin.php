@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: المساعد الذكي الشامل — مدير الموقع (AI Copilot Pro)
- * Description: مدير موقع ذكي متكامل: تدقيق إملائي وأسلوبي، تقييم جودة المقال، كشف التكرار، باقة SEO، سوشيال، مراقبة التعليقات والأمان، تذكيرات ذكية، رادار أخبار الأهلي السعودي، ومساعد تنفيذي.
- * Version: 2.1.0
+ * Description: مدير موقع ذكي متكامل يعمل بنظام التبديل التلقائي بين عدة نماذج ومزودين دون توقف: تدقيق إملائي وأسلوبي، فحص الاتساق والروابط الداخلية، تقييم جودة المقال، كشف التكرار، باقة SEO، سوشيال، مراقبة التعليقات والأمان، تذكيرات ذكية، رادار أخبار الأهلي السعودي، ومساعد تنفيذي متعدد الأدوات.
+ * Version: 2.6.0
  * Author: alrase.site
  * Requires API: 1
  * Requires Core: 1.8.7
@@ -113,6 +113,21 @@ plugin_migrate(AIC_SLUG, [
             }
         }
     },
+
+    3 => function (PDO $pdo, bool $sqlite): void {
+        $tLogs = plugin_table(AIC_SLUG, 'logs');
+        $tAhli = plugin_table(AIC_SLUG, 'ahli_news');
+        $idx = [
+            "idx_aic_logs_kind" => "{$tLogs} (kind, created_at)",
+            "idx_aic_ahli_pub"  => "{$tAhli} (published_at)",
+        ];
+        foreach ($idx as $name => $def) {
+            try {
+                $pdo->exec($sqlite ? "CREATE INDEX IF NOT EXISTS {$name} ON {$def}" : "CREATE INDEX {$name} ON {$def}");
+            } catch (Throwable $e) {
+            }
+        }
+    },
 ]);
 
 require_once AIC_DIR . '/inc/engine.php';
@@ -127,3 +142,4 @@ enqueue_style('ai-copilot', plugin_asset_url(AIC_SLUG, 'copilot.css'), 'panel');
 enqueue_script('ai-copilot', plugin_asset_url(AIC_SLUG, 'copilot.js'), 'panel');
 enqueue_script('ai-copilot-editor', plugin_asset_url(AIC_SLUG, 'editor-ai.js'), 'panel');
 enqueue_script('ai-copilot-ahli', plugin_asset_url(AIC_SLUG, 'ahli-radar.js'), 'panel');
+enqueue_script('ai-copilot-pro', plugin_asset_url(AIC_SLUG, 'copilot-pro.js'), 'panel');

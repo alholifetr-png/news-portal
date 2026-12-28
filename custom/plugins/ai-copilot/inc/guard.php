@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/guard.php
- *  Description : المراقب الذكي للتعليقات والتكرار وصحة النظام
- *  Version     : 2.1.0 (Hooks API 1)
+ *  Description : المراقب الذكي للتعليقات (فلترة محلية + AI) والتكرار وصحة النماذج والنظام
+ *  Version     : 2.6.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -15,9 +15,31 @@ defined('APP_ROOT') || exit;
 
 $GLOBALS['__aic_cmt_verdict'] = null;
 
+/** كشف أولي سريع للسبام الصريح محلياً قبل استهلاك طلب ذكاء اصطناعي */
+function aic_local_spam_check(string $plain): ?array
+{
+    $low = mb_strtolower($plain);
+    $urlCount = preg_match_all('~https?://|www\.~iu', $low);
+    if ($urlCount >= 2) {
+        return ['verdict' => 'SPAM', 'reason' => 'يحتوي التعليق على روابط ترويجية متعددة'];
+    }
+    $hasContact = (bool)preg_match('~(wa\.me/|t\.me/|whatsapp|واتساب|واتس\s*اب|\+?\d{9,14})~iu', $low);
+    $promoTerms = [
+        'قروض', 'سداد ديون', 'تمويل شخصي', 'تسديد متعثرات', 'فك السحر', 'جلب الحبيب',
+        'أرباح يومية', 'ربح المال', 'توصيات أسهم', 'فوركس', 'iptv', 'زيادة متابعين',
+        'شراء متابعين', 'كازينو', 'مراهنات', 'تداول مضمون',
+    ];
+    foreach ($promoTerms as $pt) {
+        if (mb_strpos($low, $pt) !== false && ($hasContact || $urlCount >= 1)) {
+            return ['verdict' => 'SPAM', 'reason' => 'رصد محتوى إعلاني أو احتيالي محظور'];
+        }
+    }
+    return null;
+}
+
 add_filter('comment_initial_status', function (string $status, array $user): string {
     $GLOBALS['__aic_cmt_verdict'] = null;
-    if (!aic_ready() || plugin_option(AIC_SLUG, 'auto_mod', '1') !== '1') {
+    if (plugin_option(AIC_SLUG, 'auto_mod', '1') !== '1') {
         return $status;
     }
     if (is_staff_role((string)($user['role'] ?? ''))) {
@@ -25,6 +47,20 @@ add_filter('comment_initial_status', function (string $status, array $user): str
     }
     $plain = trim(plain_text((string)($_POST['body'] ?? '')));
     if (mb_strlen($plain) < 3) {
+        return $status;
+    }
+
+    $localVerdict = aic_local_spam_check($plain);
+    if ($localVerdict !== null) {
+        $GLOBALS['__aic_cmt_verdict'] = [
+            'verdict' => $localVerdict['verdict'],
+            'reason'  => $localVerdict['reason'],
+            'snippet' => mb_substr($plain, 0, 120),
+        ];
+        return plugin_option(AIC_SLUG, 'auto_reject_spam', '0') === '1' ? 'rejected' : 'pending';
+    }
+
+    if (!aic_ready()) {
         return $status;
     }
 
@@ -86,7 +122,6 @@ function aic_find_similar_news(string $title, int $excludeId = 0): array
         return [];
     }
 
-    // من لا يملك رؤية كل الأخبار يقارن بأخباره وبالمنشور فقط (لا تُكشف مسودات الآخرين)
     $scope = '';
     $args = [$excludeId];
     $viewer = current_user();
@@ -123,12 +158,37 @@ function aic_find_similar_news(string $title, int $excludeId = 0): array
 add_filter('admin_health_checks', function (array $items): array {
     if (!aic_ready()) {
         $items[] = ['info', 'المدير الذكي مثبّت، فعّل الذكاء الاصطناعي وأدخل المفتاح من الإعدادات لتشغيل كامل المهام.', panel_url('settings.php?tab=ai')];
+    } else {
+        $usage = aic_usage_stats();
+        if ($usage['errors'] >= 5 && $usage['calls'] > 0 && ($usage['errors'] / $usage['calls']) >= 0.35) {
+            $items[] = ['warn', "ارتفاع أخطاء مزوّد الذكاء الاصطناعي اليوم ({$usage['errors']} من أصل {$usage['calls']} طلب). تحقق من الحصة والمفاتيح.", panel_url('settings.php?tab=ai')];
+        }
+        if (function_exists('ai_health_snapshot')) {
+            $snap = ai_health_snapshot();
+            if ((int)($snap['ready_count'] ?? 0) === 0) {
+                $items[] = ['warn', 'جميع نماذج الذكاء الاصطناعي في حالة تهدئة مؤقتة بعد تعذر الاتصال أو انتهاء الحصة. راجع مراقب النماذج.', ext_panel_url(AIC_SLUG) . '#aic-sec-failover'];
+            }
+            $configuredProviders = 0;
+            foreach (array_keys(AI_PROVIDERS) as $ap) {
+                if (ai_api_keys($ap) !== []) {
+                    $configuredProviders++;
+                }
+            }
+            if ($configuredProviders === 1) {
+                $items[] = ['info', 'تعتمد حالياً على مزوّد ذكاء اصطناعي واحد؛ أضف مفتاح مزوّد احتياطي (مثل Groq أو Gemini) لضمان عدم التوقف.', panel_url('settings.php?tab=ai')];
+            }
+        }
     }
 
     $since = date('Y-m-d H:i:s', strtotime('-7 day'));
     $noCover = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published' AND published_at >= ? AND (cover_id IS NULL OR cover_id = 0)", [$since]);
     if ($noCover > 0) {
         $items[] = ['info', "يوجد {$noCover} خبر منشور خلال 7 أيام بدون صورة غلاف (يضعف المشاركة وSEO).", panel_url('news.php?status=published')];
+    }
+
+    $noSummary = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'published' AND published_at >= ? AND (summary IS NULL OR summary = '')", [$since]);
+    if ($noSummary >= 3) {
+        $items[] = ['info', "يوجد {$noSummary} خبر منشور خلال 7 أيام بدون ملخص (Meta Description)؛ استعمل باقة SEO لإكمالها.", panel_url('news.php?status=published')];
     }
 
     $stale = (int)db_val("SELECT COUNT(*) FROM news WHERE status = 'pending' AND updated_at <= ?", [date('Y-m-d H:i:s', time() - 86400)]);
