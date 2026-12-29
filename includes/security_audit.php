@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/security_audit.php
  *  Description : فحوص التدقيق الأمني
- *  Version     : 2.2.0 (Hooks API 1)
+ *  Version     : 2.2.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -96,7 +96,7 @@ function audit_run(): array
                 $state = audit_judge_exposure($code, $body, $marker);
                 return [$state, match ($state) {
                     'pass'  => 'محجوب (HTTP ' . $code . ').',
-                    'fail'  => 'الملف مكشوف للزوار. امنع المجلد من إعدادات الخادم (.htaccess أو Context في OpenLiteSpeed).',
+                    'fail'  => 'الملف مكشوف للزوار: الخادم (' . ($_SERVER['SERVER_SOFTWARE'] ?? 'غير معروف') . ') لا يطبّق قواعد .htaccess. امنع المجلد من إعداداته.',
                     default => 'نتيجة غير محسومة (HTTP ' . $code . '). جرّب فتح الرابط يدوياً.',
                 }];
             });

@@ -13,6 +13,43 @@
 
 المثبّت يرفض العمل إن وُجد `includes/config.php`، ويرفض قاعدة فيها مستخدمون.
 
+## الحماية على OpenLiteSpeed (ومنها aaPanel)
+قد تبقى الملفات مكشوفة حتى مع تفعيل `Auto Load from .htaccess`. افحص بعد التركيب (استبدل الرابط برابط موقعك):
+
+```bash
+curl -sI https://example.com/news/database/schema.sql | head -1
+curl -sI https://example.com/news/includes/integrity.json | head -1
+```
+
+`403` أو `404` تعني أن الملف محجوب. إن ظهر `200` فأعد تشغيل الخادم (`systemctl restart lsws`) وأعد الفحص، فإن بقي فأضف القواعد يدوياً.
+
+**في aaPanel** (بصلاحية root، واستبدل `example.com` باسم موقعك كما في اللوحة):
+
+```bash
+d=/www/server/panel/vhost/openlitespeed/proxy/example.com/urlrewrite
+mkdir -p $d
+cat > $d/news-security.conf <<'EOF'
+rules                   <<<END_rules
+RewriteRule ^/?news/(includes|database|cache|docs|tools)(/|$) - [F,L]
+RewriteRule ^/?news/uploads/.*\.(php[0-9]?|phtml|phar|phps|pht|s?html?|xhtml|js|cgi|pl|py)$ - [F,L,NC]
+RewriteRule ^/?news/custom/.*\.(php[0-9]?|phtml|phar|inc|sql|log|json|md|txt)$ - [F,L,NC]
+RewriteRule ^/?news/.*\.(sql|sqlite|sqlite-wal|sqlite-shm|log|bak|old|orig|swp|ini|sh|dist)$ - [F,L,NC]
+RewriteRule ^/?news/(.*/)?\.(?!well-known/) - [F,L]
+END_rules
+EOF
+systemctl restart lsws
+```
+
+- غيّر `news/` إلى اسم مجلد السكربت، واحذفها إن كان مركّباً في جذر الموقع.
+- **دون aaPanel:** ضع القواعد نفسها (كتلة `rules`) داخل قسم `rewrite` في إعداد الـ Virtual Host.
+- بعدها تأكد أن الصفحة الرئيسية ولوحة التحكم تعملان، ثم شغّل «التدقيق الأمني».
+
+**النسخ الاحتياطية:** انقلها خارج مجلد السكربت بإضافة `'backup_dir' => '/المسار/private_backups',` في `includes/config.php`، واجعل المجلد قابلاً للكتابة لمستخدم PHP. إن كان تحت جذر الموقع فأضف أيضاً قبل `END_rules`:
+
+```
+RewriteRule ^/?private_backups(/|$) - [F,L]
+```
+
 ## التحديث
 - من لوحة المدير ← «التحديثات»: يجلب آخر إصدار من مستودع GitHub المحدد في `includes/version.php`، يتحقق من توقيع Ed25519، يأخذ نسخة احتياطية (ملفات + قاعدة) ويسترجعها تلقائياً عند الفشل.
 - إن كنت عدّلت ملفات النظام مباشرة فسيحفظ المحدّث نسخة منها في `custom/_modified_core/` قبل استبدالها (بالاعتماد على بصمات `includes/integrity.json`)، وتظهر هذه الملفات في صفحة «التحديثات» قبل أن تحدّث.
@@ -53,7 +90,7 @@
 حقوق التصميم والتطوير ثابتة في ذيل الموقع الرئيسي وفي ذيل لوحة التحكم مع نافذة «حقوق التصميم والملكية»، ولا تُعدَّل. اضبط `APP_UPDATE_REPO` و`APP_UPDATE_PUBKEY` في `includes/version.php` على مستودعك ومفتاحك (`php tools/release.php keygen`) قبل التوزيع.
 
 ## ملاحظات
-- OpenLiteSpeed يقرأ `.htaccess` للتوجيه فقط غالباً؛ امنع الوصول المباشر إلى `database/` و`includes/` و`cache/` ومنع تنفيذ PHP داخل `uploads/` من إعدادات الـ Context.
+- **OpenLiteSpeed / aaPanel:** قد لا تُطبَّق قواعد `.htaccess`؛ اتبع قسم «الحماية على OpenLiteSpeed» ثم شغّل «التدقيق الأمني».
 - `robots.txt` يُولَّد ديناميكياً عبر `robots.php` (يتطلب mod_rewrite).
 - الروابط الجميلة: `pretty_urls` في `includes/config.php` (تحتاج قواعد إعادة كتابة).
 - الخطوط من Google Fonts مع بدائل تلقائية.
