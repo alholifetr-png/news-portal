@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/scanner.php
  *  Description : فحص أمني ومضاد فيروسات وبرامج خبيثة للصور والفيديو والصوتيات
- *  Version     : 2.2.1 (Hooks API 1)
+ *  Version     : 2.2.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -155,6 +155,11 @@ function media_scan_payload_stream(string $filePath, string $kind): void
     $commonRe = '~<\?php\b|<\?=|\b__HALT_COMPILER\s*\(|<script\b[^>]*>|<\s*/\s*script\s*>|\b(?:shell_exec|passthru|proc_open|popen|gzinflate|gzuncompress|base64_decode|str_rot13)\s*\(|\$_(?:GET|POST|REQUEST|COOKIE|FILES)\s*\[~i';
     $imageRe  = '~<(?:svg|html|iframe|object|embed|applet)\b[^>]*>|javascript\s*:|\bon(?:load|error|click|mouseover)\s*=~i';
 
+    // بيانات توثيق المصدر C2PA قد تحوي أيقونة SVG. تُستثنى من فحص الوسوم فقط، وإعادة ترميز الصورة تحذفها.
+    $skip = $kind === 'image' ? media_c2pa_ranges($fh) : [];
+    rewind($fh);
+    $offset = 0;
+
     $overlap = '';
     $chunkSize = 524288; // 512 KB
     try {
@@ -164,12 +169,22 @@ function media_scan_payload_stream(string $filePath, string $kind): void
                 break;
             }
             $buf = $overlap . $chunk;
+            $bufStart = $offset - strlen($overlap);
+            $offset += strlen($chunk);
+            $tags = $buf;
+            foreach ($skip as [$from, $to]) {
+                $a = max(0, $from - $bufStart);
+                $b = min(strlen($tags), $to - $bufStart);
+                if ($b > $a) {
+                    $tags = substr_replace($tags, str_repeat("\0", $b - $a), $a, $b - $a);
+                }
+            }
 
             if (preg_match($commonRe, $buf, $m)) {
                 media_log_threat($kind, 'اكتشاف شيفرة برمجية محقونة داخل الوسائط', substr((string)$m[0], 0, 60));
                 throw new RuntimeException('تم رفض الملف لاحتوائه على شيفرة برمجية غير مسموحة.');
             }
-            if ($kind === 'image' && preg_match($imageRe, $buf, $m)) {
+            if ($kind === 'image' && preg_match($imageRe, $tags, $m)) {
                 media_log_threat($kind, 'اكتشاف وسم HTML/SVG مريب داخل الصورة', substr((string)$m[0], 0, 60));
                 throw new RuntimeException('تم رفض الصورة لاحتوائها على وسوم أو سكربتات غير آمنة.');
             }
@@ -179,6 +194,59 @@ function media_scan_payload_stream(string $filePath, string $kind): void
     } finally {
         fclose($fh);
     }
+}
+
+/**
+ * مواضع كتل C2PA في PNG (caBX) وJPEG (APP11) وWEBP (C2PA)، بصيغة [بداية، نهاية].
+ * تُقرأ من بنية الملف نفسها، وأي بنية غير مفهومة تُنهي البحث فيُفحص الباقي كاملاً.
+ */
+function media_c2pa_ranges($fh): array
+{
+    $ranges = [];
+    rewind($fh);
+    $head = (string)fread($fh, 12);
+    if (str_starts_with($head, "\x89PNG\r\n\x1a\n")) {
+        $pos = 8;
+        for ($i = 0; $i < 10000 && fseek($fh, $pos) === 0; $i++) {
+            $h = (string)fread($fh, 8);
+            if (strlen($h) < 8 || substr($h, 4) === 'IEND') {
+                break;
+            }
+            $next = $pos + 12 + unpack('N', $h)[1];
+            if (substr($h, 4) === 'caBX') {
+                $ranges[] = [$pos + 8, $next - 4];
+            }
+            $pos = $next;
+        }
+    } elseif (str_starts_with($head, "\xFF\xD8")) {
+        $pos = 2;
+        for ($i = 0; $i < 10000 && fseek($fh, $pos) === 0; $i++) {
+            $h = (string)fread($fh, 4);
+            // 0xDA بداية بيانات الصورة: لا كتل بعدها
+            if (strlen($h) < 4 || $h[0] !== "\xFF" || $h[1] === "\xDA") {
+                break;
+            }
+            $next = $pos + 2 + unpack('n', substr($h, 2))[1];
+            if ($h[1] === "\xEB") {
+                $ranges[] = [$pos + 4, $next];
+            }
+            $pos = $next;
+        }
+    } elseif (str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'WEBP') {
+        $pos = 12;
+        for ($i = 0; $i < 10000 && fseek($fh, $pos) === 0; $i++) {
+            $h = (string)fread($fh, 8);
+            if (strlen($h) < 8) {
+                break;
+            }
+            $len = unpack('V', substr($h, 4))[1];
+            if (substr($h, 0, 4) === 'C2PA') {
+                $ranges[] = [$pos + 8, $pos + 8 + $len];
+            }
+            $pos += 8 + $len + ($len & 1);
+        }
+    }
+    return $ranges;
 }
 
 /* ---------- تكامل ClamAV (اختياري عبر الإعدادات أو config.php) ---------- */
