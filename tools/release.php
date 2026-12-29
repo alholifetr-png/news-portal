@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 2.2.3 (Hooks API 1)
+ *  Version     : 2.3.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -252,7 +252,7 @@ if ($cmd === 'build') {
     }
     $ver = $st['version'];
     $out = $argv[2] ?? ($root . '/../news-portal-v' . $ver . '.zip');
-    $keep = ['custom/.htaccess', 'custom/index.html', 'custom/README.md', 'custom/plugins/index.html', 'custom/assets/index.html', 'custom/assets/custom.css', 'custom/assets/custom.js',
+    $keep = ['custom/.htaccess', 'custom/index.html', 'custom/README.md', 'custom/plugins/index.html', 'custom/assets/index.html',
         'uploads/.htaccess', 'uploads/index.html', 'cache/.htaccess', 'cache/index.html', 'cache/backups/.htaccess', 'cache/backups/index.html'];
     $skipPrefix = ['uploads/', 'cache/', 'custom/', '.git/', 'node_modules/'];
     @unlink($out);
@@ -269,9 +269,10 @@ if ($cmd === 'build') {
             continue;
         }
         $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
-        $skip = $rel === 'includes/config.php' || $rel === 'includes/secret.key.php' || (bool)preg_match('/\.sqlite(-wal|-shm)?$/i', $rel);
+        // حزمة واحدة للتركيب والتحديث: لا تحمل .htaccess حتى لا تستبدل تعديلات العميل (المثبّت ينشئه من .htaccess.dist)
+        $skip = $rel === '.htaccess' || $rel === 'includes/config.php' || $rel === 'includes/secret.key.php' || (bool)preg_match('/\.sqlite(-wal|-shm)?$/i', $rel);
         foreach ($skipPrefix as $pre) {
-            if (strpos($rel, $pre) === 0 && !in_array($rel, $keep, true) && strpos($rel, 'custom/plugins/ai-copilot/') !== 0) {
+            if (strpos($rel, $pre) === 0 && !in_array($rel, $keep, true)) {
                 $skip = true;
             }
         }

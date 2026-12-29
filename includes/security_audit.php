@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/security_audit.php
  *  Description : فحوص التدقيق الأمني
- *  Version     : 2.2.3 (Hooks API 1)
+ *  Version     : 2.3.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -231,10 +231,10 @@ function audit_run(): array
             @unlink($tmp);
         }
     });
-    if (function_exists('aic_ahli_is_safe_url')) {
+    if (function_exists('aic_radar_is_safe_url')) {
         $run('الاختبارات', 'منع SSRF في جلب الأخبار', static function () {
             foreach (['http://127.0.0.1/', 'https://10.0.0.1/', 'https://169.254.169.254/', 'https://[::1]/', 'file:///etc/passwd'] as $u) {
-                if (aic_ahli_is_safe_url($u)) {
+                if (aic_radar_is_safe_url($u)) {
                     return ['fail', 'سُمح بعنوان داخلي: ' . $u];
                 }
             }

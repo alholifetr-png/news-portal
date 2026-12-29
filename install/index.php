@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 2.2.3 (Hooks API 1)
+ *  Version     : 2.3.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -17,6 +17,11 @@ require dirname(__DIR__) . '/includes/bootstrap.php';
 
 $configFile = APP_ROOT . '/includes/config.php';
 $installed = is_file($configFile);
+
+// الحزمة تصل دون .htaccess: يُنشأ في التركيب الجديد فقط، ولا يُستبدل ملف موجود
+if (!$installed && !is_file(APP_ROOT . '/.htaccess') && is_file(APP_ROOT . '/.htaccess.dist')) {
+    @copy(APP_ROOT . '/.htaccess.dist', APP_ROOT . '/.htaccess');
+}
 
 /* ---------- فحص المتطلبات ---------- */
 $checks = [
