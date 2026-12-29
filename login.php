@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : login.php
  *  Description : تسجيل الدخول (الفريق والأعضاء)
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -70,7 +70,7 @@ if (is_post()) {
             $error = 'محاولات كثيرة فاشلة. انتظر 15 دقيقة ثم حاول مجدداً.';
         } elseif ($method === 'totp') {
             $code = preg_replace('/\D/', '', post_str('code')) ?? '';
-            $secret = (string)($otpUser['totp_secret'] ?? '');
+            $secret = totp_secret_read((int)$otpUser['id'], $otpUser['totp_secret'] ?? '');
             if ($secret !== '' && totp_consume((int)$otpUser['id'], $secret, $code)) {
                 clear_failed_logins($key);
                 unset($_SESSION['otp_method']);

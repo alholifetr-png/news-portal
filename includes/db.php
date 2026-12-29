@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -261,7 +261,9 @@ function settings_all(bool $refresh = false): array
         }
         try {
             foreach (db_all('SELECT skey, svalue FROM settings') as $r) {
-                $cache[$r['skey']] = (string)$r['svalue'];
+                $cache[$r['skey']] = in_array($r['skey'], secret_setting_keys(), true)
+                    ? secret_decrypt((string)$r['skey'], (string)$r['svalue'])
+                    : (string)$r['svalue'];
             }
         } catch (Throwable $e) {
         }
@@ -325,6 +327,9 @@ function set_settings(array $pairs, bool $reloadCache = true): void
         foreach ($pairs as $key => $value) {
             $key = (string)$key;
             $value = (string)$value;
+            if (in_array($key, secret_setting_keys(), true)) {
+                $value = secret_encrypt($key, $value);
+            }
             if (array_key_exists($key, $known)) {
                 $stUpd->execute([$value, $key]);
             } else {

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 17) {
+    if ($ver >= 18) {
         return;
     }
     try {
@@ -289,7 +289,14 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '17');
+        if ($ver < 18) {
+            // v2.2.0: توسيع عمود سر TOTP ليتسع للقيمة المشفرة (SQLite لا يقيّد الطول)
+            if (!$sqlite) {
+                $pdo->exec('ALTER TABLE users MODIFY totp_secret VARCHAR(255) NULL');
+            }
+        }
+
+        set_setting('schema_version', '18');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

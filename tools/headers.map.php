@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/headers.map.php
  *  Description : أوصاف الملفات المستعملة في الترويسات التعريفية
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -112,6 +112,10 @@ return [
     'includes/upgrade.php'         => 'ترقية هيكل قاعدة البيانات تلقائياً',
     'includes/auth.php'            => 'الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط',
     'includes/sanitize.php'        => 'تنقية HTML بقائمة بيضاء',
+    'includes/secrets.php'         => 'تشفير الإعدادات السرية',
+    'includes/security_audit.php'  => 'فحوص التدقيق الأمني',
+    'includes/pages/security.php'  => 'صفحة التدقيق الأمني',
+    'admin/security.php'           => 'لوحة المدير: التدقيق الأمني',
     'includes/scanner.php'         => 'فحص أمني ومضاد فيروسات وبرامج خبيثة للصور والفيديو والصوتيات',
     'includes/upload.php'          => 'رفع الصور والفيديو ومعالجتها وفحصها أمنياً',
     'includes/r2.php'              => 'ربط اختياري مع Cloudflare R2 (رفع الصور والفيديو والنسخ الاحتياطي) عبر واجهة S3 وتوقيع SigV4',

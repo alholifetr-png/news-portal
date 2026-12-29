@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -227,7 +227,7 @@ if (!$installed && !$blocking && is_post()) {
                 $settings = [
                     'site_name'            => $f['site_name'],
                     'site_url'             => $siteUrl,
-                    'schema_version'       => '16',
+                    'schema_version'       => '18',
                     'has_fulltext'         => ($sqlite || !$fulltext) ? '0' : '1',
                     'login_mode'           => 'password',
                     'license_key'          => $f['license_key'],

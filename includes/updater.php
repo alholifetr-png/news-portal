@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/updater.php
  *  Description : التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -335,7 +335,7 @@ function updater_is_protected(string $rel): bool
     if (updater_is_excluded($rel)) {
         return true;
     }
-    if ($rel === 'includes/config.php' || $rel === 'assets/css/custom.css') {
+    if ($rel === 'includes/config.php' || $rel === 'includes/secret.key.php' || $rel === 'assets/css/custom.css') {
         return true;
     }
     // مسارات إضافية يحميها العميل بنفسه: 'update_protect' => ['assets/img/logo.png', 'my-folder/'] في config.php
@@ -511,7 +511,7 @@ function updater_create_backup(): string
         $full = str_replace('\\', '/', $file->getPathname());
         $rel = ltrim(substr($full, strlen($root)), '/');
         // بيانات الاتصال بقاعدة البيانات وملف SQLite لا يدخلان في أرشيف الملفات (الأخير يُضاف منفصلاً)
-        if (updater_is_excluded($rel) || $rel === 'includes/config.php' || preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
+        if (updater_is_excluded($rel) || $rel === 'includes/config.php' || $rel === 'includes/secret.key.php' || preg_match('/^database\/.*\.sqlite(-wal|-shm)?$/i', $rel)) {
             continue;
         }
         $zip->addFile($full, 'files/' . $rel);

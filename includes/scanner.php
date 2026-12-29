@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/scanner.php
  *  Description : فحص أمني ومضاد فيروسات وبرامج خبيثة للصور والفيديو والصوتيات
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -385,6 +385,9 @@ function media_clamav_ping(): array
 
 function media_log_threat(string $kind, string $title, string $detail = ''): void
 {
+    if (!empty($GLOBALS['__security_selftest'])) {
+        return;
+    }
     error_log("[Security/MalwareBlocked] ({$kind}) {$title}: {$detail}");
     if (function_exists('log_activity')) {
         log_activity('security.malware_blocked', $kind, null, mb_substr($title . ($detail !== '' ? ' — ' . $detail : ''), 0, 450));

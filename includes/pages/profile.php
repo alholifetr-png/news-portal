@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/profile.php
  *  Description : صفحة الملف الشخصي
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -136,7 +136,8 @@ if ($action === 'totp_confirm') {
     } elseif ($secret === '' || !totp_verify($secret, $code)) {
         flash('error', 'رمز التأكيد غير صحيح. أعد المحاولة أو ابدأ من جديد.');
     } else {
-        db_update('users', ['totp_secret' => $secret, 'totp_enabled' => 1], 'id = ?', [$uid]);
+        totp_secret_store($uid, $secret);
+        db_update('users', ['totp_enabled' => 1], 'id = ?', [$uid]);
         unset($_SESSION['totp_pending_secret']);
         log_activity('profile.totp', 'user', $uid, 'تفعيل TOTP');
         flash('success', 'تم تفعيل المصادقة الثنائية بتطبيق المصادقة.');
@@ -149,7 +150,7 @@ if ($action === 'totp_disable') {
     $pw = (string)($_POST['confirm_password'] ?? '');
     $code = preg_replace('/\D/', '', post_str('totp_code')) ?? '';
     $okPw = $row && password_verify($pw, (string)$row['password_hash']);
-    $okCode = $row && !empty($row['totp_secret']) && totp_verify((string)$row['totp_secret'], $code);
+    $okCode = $row && !empty($row['totp_secret']) && totp_verify(totp_secret_read($uid, $row['totp_secret']), $code);
     if (login_locked('pw_' . $uid)) {
         flash('error', 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.');
     } elseif (!$okPw || !$okCode) {

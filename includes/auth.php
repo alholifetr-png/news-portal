@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -386,7 +386,7 @@ function log_activity(string $action, ?string $entity = null, ?int $entityId = n
 function activity_label(string $action): string
 {
     $map = [
-        'login' => 'تسجيل دخول', 'logout' => 'تسجيل خروج',
+        'security.encrypt' => 'تشفير الأسرار', 'login' => 'تسجيل دخول', 'logout' => 'تسجيل خروج',
         'news.create' => 'إنشاء خبر', 'news.update' => 'تعديل خبر', 'news.publish' => 'نشر خبر',
         'news.unpublish' => 'إلغاء نشر خبر', 'news.submit' => 'إرسال خبر للمراجعة', 'news.return' => 'إرجاع خبر للتعديل',
         'news.archive' => 'أرشفة خبر', 'news.delete' => 'حذف خبر', 'news.feature' => 'تغيير تمييز خبر',

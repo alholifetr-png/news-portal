@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 2.1.2 (Hooks API 1)
+ *  Version     : 2.2.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -36,7 +36,7 @@ function hdr_is_stampable(string $rel): bool
 {
     $base = basename($rel);
     $isHt = $base === '.htaccess' || $base === '.htaccess.dist';
-    if (preg_match('~^(docs|\.git|node_modules|assets/js/vendor)/~', $rel) || $rel === 'includes/config.php') {
+    if (preg_match('~^(docs|\.git|node_modules|assets/js/vendor)/~', $rel) || $rel === 'includes/config.php' || $rel === 'includes/secret.key.php') {
         return false;
     }
     if (preg_match('~^(custom|uploads|cache)/~', $rel)) {
@@ -249,7 +249,7 @@ if ($cmd === 'build') {
             continue;
         }
         $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
-        $skip = $rel === 'includes/config.php' || (bool)preg_match('/\.sqlite(-wal|-shm)?$/i', $rel);
+        $skip = $rel === 'includes/config.php' || $rel === 'includes/secret.key.php' || (bool)preg_match('/\.sqlite(-wal|-shm)?$/i', $rel);
         foreach ($skipPrefix as $pre) {
             if (strpos($rel, $pre) === 0 && !in_array($rel, $keep, true) && strpos($rel, 'custom/plugins/ai-copilot/') !== 0) {
                 $skip = true;
