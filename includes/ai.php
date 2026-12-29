@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/ai.php
  *  Description : الذكاء الاصطناعي: التبديل التلقائي بين النماذج والمزودين + تلخيص وترجمة الأخبار
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -595,16 +595,25 @@ function ai_health_snapshot(): array
  *  التنفيذ الفعلي لطلب الذكاء الاصطناعي (نصوص + رؤية بصرية)
  * ============================================================ */
 
+function ai_safe_base_url(string $cfgKey, string $default): string
+{
+    $u = trim((string)cfg($cfgKey, $default));
+    if ($u !== '' && (defined('APP_TESTING') ? preg_match('~^https?://~i', $u) : preg_match('~^https://~i', $u))) {
+        return rtrim($u, '/');
+    }
+    return $default;
+}
+
 function ai_openai_base(string $provider): string
 {
     return $provider === 'openai'
-        ? (string)cfg('ai_openai_base', 'https://api.openai.com/v1')
-        : (string)cfg('ai_groq_base', 'https://api.groq.com/openai/v1');
+        ? ai_safe_base_url('ai_openai_base', 'https://api.openai.com/v1')
+        : ai_safe_base_url('ai_groq_base', 'https://api.groq.com/openai/v1');
 }
 
 function ai_gemini_url(string $model): string
 {
-    $base = rtrim((string)cfg('ai_gemini_base', 'https://generativelanguage.googleapis.com/v1beta'), '/');
+    $base = ai_safe_base_url('ai_gemini_base', 'https://generativelanguage.googleapis.com/v1beta');
     return $base . '/models/' . rawurlencode($model) . ':generateContent';
 }
 
@@ -667,7 +676,7 @@ function ai_http_execute(string $provider, string $model, string $key, string $s
             'generationConfig'  => $genCfg,
         ];
     } elseif ($provider === 'anthropic') {
-        $url = rtrim((string)cfg('ai_api_base', 'https://api.anthropic.com'), '/') . '/v1/messages';
+        $url = ai_safe_base_url('ai_api_base', 'https://api.anthropic.com') . '/v1/messages';
         $headers = [
             'content-type: application/json',
             'x-api-key: ' . $key,
@@ -736,14 +745,21 @@ function ai_http_execute(string $provider, string $model, string $key, string $s
 
     $t0 = microtime(true);
     $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    $curlOpts = [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => min(10, $timeout),
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_HTTPHEADER     => $headers,
-    ]);
+    ];
+    if (defined('CURLPROTO_HTTPS') && !defined('APP_TESTING')) {
+        $curlOpts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+    }
+    curl_setopt_array($ch, $curlOpts);
     $res = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);

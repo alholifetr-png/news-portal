@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/updater.php
  *  Description : التحديث عبر GitHub + التوقيع الرقمي + النسخ الاحتياطي وحماية التخصيصات
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -279,12 +279,14 @@ function updater_export_sql(): string
     $pdo = db();
     $out = "-- Backup v" . APP_VERSION . " (" . date('c') . ")\nSET FOREIGN_KEY_CHECKS=0;\n\n";
     foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $tbl) {
-        $cr = $pdo->query("SHOW CREATE TABLE `{$tbl}`")->fetch(PDO::FETCH_NUM);
-        $out .= "DROP TABLE IF EXISTS `{$tbl}`;\n" . $cr[1] . ";\n\n";
-        $st = $pdo->query("SELECT * FROM `{$tbl}`");
+        $tblEsc = str_replace('`', '``', (string)$tbl);
+        $cr = $pdo->query("SHOW CREATE TABLE `{$tblEsc}`")->fetch(PDO::FETCH_NUM);
+        $out .= "DROP TABLE IF EXISTS `{$tblEsc}`;\n" . $cr[1] . ";\n\n";
+        $st = $pdo->query("SELECT * FROM `{$tblEsc}`");
         while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
             $vals = array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row);
-            $out .= "INSERT INTO `{$tbl}` (`" . implode('`,`', array_keys($row)) . "`) VALUES (" . implode(',', $vals) . ");\n";
+            $colsEsc = array_map(fn($c) => str_replace('`', '``', (string)$c), array_keys($row));
+            $out .= "INSERT INTO `{$tblEsc}` (`" . implode('`,`', $colsEsc) . "`) VALUES (" . implode(',', $vals) . ");\n";
         }
         $out .= "\n";
     }
@@ -655,6 +657,11 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
                 $zip->close();
                 throw new RuntimeException('ملف التحديث يحتوي على مسار غير آمن.');
             }
+            $zip->getExternalAttributesIndex($i, $opsys, $attr);
+            if ($opsys === ZipArchive::OPSYS_UNIX && ((($attr >> 16) & 0170000) === 0120000)) {
+                $zip->close();
+                throw new RuntimeException('ملف التحديث يحتوي على روابط رمزية (symlink) وهذا غير مسموح.');
+            }
             $st = $zip->statIndex($i);
             $total += (int)($st['size'] ?? 0);
             if ($total > 250 * 1048576) {
@@ -706,7 +713,7 @@ function updater_apply_zip(string $pkgZipPath, ?string $sigContent = null): arra
         );
         $count = 0;
         foreach ($it as $file) {
-            if (!$file->isFile()) {
+            if ($file->isLink() || is_link($file->getPathname()) || !$file->isFile()) {
                 continue;
             }
             $full = str_replace('\\', '/', $file->getPathname());

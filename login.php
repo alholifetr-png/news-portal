@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : login.php
  *  Description : تسجيل الدخول (الفريق والأعضاء)
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -53,6 +53,10 @@ function finish_login(array $user): never
 if (is_post()) {
     csrf_guard();
     $step = post_str('step', 'password');
+    if ($step !== 'cancel') {
+        [$rlLimit, $rlWindow] = rate_limit_for('login');
+        rate_limit_guard('login', $rlLimit, $rlWindow);
+    }
 
     if ($step === 'cancel') {
         unset($_SESSION['otp_uid'], $_SESSION['otp_time'], $_SESSION['otp_method']);
@@ -91,10 +95,13 @@ if (is_post()) {
             $error = 'الرمز غير صحيح أو منتهي الصلاحية.';
         }
     } else {
-        $username = mb_substr(post_str('username'), 0, 60);
+        $username = mb_substr(post_str('username'), 0, 190);
         $password = (string)($_POST['password'] ?? '');
 
-        $user = db_row('SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1', [$username, $username]);
+        $user = db_row(
+            'SELECT * FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND is_active = 1',
+            [$username, $username]
+        );
         // عدّاد واحد للحساب سواء أُدخل اسم المستخدم أو البريد (يمنع مضاعفة عدد المحاولات)
         $lockName = $user ? (string)$user['username'] : $username;
 
@@ -118,6 +125,7 @@ if (is_post()) {
                     db_update('users', ['password_hash' => $user['password_hash']], 'id = ?', [(int)$user['id']]);
                 }
                 if (login_requires_second_factor($user)) {
+                    session_regenerate_id(true);
                     $_SESSION['otp_uid'] = (int)$user['id'];
                     $_SESSION['otp_time'] = time();
                     if (user_totp_enabled($user)) {
@@ -206,7 +214,7 @@ $siteName = (string)setting('site_name');
       <?php if ($error): ?><div class="alert"><?= icon('alert', 18) ?><span><?= e($error) ?></span></div><?php endif; ?>
       <?php foreach (pull_flashes() as $f): ?><div class="alert alert-ok"><?= icon('check', 18) ?><span><?= e($f['m']) ?></span></div><?php endforeach; ?>
       <label for="username">اسم المستخدم أو البريد</label>
-      <div class="field"><?= icon('user', 18) ?><input id="username" name="username" type="text" value="<?= e($username) ?>" dir="ltr" autocomplete="username" required autofocus></div>
+      <div class="field"><?= icon('user', 18) ?><input id="username" name="username" type="text" value="<?= e($username) ?>" dir="ltr" maxlength="190" autocomplete="username" required autofocus></div>
       <label for="password">كلمة المرور</label>
       <div class="field"><?= icon('lock', 18) ?><input id="password" name="password" type="password" dir="ltr" autocomplete="current-password" required></div>
       <button class="submit" type="submit">دخول <?= icon('chevron-left', 18) ?></button>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -311,6 +311,23 @@ function video_embed_html(array $v): string
     }
     if ($src === 'dailymotion' && !empty($v['external_id'])) {
         return '<iframe src="https://www.dailymotion.com/embed/video/' . e($v['external_id']) . '" title="' . e($v['title']) . '" loading="lazy" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>';
+    }
+    if ($src === 'streamable' && !empty($v['external_id'])) {
+        return '<iframe src="https://streamable.com/e/' . e($v['external_id']) . '" title="' . e($v['title']) . '" loading="lazy" allowfullscreen></iframe>';
+    }
+    if ($src === 'gdrive' && !empty($v['external_id'])) {
+        return '<iframe src="https://drive.google.com/file/d/' . e($v['external_id']) . '/preview" title="' . e($v['title']) . '" loading="lazy" allowfullscreen></iframe>';
+    }
+    if ($src === 'okru' && !empty($v['external_id'])) {
+        return '<iframe src="https://ok.ru/videoembed/' . e($v['external_id']) . '" title="' . e($v['title']) . '" loading="lazy" allowfullscreen></iframe>';
+    }
+    if ($src === 'vk' && !empty($v['external_id']) && strpos((string)$v['external_id'], '_') !== false) {
+        [$oid, $vid] = explode('_', (string)$v['external_id'], 2);
+        return '<iframe src="https://vk.com/video_ext.php?oid=' . e($oid) . '&amp;id=' . e($vid) . '" title="' . e($v['title']) . '" loading="lazy" allowfullscreen></iframe>';
+    }
+    if ($src === 'url' && !empty($v['external_url'])) {
+        $poster = video_thumb_url($v);
+        return '<video controls preload="metadata" playsinline' . ($poster ? ' poster="' . e($poster) . '"' : '') . '><source src="' . e((string)$v['external_url']) . '"></video>';
     }
     if ($src === 'file' && !empty($v['file_path'])) {
         $poster = video_thumb_url($v);

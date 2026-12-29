@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/license.php
  *  Description : التحقق من ترخيص النطاق والمنتج عبر خادم مركزي وتوقيع Ed25519
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -282,7 +282,7 @@ function license_request_server(string $key, ?string $domain = null, int $timeou
         'domain'      => $domain,
         'raw_host'    => (string)($_SERVER['HTTP_HOST'] ?? $domain),
         'server_ip'   => license_server_ip(),
-        'app_version' => defined('APP_VERSION') ? APP_VERSION : '2.1.1',
+        'app_version' => defined('APP_VERSION') ? APP_VERSION : '2.1.2',
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
     $ch = curl_init(license_endpoint());
@@ -295,7 +295,7 @@ function license_request_server(string $key, ?string $domain = null, int $timeou
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_USERAGENT      => 'NewsPortal-License/' . (defined('APP_VERSION') ? APP_VERSION : '2.1.1'),
+        CURLOPT_USERAGENT      => 'NewsPortal-License/' . (defined('APP_VERSION') ? APP_VERSION : '2.1.2'),
         CURLOPT_HTTPHEADER     => [
             'Content-Type: application/json',
             'Accept: application/json',

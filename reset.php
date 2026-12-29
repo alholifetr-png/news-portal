@@ -5,13 +5,16 @@
  * --------------------------------------------------------------
  *  File        : reset.php
  *  Description : تعيين كلمة مرور جديدة
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+
+// رابط الصفحة يحمل رمز الاستعادة: لا نمرّره في ترويسة Referer لأي جهة
+header('Referrer-Policy: no-referrer');
 
 $token = get_str('token') ?: post_str('token');
 $valid = preg_match('/^[a-f0-9]{64}$/', $token) === 1;

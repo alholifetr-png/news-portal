@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -373,6 +373,15 @@ function admin_health_checks(): array
     if (cfg('allow_unsigned_updates', false) === true) {
         $add('danger', 'التحديث دون توقيع مسموح (<code dir="ltr">allow_unsigned_updates</code>) — أوقفه كي لا تُقبل حزم غير موقّعة.');
     }
+    if (setting('av_deep_scan', '1') === '0') {
+        $add('warn', 'الفحص الأمني العميق للصور والفيديو والصوتيات معطّل — فعّله لحماية الرفوعات من ملفات Polyglot والشيفرات الخبيثة.', $settings . '?tab=members#av-scanner');
+    }
+    if (function_exists('media_clamav_enabled') && media_clamav_enabled() && function_exists('media_clamav_ping')) {
+        $avPing = media_clamav_ping();
+        if (empty($avPing['ok'])) {
+            $add('warn', 'محرك ClamAV مفعّل لكنه غير متصل حالياً: ' . e((string)($avPing['msg'] ?? '')), $settings . '?tab=members#av-scanner');
+        }
+    }
     if (trim((string)setting('smtp_host', '')) !== '' && trim((string)setting('smtp_pass', '')) === '') {
         $add('warn', 'خادم SMTP مضبوط دون كلمة مرور؛ قد يفشل إرسال رموز التحقق وروابط الاستعادة.', $settings . '?tab=members');
     }
@@ -405,7 +414,7 @@ function admin_health_checks(): array
     if (setting('r2_enabled') !== '1') {
         $add('info', 'لم تُفعَّل نسخة احتياطية خارجية (Cloudflare R2)؛ احتفظ بنسخ احتياطية دورية خارج السيرفر.', $settings . '?tab=storage#r2');
     }
-$licSt = $GLOBALS['__license_status'] ?? null;
+    $licSt = $GLOBALS['__license_status'] ?? null;
     if (is_array($licSt) && ($licSt['state'] ?? '') !== 'valid') {
         $add('warn', e((string)($licSt['reason'] ?? 'يرجى التحقق من حالة الترخيص.')), panel_url('license.php'));
     }

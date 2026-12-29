@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/ai.php
- *  Description : إعدادات: الذكاء الاصطناعي والتبديل التلقائي
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Description : إعدادات: الذكاء الاصطناعي
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

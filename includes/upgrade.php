@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 16) {
+    if ($ver >= 17) {
         return;
     }
     try {
@@ -194,7 +194,6 @@ function maybe_upgrade_schema(): void
             if (!schema_col_exists('media', 'is_cover')) {
                 $pdo->exec("ALTER TABLE media ADD COLUMN is_cover TINYINT NOT NULL DEFAULT 0");
             }
-            // الصور المستعملة كغلاف فقط (وليست في ألبوم ولا داخل أي خبر) تبقى كما هي: لا نخمّن
         }
 
         if ($ver < 12) {
@@ -214,7 +213,6 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        
         if ($ver < 14) {
             // v1.8.7: فهارس أداء + جدول إشعارات اللوحة + جدولة النشر
             if (!schema_col_exists('news', 'scheduled_at')) {
@@ -254,7 +252,6 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        
         if ($ver < 15) {
             // v1.8.8: TOTP للمصادقة الثنائية
             if (!schema_col_exists('users', 'totp_secret')) {
@@ -282,7 +279,17 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '16');
+        if ($ver < 17) {
+            // v2.1.1+: دعم روابط الفيديو المباشرة على سيرفر داخل مكتبة الفيديو
+            if (!schema_col_exists('videos', 'external_url')) {
+                try {
+                    $pdo->exec("ALTER TABLE videos ADD COLUMN external_url VARCHAR(500) NULL");
+                } catch (Throwable $e) {
+                }
+            }
+        }
+
+        set_setting('schema_version', '17');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

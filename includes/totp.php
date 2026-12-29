@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/totp.php
  *  Description : المصادقة الثنائية TOTP (تطبيق المصادقة)
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -99,6 +99,9 @@ function totp_consume(int $userId, string $secret, string $code): bool
         return false;
     }
     $mark = hash('sha256', 'totp|' . $code . '|' . $userId);
+    if (function_exists('rate_limit_hit') && !rate_limit_hit('totp_used', $mark, 1, 120)) {
+        return false;
+    }
     db_delete('login_codes', 'expires_at < ?', [now()]);
     if (db_val('SELECT COUNT(*) FROM login_codes WHERE user_id = ? AND code_hash = ?', [$userId, $mark])) {
         return false;

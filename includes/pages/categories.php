@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/categories.php
  *  Description : صفحة التصنيفات
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -34,7 +34,7 @@ if ($action !== '') {
         $rawLink = (string)preg_replace('/[\x00-\x20\x7F]+/', '', post_str('link_url'));
         $linkUrl = null;
         if ($rawLink !== '') {
-            $okLink = preg_match('~^https?://~i', $rawLink) || (strpos($rawLink, '..') === false && !preg_match('~^(javascript|data|vbscript):~i', $rawLink));
+            $okLink = preg_match('~^https?://~i', $rawLink) || (strpos($rawLink, '..') === false && !preg_match('~^[a-z][a-z0-9+.\-]*:~i', $rawLink));
             if (!$okLink) {
                 flash('error', 'الرابط المخصّص غير صالح.');
                 panel_back('categories.php');

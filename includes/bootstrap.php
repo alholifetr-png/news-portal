@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/bootstrap.php
  *  Description : الإقلاع: تحميل النواة والإعدادات والجلسة والترخيص والإضافات
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -46,6 +46,7 @@ require_once __DIR__ . '/upgrade.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/totp.php';
 require_once __DIR__ . '/sanitize.php';
+require_once __DIR__ . '/scanner.php';
 require_once __DIR__ . '/upload.php';
 require_once __DIR__ . '/r2.php';
 require_once __DIR__ . '/repo.php';

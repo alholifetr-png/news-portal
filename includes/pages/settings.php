@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -109,6 +109,16 @@ if ($action === 'save') {
         set_setting('max_video_mb', (string)min(2000, max(5, post_int('max_video_mb', 200))));
         set_setting('max_audio_mb', (string)min(500, max(1, post_int('max_audio_mb', 50))));
         set_setting('ticker_enabled', isset($_POST['ticker_enabled']) ? '1' : '0');
+
+        /* ---------- فحص الوسائط ومكافحة الفيروسات ---------- */
+        set_setting('av_deep_scan', isset($_POST['av_deep_scan']) ? '1' : '0');
+        set_setting('av_clamav_enabled', isset($_POST['av_clamav_enabled']) ? '1' : '0');
+        set_setting('av_fail_closed', isset($_POST['av_fail_closed']) ? '1' : '0');
+        $avSock = trim(post_str('av_clamav_socket', '/var/run/clamav/clamd.ctl'));
+        if ($avSock === '' || strpos($avSock, '..') !== false || !preg_match('~^(?:unix://|tcp://)?[A-Za-z0-9_.\-/:]{3,180}$~', $avSock)) {
+            $avSock = '/var/run/clamav/clamd.ctl';
+        }
+        set_setting('av_clamav_socket', $avSock);
 
         $lm = post_str('login_mode', 'password');
         set_setting('login_mode', in_array($lm, ['otp_2fa', 'totp_2fa'], true) ? $lm : 'password');
@@ -321,6 +331,15 @@ if ($action === 'save') {
     }
     redirect($tabUrl);
 }
+if ($action === 'test_clamav') {
+    if (function_exists('media_clamav_ping')) {
+        $ping = media_clamav_ping();
+        flash(!empty($ping['ok']) ? 'success' : 'error', (string)($ping['msg'] ?? 'تعذّر فحص ClamAV.'));
+    } else {
+        flash('error', 'وحدة فحص الفيروسات غير محمّلة.');
+    }
+    redirect($tabUrl . '#av-scanner');
+}
 if ($action === 'ai_test') {
     if (!ai_has_any_key()) {
         flash('error', 'احفظ مفتاح API واحداً على الأقل أولاً ثم اختبر الاتصال.');
@@ -408,12 +427,14 @@ if ($action === 'backup_db') {
         header('Content-Disposition: attachment; filename="' . $name . '.sql"');
         echo "-- Newsroom SQL Backup (" . date('c') . ")\nSET FOREIGN_KEY_CHECKS=0;\n\n";
         foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $tbl) {
-            $cr = $pdo->query("SHOW CREATE TABLE `{$tbl}`")->fetch(PDO::FETCH_NUM);
-            echo "DROP TABLE IF EXISTS `{$tbl}`;\n" . $cr[1] . ";\n\n";
-            $st = $pdo->query("SELECT * FROM `{$tbl}`");
+            $tblEsc = str_replace('`', '``', (string)$tbl);
+            $cr = $pdo->query("SHOW CREATE TABLE `{$tblEsc}`")->fetch(PDO::FETCH_NUM);
+            echo "DROP TABLE IF EXISTS `{$tblEsc}`;\n" . $cr[1] . ";\n\n";
+            $st = $pdo->query("SELECT * FROM `{$tblEsc}`");
             while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
                 $vals = array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row);
-                echo "INSERT INTO `{$tbl}` (`" . implode('`,`', array_keys($row)) . "`) VALUES (" . implode(',', $vals) . ");\n";
+                $colsEsc = array_map(fn($c) => str_replace('`', '``', (string)$c), array_keys($row));
+                echo "INSERT INTO `{$tblEsc}` (`" . implode('`,`', $colsEsc) . "`) VALUES (" . implode(',', $vals) . ");\n";
             }
             echo "\n";
         }
@@ -604,6 +625,19 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
       <div><label class="lbl">منفذ SMTP <small>(587 لـ TLS أو 465 لـ SSL)</small></label><input class="in" dir="ltr" type="number" name="smtp_port" value="<?= e($S('smtp_port') ?: '587') ?>"></div>
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>
       <div><label class="lbl">كلمة مرور SMTP <?= $S('smtp_pass') !== '' ? '<small>(محفوظة — اتركها فارغة للإبقاء عليها)</small>' : '' ?></label><input class="in" dir="ltr" type="password" name="smtp_pass" autocomplete="new-password"></div>
+    </div>
+  </section>
+
+  <section class="panel-card" id="av-scanner" data-stab="members"<?= $stHide('members') ?>>
+    <div class="card-head"><h3>فحص الصور والفيديو والصوتيات من الفيروسات والبرامج الخبيثة</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="av_deep_scan" value="1" <?= $S('av_deep_scan') !== '0' ? 'checked' : '' ?>><span><strong>الفحص العميق التلقائي للمحتوى (موصى به دائماً)</strong> <small>(يتحقق من البصمة الثنائية الفعلية للحاوية ويمسح كامل الملف لاكتشاف حقن PHP/JS وملفات Polyglot والتنفيذية)</small></span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="av_clamav_enabled" value="1" <?= $S('av_clamav_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل محرك مكافحة الفيروسات ClamAV</strong> <small>(يفحص كل صورة وفيديو وملف صوتي عبر clamd أو clamscan قبل حفظه)</small></span></label></div>
+      <div><label class="lbl">مقبس clamd أو عنوان TCP <small>(مثال: <code dir="ltr">/var/run/clamav/clamd.ctl</code> أو <code dir="ltr">127.0.0.1:3310</code>)</small></label><input class="in" dir="ltr" name="av_clamav_socket" value="<?= e($S('av_clamav_socket') ?: '/var/run/clamav/clamd.ctl') ?>" placeholder="/var/run/clamav/clamd.ctl"></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="av_fail_closed" value="1" <?= $S('av_fail_closed') === '1' ? 'checked' : '' ?>><span><strong>منع الرفع عند تعذر الوصول إلى ClamAV</strong> <small>(عند التعطيل يستمر الفحص العميق المدمج فقط إن تعطل clamd)</small></span></label></div>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn-soft" type="submit" form="av-test-form"><?= icon('shield', 17) ?> اختبار اتصال ClamAV الآن</button>
     </div>
   </section>
 
@@ -866,7 +900,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
         <li>أنشئ حاوية ثانية للنسخ الاحتياطي <b>ولا تفعّل لها أي وصول عام</b>.</li>
         <li>R2 ← <b>Manage API Tokens ← Create API token</b> بصلاحية <b>Object Read &amp; Write</b> على الحاويتين، ثم انسخ <b>Access Key ID</b> و<b>Secret Access Key</b> (يظهر السر مرة واحدة).</li>
         <li>معرّف الحساب <b>Account ID</b> يظهر في يمين صفحة R2.</li>
-        <li>احفظ الإعدادات؛ ثم استخدم زر «اختبار الاتصال» في الأسفل.</li>
+        <li>احفظ الإعدادات؛ ثم استخدم زر «اختبار الاتصال».</li>
       </ol>
     </details>
   </section>
@@ -908,6 +942,7 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
   syncCards();
 })();
 </script>
+<form id="av-test-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="test_clamav"><input type="hidden" name="active_tab" value="members"></form>
 <form id="ai-test-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test"></form>
 <form id="ai-test-all-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_test_all"></form>
 <form id="ai-reset-health-form" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="ai_reset_health"></form>

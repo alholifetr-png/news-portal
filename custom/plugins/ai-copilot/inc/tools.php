@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/tools.php
  *  Description : أدوات المدير الذكي (القراءة التحليلية والتنفيذ المحمي)
- *  Version     : 2.6.0 (Hooks API 1)
+ *  Version     : 2.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -755,7 +755,7 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
             if (!$n) {
                 throw new RuntimeException('الخبر غير موجود.');
             }
-            if (!can('news.view_all') && !can('news.publish') && (int)$n['author_id'] !== $uid) {
+            if (!can('news.publish') && !can('news.edit', $n)) {
                 throw new RuntimeException('ليست لديك صلاحية تعديل هذا الخبر.');
             }
             if (in_array($n['status'], ['published', 'scheduled'], true) && !can('news.publish')) {
@@ -778,6 +778,9 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
                     $upd['category_id'] = $cid;
                 }
             }
+            if (function_exists('save_news_revision') && (isset($upd['title']) || array_key_exists('summary', $upd))) {
+                save_news_revision($n, $uid);
+            }
             db_update('news', $upd, 'id = ?', [$nid]);
             if (isset($params['tags']) && trim((string)$params['tags']) !== '') {
                 sync_news_tags($nid, (string)$params['tags']);
@@ -795,7 +798,7 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
             if (!$n) {
                 throw new RuntimeException('الخبر غير موجود.');
             }
-            if (!can('news.view_all') && (int)$n['author_id'] !== $uid) {
+            if (!can('news.publish') && !can('news.edit', $n)) {
                 throw new RuntimeException('ليست لديك صلاحية تعديل هذا الخبر.');
             }
             if (in_array($n['status'], ['published', 'scheduled'], true) && !can('news.publish')) {
@@ -824,6 +827,9 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
             if ($total === 0) {
                 throw new RuntimeException('لم أجد النصوص المطلوب تصحيحها في الخبر كما هي؛ لم يتغير شيء.');
             }
+            if (function_exists('save_news_revision')) {
+                save_news_revision($n, $uid);
+            }
             db_update('news', [
                 'title'      => mb_substr($title, 0, 255),
                 'summary'    => $summary !== '' ? mb_substr($summary, 0, 600) : null,
@@ -849,6 +855,8 @@ function aic_execute_confirmed_action(array $user, string $type, array $params):
             if ($isFuture && function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
                 $upd['status'] = 'scheduled';
                 $upd['scheduled_at'] = $pubAt;
+            } elseif (function_exists('schema_col_exists') && schema_col_exists('news', 'scheduled_at')) {
+                $upd['scheduled_at'] = null;
             }
             db_update('news', $upd, 'id = ?', [$nid]);
             log_activity('news.publish', 'news', $nid, ($isFuture ? 'جدولة عبر المساعد: ' : 'نشر عبر المساعد: ') . $n['title']);

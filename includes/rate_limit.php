@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/rate_limit.php
  *  Description : تحديد معدل الطلبات
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -115,6 +115,18 @@ function rate_limit_guard(string $bucket, int $limit, int $windowSeconds, ?strin
     if (rate_limit_hit($bucket, $id, $limit, $windowSeconds)) {
         return;
     }
+    header('Retry-After: ' . $windowSeconds);
+    // متصفح يطلب صفحة: رسالة مقروءة بدل JSON خام
+    if (stripos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html') !== false) {
+        http_response_code(429);
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>طلبات كثيرة</title></head>'
+            . '<body style="font-family:system-ui,sans-serif;text-align:center;padding:60px 20px">'
+            . '<h1>طلبات كثيرة</h1><p>تجاوزت الحد المسموح. انتظر قليلاً ثم حاول مجدداً.</p></body></html>';
+        exit;
+    }
     if (function_exists('json_out')) {
         json_out([
             'ok'    => false,
@@ -123,7 +135,6 @@ function rate_limit_guard(string $bucket, int $limit, int $windowSeconds, ?strin
         ], 429);
     }
     http_response_code(429);
-    header('Retry-After: ' . $windowSeconds);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'Too Many Requests';
     exit;
@@ -140,6 +151,7 @@ function rate_limit_defaults(): array
         'subscribe'    => [5, 3600],
         'forgot'       => [5, 900],
         'register'     => [8, 3600],
+        'login'        => [30, 300],  // 30 محاولة دخول / 5 دقائق لكل IP
         'panel_search' => [40, 60],
     ];
 }

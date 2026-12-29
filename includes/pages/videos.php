@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/videos.php
  *  Description : صفحة مكتبة الفيديو
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,6 +20,7 @@ $user = require_panel(PANEL);
 $uid = (int)$user['id'];
 $canPublish = can('video.publish');
 $albums = db_all('SELECT id, name FROM video_albums ORDER BY sort_order, id DESC');
+$hasExternalUrlCol = (int)setting('schema_version', '1') >= 17 || schema_col_exists('videos', 'external_url');
 
 $action = panel_post_action();
 if ($action !== '') {
@@ -64,10 +65,10 @@ if ($action !== '') {
         }
         $err = '';
         $data = [
-            'title' => $title,
-            'album_id' => $aid ?: null,
+            'title'       => $title,
+            'album_id'    => $aid ?: null,
             'description' => mb_substr(post_str('description'), 0, 3000) ?: null,
-            'duration' => preg_match('/^\d{1,2}(:\d{2}){1,2}$/', post_str('duration')) ? post_str('duration') : null,
+            'duration'    => preg_match('/^\d{1,2}(:\d{2}){1,2}$/', post_str('duration')) ? post_str('duration') : null,
         ];
         $newFiles = [];
         $oldFiles = []; // تُحذف بعد نجاح الحفظ فقط كي لا يضيع الملف إن فشلت خطوة لاحقة
@@ -76,16 +77,34 @@ if ($action !== '') {
                 throw new RuntimeException('عنوان الفيديو مطلوب.');
             }
             if ($mode === 'url') {
-                $parsed = parse_video_url(post_str('url'));
+                $rawUrl = post_str('url');
+                $allowDirect = isset($_POST['direct_url']);
+                $parsed = parse_video_url($rawUrl, $allowDirect);
                 if (!$parsed) {
-                    if ($v && $v['source'] !== 'file' && post_str('url') === '') {
-                        $parsed = [$v['source'], $v['external_id']];
+                    if ($v && $v['source'] !== 'file' && $rawUrl === '') {
+                        if ($v['source'] === 'url') {
+                            $parsed = ['url', (string)($v['external_url'] ?? '')];
+                        } else {
+                            $parsed = [$v['source'], (string)$v['external_id']];
+                        }
                     } else {
-                        throw new RuntimeException('رابط الفيديو غير صالح. المدعوم: يوتيوب، فيميو، وديلي موشن.');
+                        throw new RuntimeException('رابط الفيديو غير صالح. المدعوم: يوتيوب، فيميو، ديلي موشن، Streamable، Google Drive، OK.ru، VK، أو رابط فيديو مباشر على سيرفر (mp4 / webm / ogv).');
                     }
                 }
-                $data['source'] = $parsed[0];
-                $data['external_id'] = $parsed[1];
+                if ($parsed[0] === 'url') {
+                    if (!$hasExternalUrlCol) {
+                        throw new RuntimeException('قاعدة البيانات بحاجة للترقية لدعم روابط الفيديو المباشرة. أعد تحميل الصفحة.');
+                    }
+                    $data['source'] = 'url';
+                    $data['external_url'] = $parsed[1];
+                    $data['external_id'] = null;
+                } else {
+                    $data['source'] = $parsed[0];
+                    $data['external_id'] = $parsed[1];
+                    if ($hasExternalUrlCol) {
+                        $data['external_url'] = null;
+                    }
+                }
                 if ($v && $v['source'] === 'file') {
                     $oldFiles[] = $v['file_path'];
                 }
@@ -101,6 +120,9 @@ if ($action !== '') {
                     $data['source'] = 'file';
                     $data['file_path'] = $r['path'];
                     $data['external_id'] = null;
+                    if ($hasExternalUrlCol) {
+                        $data['external_url'] = null;
+                    }
                 } elseif (!($v && $v['source'] === 'file')) {
                     throw new RuntimeException('اختر ملف فيديو للرفع.');
                 }
@@ -184,15 +206,31 @@ $rows = db_all('SELECT v.*, u.name AS uname, a.name AS album_name FROM videos v 
 
 $mode = $edit && $edit['source'] === 'file' ? 'file' : 'url';
 $curUrl = '';
-if ($edit && $edit['source'] === 'youtube') {
-    $curUrl = 'https://www.youtube.com/watch?v=' . $edit['external_id'];
-} elseif ($edit && $edit['source'] === 'vimeo') {
-    $curUrl = 'https://vimeo.com/' . $edit['external_id'];
-} elseif ($edit && $edit['source'] === 'dailymotion') {
-    $curUrl = 'https://www.dailymotion.com/video/' . $edit['external_id'];
+if ($edit) {
+    $curUrl = match ($edit['source']) {
+        'youtube'     => 'https://www.youtube.com/watch?v=' . $edit['external_id'],
+        'vimeo'       => 'https://vimeo.com/' . $edit['external_id'],
+        'dailymotion' => 'https://www.dailymotion.com/video/' . $edit['external_id'],
+        'streamable'  => 'https://streamable.com/' . $edit['external_id'],
+        'gdrive'      => 'https://drive.google.com/file/d/' . $edit['external_id'] . '/view',
+        'okru'        => 'https://ok.ru/video/' . $edit['external_id'],
+        'vk'          => 'https://vk.com/video' . $edit['external_id'],
+        'url'         => (string)($edit['external_url'] ?? ''),
+        default       => '',
+    };
 }
 
-$srcLabel = ['file' => 'ملف مرفوع', 'youtube' => 'يوتيوب', 'vimeo' => 'فيميو', 'dailymotion' => 'ديلي موشن'];
+$srcLabel = [
+    'file'        => 'ملف مرفوع',
+    'url'         => 'رابط سيرفر مباشر',
+    'youtube'     => 'يوتيوب',
+    'vimeo'       => 'فيميو',
+    'dailymotion' => 'ديلي موشن',
+    'streamable'  => 'Streamable',
+    'gdrive'      => 'Google Drive',
+    'okru'        => 'OK.ru',
+    'vk'          => 'VK',
+];
 
 panel_begin('مكتبة الفيديو', 'videos');
 ?>
@@ -213,12 +251,14 @@ panel_begin('مكتبة الفيديو', 'videos');
       <div class="span-2">
         <label class="lbl">مصدر الفيديو</label>
         <div class="seg">
-          <label><input type="radio" name="mode" value="url" <?= $mode === 'url' ? 'checked' : '' ?>><span><?= icon('youtube', 17) ?> يوتيوب / فيميو / ديلي موشن</span></label>
+          <label><input type="radio" name="mode" value="url" <?= $mode === 'url' ? 'checked' : '' ?>><span><?= icon('link', 17) ?> رابط خارجي (يوتيوب / ديلي موشن / فيميو / سيرفر مباشر)</span></label>
           <label><input type="radio" name="mode" value="file" <?= $mode === 'file' ? 'checked' : '' ?>><span><?= icon('upload', 17) ?> رفع ملف</span></label>
         </div>
       </div>
       <div class="span-2" data-mode="url">
-        <input class="in" dir="ltr" name="url" value="<?= e($curUrl) ?>" placeholder="https://www.youtube.com/watch?v=... أو https://www.dailymotion.com/video/...">
+        <input class="in" dir="ltr" name="url" value="<?= e($curUrl) ?>" maxlength="500" placeholder="https://www.dailymotion.com/video/... أو https://example.com/video.mp4">
+        <p class="hint">المدعوم: يوتيوب، ديلي موشن (dailymotion / dai.ly)، فيميو، Streamable، Google Drive، OK.ru، VK، أو رابط مباشر لملف فيديو (<bdi dir="ltr">.mp4 / .webm / .ogv / .m4v / .mov</bdi>).</p>
+        <label class="chk"><input type="checkbox" name="direct_url" value="1" <?= ($edit['source'] ?? '') === 'url' ? 'checked' : '' ?>><span>معاملة الرابط كملف فيديو مباشر على سيرفر (حتى لو لم ينتهِ بامتداد <bdi dir="ltr">.mp4</bdi>)</span></label>
       </div>
       <div class="span-2" data-mode="file" hidden>
         <input class="in" type="file" name="video" accept="video/mp4,video/webm,video/ogg">

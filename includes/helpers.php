@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
- *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق)
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق، أمان البروكسي)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -24,12 +24,36 @@ function cfg(string $key, $default = null)
     return $c[$key] ?? $default;
 }
 
+/** هل الطلب وارد عبر بروكسي عكسي موثوق (مدرج في trusted_proxies أو loopback محلي)؟ */
+function is_trusted_proxy_request(): bool
+{
+    $remote = substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+    if ($remote === '127.0.0.1' || $remote === '::1') {
+        return true;
+    }
+    $trusted = (array)cfg('trusted_proxies', []);
+    if (!$trusted) {
+        return false;
+    }
+    foreach ($trusted as $range) {
+        if (ip_in_cidr($remote, (string)$range)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function is_https(): bool
 {
     if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
-        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')) === 'on'
         || ((string)($_SERVER['SERVER_PORT'] ?? '') === '443')) {
+        return true;
+    }
+    if (!is_trusted_proxy_request()) {
+        return false;
+    }
+    if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')) === 'on') {
         return true;
     }
     $cfv = (string)($_SERVER['HTTP_CF_VISITOR'] ?? '');

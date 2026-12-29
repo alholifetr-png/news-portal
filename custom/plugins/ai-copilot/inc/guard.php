@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/guard.php
  *  Description : المراقب الذكي للتعليقات (فلترة محلية + AI) والتكرار وصحة النماذج والنظام
- *  Version     : 2.6.0 (Hooks API 1)
+ *  Version     : 2.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

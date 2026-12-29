@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,7 +41,10 @@ if ($id) {
 
 $canPublish = can('news.publish');
 $cats = all_categories();
-$videos = db_all('SELECT id, title, status FROM videos ORDER BY id DESC LIMIT 300');
+$hasVideoUrlCol = (int)setting('schema_version', '1') >= 17 || schema_col_exists('videos', 'external_url');
+$videos = db_all(
+    'SELECT id, title, status, source, external_id, file_path, thumb_path' . ($hasVideoUrlCol ? ', external_url' : '') . ' FROM videos ORDER BY id DESC LIMIT 300'
+);
 $albums = db_all('SELECT id, name FROM albums ORDER BY sort_order, id DESC LIMIT 200');
 $audioList = db_all('SELECT id, title, status FROM audios ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id DESC LIMIT 300', [(int)($news['audio_id'] ?? 0)]);
 $audioAlbums = db_all('SELECT id, name FROM audio_albums ORDER BY sort_order, id DESC LIMIT 200');
@@ -50,21 +53,21 @@ $errors = [];
 $existingTags = $id ? implode('، ', array_column(news_tags($id), 'name')) : '';
 
 $f = [
-    'title' => $news['title'] ?? '',
-    'summary' => $news['summary'] ?? '',
-    'body' => $news['body'] ?? '',
-    'category_id' => (int)($news['category_id'] ?? 0),
-    'cover_id' => (int)($news['cover_id'] ?? 0),
-    'slug' => (string)($news['slug'] ?? ''),
-    'video_id' => (int)($news['video_id'] ?? 0),
-    'album_id' => (int)($news['album_id'] ?? 0),
-    'audio_id' => (int)($news['audio_id'] ?? 0),
+    'title'          => $news['title'] ?? '',
+    'summary'        => $news['summary'] ?? '',
+    'body'           => $news['body'] ?? '',
+    'category_id'    => (int)($news['category_id'] ?? 0),
+    'cover_id'       => (int)($news['cover_id'] ?? 0),
+    'slug'           => (string)($news['slug'] ?? ''),
+    'video_id'       => (int)($news['video_id'] ?? 0),
+    'album_id'       => (int)($news['album_id'] ?? 0),
+    'audio_id'       => (int)($news['audio_id'] ?? 0),
     'audio_album_id' => (int)($news['audio_album_id'] ?? 0),
-    'tags' => $existingTags,
-    'source' => $news['source'] ?? '',
-    'is_featured' => (int)($news['is_featured'] ?? 0),
-    'is_breaking' => (int)($news['is_breaking'] ?? 0),
-    'published_at' => !empty($news['published_at']) ? date('Y-m-d\TH:i', strtotime((string)$news['published_at'])) : '',
+    'tags'           => $existingTags,
+    'source'         => $news['source'] ?? '',
+    'is_featured'    => (int)($news['is_featured'] ?? 0),
+    'is_breaking'    => (int)($news['is_breaking'] ?? 0),
+    'published_at'   => !empty($news['published_at']) ? date('Y-m-d\TH:i', strtotime((string)$news['published_at'])) : '',
 ];
 
 if (is_post()) {
@@ -77,10 +80,10 @@ if (is_post()) {
         if ($rev) {
             save_news_revision($news, $uid);
             db_update('news', [
-                'title' => $rev['title'],
-                'slug' => slugify((string)$rev['title']),
-                'summary' => $rev['summary'],
-                'body' => $rev['body'],
+                'title'      => $rev['title'],
+                'slug'       => slugify((string)$rev['title']),
+                'summary'    => $rev['summary'],
+                'body'       => $rev['body'],
                 'updated_at' => now(),
             ], 'id = ?', [$id]);
             log_activity('news.update', 'news', $id, 'استعادة نسخة سابقة: ' . $rev['title']);
@@ -110,7 +113,7 @@ if (is_post()) {
     if ($f['title'] === '' || mb_strlen($f['title']) < 5) {
         $errors[] = 'عنوان الخبر مطلوب (5 أحرف على الأقل).';
     }
-    if (plain_text($f['body']) === '' && !preg_match('/<(img|iframe)/i', $f['body'])) {
+    if (plain_text($f['body']) === '' && !preg_match('/<(img|iframe|video)/i', $f['body'])) {
         $errors[] = 'نص الخبر فارغ.';
     }
     if ($f['category_id'] && !category_by_id($f['category_id'])) {
@@ -170,12 +173,21 @@ if (is_post()) {
         }
 
         $data = [
-            'title' => $f['title'], 'slug' => slugify($f['slug'] !== '' ? $f['slug'] : $f['title']), 'summary' => $f['summary'] ?: null, 'body' => $f['body'],
-            'category_id' => $f['category_id'] ?: null, 'cover_id' => $f['cover_id'] ?: null,
-            'video_id' => $f['video_id'] ?: null, 'album_id' => $f['album_id'] ?: null,
-            'audio_id' => $f['audio_id'] ?: null, 'audio_album_id' => $f['audio_album_id'] ?: null,
-            'source' => $f['source'] ?: null, 'status' => $status, 'published_at' => $pubAt, 'reject_note' => $note,
-            'updated_at' => now(),
+            'title'          => $f['title'],
+            'slug'           => slugify($f['slug'] !== '' ? $f['slug'] : $f['title']),
+            'summary'        => $f['summary'] ?: null,
+            'body'           => $f['body'],
+            'category_id'    => $f['category_id'] ?: null,
+            'cover_id'       => $f['cover_id'] ?: null,
+            'video_id'       => $f['video_id'] ?: null,
+            'album_id'       => $f['album_id'] ?: null,
+            'audio_id'       => $f['audio_id'] ?: null,
+            'audio_album_id' => $f['audio_album_id'] ?: null,
+            'source'         => $f['source'] ?: null,
+            'status'         => $status,
+            'published_at'   => $pubAt,
+            'reject_note'    => $note,
+            'updated_at'     => now(),
         ];
         if ($hasScheduledCol) {
             $data['scheduled_at'] = $status === 'scheduled' ? $pubAt : null;
@@ -237,8 +249,21 @@ $curStatus = $news ? news_display_status($news) : 'draft';
 $isPendingForEditor = $news && $news['status'] === 'pending' && $canPublish;
 $revisions = $news ? news_revisions($id) : [];
 
+$videoEmbedMap = [];
+foreach ($videos as $v) {
+    $eh = video_embed_html($v);
+    if ($eh !== '') {
+        $videoEmbedMap[(int)$v['id']] = [
+            't' => (string)$v['title'],
+            's' => $v['status'] !== 'published' ? 'غير منشور' : '',
+            'h' => $eh,
+        ];
+    }
+}
+
 panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' : 'news_new');
 ?>
+<style>.ed-area video{width:100%;max-width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:block;margin:10px 0}</style>
 <?php foreach ($errors as $er): ?><div class="flash flash-error"><?= icon('alert', 18) ?><span><?= e($er) ?></span></div><?php endforeach; ?>
 
 <?php if ($news && $news['status'] === 'draft' && $news['reject_note']): ?>
@@ -403,6 +428,42 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   </aside>
 </form>
 
+<dialog class="modal" id="video-insert-modal" aria-labelledby="vi-title" onclick="if(event.target===this)this.close()">
+  <div class="modal-body">
+    <div class="modal-head">
+      <h3 id="vi-title"><?= icon('video', 18) ?> إدراج فيديو في الخبر</h3>
+      <button type="button" class="ib" onclick="this.closest('dialog').close()" aria-label="إغلاق"><?= icon('close', 18) ?></button>
+    </div>
+
+    <label class="lbl" for="vi-url">1) لصق أي رابط فيديو <small>(مكتبة الفيديو / سيرفر مباشر / ديلي موشن / يوتيوب / فيميو / جوجل درايف / Streamable)</small></label>
+    <input class="in" id="vi-url" type="url" dir="ltr" placeholder="https://example.com/video.mp4 أو dailymotion.com/video/... أو video.php?id=...">
+    <label class="chk"><input type="checkbox" id="vi-direct" value="1"><span>معاملة الرابط كملف فيديو مباشر على سيرفر (حتى بدون امتداد <bdi dir="ltr">.mp4</bdi>)</span></label>
+    <p class="hint" id="vi-err" style="color:var(--red)" hidden></p>
+    <div class="btn-row" style="margin-top:10px">
+      <button type="button" class="btn btn-primary" id="vi-url-go"><?= icon('check', 16) ?> إدراج الرابط</button>
+    </div>
+
+    <?php if ($videoEmbedMap): ?>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <label class="lbl" for="vi-lib-q">2) أو اختر فيديو من مكتبة الفيديو بالموقع</label>
+    <input class="in" id="vi-lib-q" type="search" placeholder="ابحث باسم الفيديو في المكتبة..." style="margin-bottom:8px">
+    <select class="in" id="vi-lib">
+      <option value="">— اختر فيديو من المكتبة —</option>
+      <?php foreach ($videoEmbedMap as $vid => $vm): ?>
+        <option value="<?= (int)$vid ?>"><?= e(str_limit($vm['t'], 75)) ?><?= $vm['s'] !== '' ? ' (' . e($vm['s']) . ')' : '' ?></option>
+      <?php endforeach; ?>
+    </select>
+    <div class="btn-row" style="margin-top:10px">
+      <button type="button" class="btn btn-soft" id="vi-lib-go"><?= icon('video', 16) ?> إدراج من المكتبة</button>
+    </div>
+    <?php endif; ?>
+
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">إلغاء</button>
+    </div>
+  </div>
+</dialog>
+
 <?php foreach ($revisions as $rev): ?>
 <form method="post" id="rev-form-<?= (int)$rev['id'] ?>" hidden>
   <?= csrf_field() ?><input type="hidden" name="action" value="restore_rev"><input type="hidden" name="rev_id" value="<?= (int)$rev['id'] ?>">
@@ -428,8 +489,253 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   var banner=document.getElementById('autosave-banner'), status=document.getElementById('autosave-status');
   if(!form||!title||!body)return;
   if(location.search.indexOf('saved=1')!==-1){try{localStorage.removeItem(key);}catch(e){}}
-  var getBody=function(){var ed=form.querySelector('.ed-area');return ed?ed.innerHTML:body.value;};
-  var setBody=function(v){body.value=v;var ed=form.querySelector('.ed-area');if(ed)ed.innerHTML=v;};
+
+  /* ---------- مزامنة ثنائية الاتجاه بين textarea#body والمحرر المرئي .ed-area ---------- */
+  var syncingBody=false, fromEdInput=false;
+  var taDesc=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
+  var inDesc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  var getEd=function(){return form.querySelector('.ed-area');};
+
+  var getBody=function(){
+    var ed=getEd();
+    if(ed){
+      var raw=taDesc?taDesc.get.call(body):body.value;
+      return ed.innerHTML||raw;
+    }
+    return taDesc?taDesc.get.call(body):body.value;
+  };
+  var setBody=function(v){
+    v=(v==null)?'':String(v);
+    if(syncingBody)return;
+    syncingBody=true;
+    try{
+      if(taDesc&&taDesc.set){taDesc.set.call(body,v);}else{body.value=v;}
+      var ed=getEd();
+      if(ed&&ed.innerHTML!==v&&document.activeElement!==ed){
+        ed.innerHTML=v;
+      }
+      var dc=document.getElementById('dirty-chip');
+      if(dc)dc.hidden=false;
+      form.dispatchEvent(new Event('input',{bubbles:true}));
+    }finally{
+      syncingBody=false;
+    }
+  };
+
+  if(taDesc&&taDesc.configurable){
+    Object.defineProperty(body,'value',{
+      configurable:true,
+      get:function(){return taDesc.get.call(body);},
+      set:function(v){
+        v=(v==null)?'':String(v);
+        taDesc.set.call(body,v);
+        if(syncingBody||fromEdInput)return;
+        var ed=getEd();
+        if(ed&&document.activeElement!==ed&&ed.innerHTML!==v){
+          syncingBody=true;
+          try{ed.innerHTML=v;}finally{syncingBody=false;}
+          var dc=document.getElementById('dirty-chip');
+          if(dc)dc.hidden=false;
+          form.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      }
+    });
+  }
+  body.addEventListener('change',function(){
+    if(syncingBody||fromEdInput)return;
+    var ed=getEd(), v=taDesc?taDesc.get.call(body):body.value;
+    if(ed&&document.activeElement!==ed&&ed.innerHTML!==v){
+      syncingBody=true;
+      try{ed.innerHTML=v;}finally{syncingBody=false;}
+    }
+  });
+
+  function bindVisualEditor(){
+    var ed=getEd();
+    if(!ed||ed.dataset.npBound==='1')return false;
+    ed.dataset.npBound='1';
+    ed.addEventListener('input',function(){
+      fromEdInput=true;
+      if(typeof queueMicrotask==='function'){queueMicrotask(function(){fromEdInput=false;});}
+      else{setTimeout(function(){fromEdInput=false;},0);}
+    },true);
+    var mo=new MutationObserver(function(){
+      if(syncingBody||fromEdInput)return;
+      var cur=ed.innerHTML;
+      var raw=taDesc?taDesc.get.call(body):body.value;
+      if(cur!==raw){
+        syncingBody=true;
+        try{
+          if(taDesc&&taDesc.set){taDesc.set.call(body,cur);}else{body.value=cur;}
+        }finally{syncingBody=false;}
+        var dc=document.getElementById('dirty-chip');
+        if(dc)dc.hidden=false;
+      }
+    });
+    mo.observe(ed,{childList:true,subtree:true,characterData:true});
+    return true;
+  }
+  if(!bindVisualEditor()){
+    var edPoll=setInterval(function(){if(bindVisualEditor())clearInterval(edPoll);},100);
+    document.addEventListener('DOMContentLoaded',function(){bindVisualEditor();});
+  }
+
+  /* ---------- إدراج أي رابط فيديو (مكتبة الفيديو / سيرفر / ديلي موشن / يوتيوب / فيميو...) ---------- */
+  var videoMap = <?= json_for_script($videoEmbedMap) ?>;
+  var viModal = document.getElementById('video-insert-modal');
+  var viUrlIn = document.getElementById('vi-url');
+  var viDirect = document.getElementById('vi-direct');
+  var viErr = document.getElementById('vi-err');
+  var viLibSel = document.getElementById('vi-lib');
+  var viLibQ = document.getElementById('vi-lib-q');
+  var savedRange = null;
+
+  function escAttr(s){
+    return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function buildVideoEmbedFromUrl(raw, forceDirect){
+    var u = String(raw || '').trim();
+    if(!u || /[\s"'<>]/.test(u)) return {err:'الرابط يحتوي على أحرف أو مسافات غير صالحة.'};
+
+    // 1) رابط من مكتبة الفيديو بالموقع (video.php?id=X أو /video/X)
+    var lm = u.match(/(?:video\.php\?[^#]*\bid=|\/video\/)(\d+)/i);
+    if(lm && videoMap && videoMap[lm[1]]){
+      return {html: videoMap[lm[1]].h};
+    }
+
+    // 2) يوتيوب
+    var m = u.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    if(m) return {html:'<iframe src="https://www.youtube-nocookie.com/embed/'+escAttr(m[1])+'?rel=0" loading="lazy" allowfullscreen></iframe>'};
+
+    // 3) فيميو
+    m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+    if(m) return {html:'<iframe src="https://player.vimeo.com/video/'+escAttr(m[1])+'" loading="lazy" allowfullscreen></iframe>'};
+
+    // 4) ديلي موشن (بجميع صيغه)
+    m = u.match(/(?:dailymotion\.com\/(?:embed\/)?video\/|dai\.ly\/)([A-Za-z0-9]+)/i)
+        || u.match(/dailymotion\.com\/player(?:\.html)?\?(?:[^#]*&)?video=([A-Za-z0-9]+)/i);
+    if(m) return {html:'<iframe src="https://www.dailymotion.com/embed/video/'+escAttr(m[1])+'" loading="lazy" allowfullscreen></iframe>'};
+
+    // 5) Streamable
+    m = u.match(/streamable\.com\/(?:e\/)?([A-Za-z0-9]+)/i);
+    if(m) return {html:'<iframe src="https://streamable.com/e/'+escAttr(m[1])+'" loading="lazy" allowfullscreen></iframe>'};
+
+    // 6) Google Drive
+    m = u.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+    if(m) return {html:'<iframe src="https://drive.google.com/file/d/'+escAttr(m[1])+'/preview" loading="lazy" allowfullscreen></iframe>'};
+
+    // 7) OK.ru / VK
+    m = u.match(/ok\.ru\/video(?:embed)?\/(\d+)/i);
+    if(m) return {html:'<iframe src="https://ok.ru/videoembed/'+escAttr(m[1])+'" loading="lazy" allowfullscreen></iframe>'};
+    m = u.match(/vk\.com\/video(-?\d+)_(\d+)/i);
+    if(m) return {html:'<iframe src="https://vk.com/video_ext.php?oid='+escAttr(m[1])+'&amp;id='+escAttr(m[2])+'" loading="lazy" allowfullscreen></iframe>'};
+
+    // 8) رابط فيديو مباشر على سيرفر (http/https أو مسار /uploads/...)
+    var isHttp = /^https?:\/\/[^\s/?#]+/i.test(u);
+    var isLocal = /^\/(?!\/)[^\s?#]+/.test(u);
+    if(isHttp || isLocal){
+      var pathOnly = u.split('#')[0].split('?')[0];
+      if(/\.(mp4|webm|ogv|ogg|m4v|mov)$/i.test(pathOnly) || (forceDirect && isHttp) || (isLocal && /^\/.*uploads\//i.test(pathOnly))){
+        return {html:'<video controls="controls" preload="metadata" playsinline="playsinline"><source src="'+escAttr(u)+'"></video>'};
+      }
+      return {err:'إذا كان هذا رابط فيديو مباشر بدون امتداد (.mp4)، فعّل خيار «معاملة الرابط كملف فيديو مباشر على سيرفر».'};
+    }
+    return {err:'أدخل رابطاً يبدأ بـ https:// أو http:// أو مساراً داخلياً يبدأ بـ /.'};
+  }
+
+  function insertVideoHtml(html){
+    var ed = getEd();
+    if(!ed){
+      setBody(getBody() + '\n<p>' + html + '</p>');
+      return;
+    }
+    ed.focus();
+    var sel = window.getSelection();
+    if(savedRange && ed.contains(savedRange.commonAncestorContainer)){
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    }
+    var wrap = document.createElement('p');
+    wrap.innerHTML = html;
+    var after = document.createElement('p');
+    after.innerHTML = '<br>';
+    if(sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)){
+      var range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(after);
+      range.insertNode(wrap);
+      range.setStartAfter(after);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      ed.appendChild(wrap);
+      ed.appendChild(after);
+    }
+    setBody(ed.innerHTML);
+  }
+
+  document.addEventListener('click', function(e){
+    var btn = e.target && e.target.closest ? e.target.closest('.ed-bar button') : null;
+    if(!btn || !viModal) return;
+    var cmd = (btn.dataset.cmd || btn.dataset.action || '').toLowerCase();
+    var txt = (btn.textContent || '').trim();
+    if(cmd === 'video' || txt === 'فيديو'){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var ed = getEd();
+      var sel = window.getSelection();
+      savedRange = (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer))
+        ? sel.getRangeAt(0).cloneRange() : null;
+      if(viErr) viErr.hidden = true;
+      if(viUrlIn) viUrlIn.value = '';
+      if(viDirect) viDirect.checked = false;
+      viModal.showModal();
+      if(viUrlIn) viUrlIn.focus();
+    }
+  }, true);
+
+  if(viModal){
+    var goUrl = document.getElementById('vi-url-go');
+    if(goUrl){
+      goUrl.addEventListener('click', function(){
+        var r = buildVideoEmbedFromUrl(viUrlIn ? viUrlIn.value : '', !!(viDirect && viDirect.checked));
+        if(r.err){
+          if(viErr){ viErr.textContent = r.err; viErr.hidden = false; }
+          return;
+        }
+        insertVideoHtml(r.html);
+        viModal.close();
+      });
+    }
+    if(viUrlIn){
+      viUrlIn.addEventListener('keydown', function(e){
+        if(e.key === 'Enter'){ e.preventDefault(); goUrl && goUrl.click(); }
+      });
+    }
+    var goLib = document.getElementById('vi-lib-go');
+    if(goLib && viLibSel){
+      goLib.addEventListener('click', function(){
+        var vid = viLibSel.value;
+        if(!vid || !videoMap[vid]){
+          if(viErr){ viErr.textContent = 'اختر فيديو من المكتبة أولاً.'; viErr.hidden = false; }
+          return;
+        }
+        insertVideoHtml(videoMap[vid].h);
+        viModal.close();
+      });
+    }
+    if(viLibQ && viLibSel){
+      var allOpts = [].slice.call(viLibSel.options).slice(1);
+      viLibQ.addEventListener('input', function(){
+        var q = viLibQ.value.trim().toLowerCase();
+        allOpts.forEach(function(opt){
+          opt.hidden = q !== '' && opt.textContent.toLowerCase().indexOf(q) === -1;
+        });
+      });
+    }
+  }
+
   try{
     var raw=localStorage.getItem(key);
     if(raw){
@@ -456,7 +762,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
     }catch(e){}
   },15000);
 
-  /* ---------- الكلمات المفتاحية (وسوم) ---------- */
+  /* ---------- الكلمات المفتاحية (وسوم) + مزامنة التغييرات البرمجية ---------- */
   var MAX_TAGS = 12;
   var tagsHidden = document.getElementById('tags');
   var tagsChips = document.getElementById('tags-chips');
@@ -465,6 +771,7 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   var tagsAuto = document.getElementById('tags-auto');
   var tagsClear = document.getElementById('tags-clear');
   var tagsList = [];
+  var syncingTags = false;
 
   var STOP = {
     'في':1,'من':1,'على':1,'إلى':1,'الى':1,'عن':1,'مع':1,'هذا':1,'هذه':1,'ذلك':1,'تلك':1,'التي':1,'الذي':1,'الذين':1,
@@ -483,8 +790,14 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   function parseRaw(raw){
     return (raw || '').split(/[,،]+/).map(normTag).filter(function(x){ return x.length >= 2; });
   }
+  function writeTagsHidden(v){
+    syncingTags = true;
+    try{
+      if(inDesc&&inDesc.set){inDesc.set.call(tagsHidden, v);}else{tagsHidden.value = v;}
+    }finally{syncingTags = false;}
+  }
   function syncHidden(){
-    tagsHidden.value = tagsList.join('، ');
+    writeTagsHidden(tagsList.join('، '));
   }
   function renderChips(){
     tagsChips.innerHTML = '';
@@ -520,6 +833,15 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
   function addMany(arr){
     arr.forEach(function(t){ addTag(t, true); });
   }
+  function setTagsRaw(raw){
+    tagsList = [];
+    parseRaw(raw).forEach(function(t){
+      if(tagsList.length < MAX_TAGS && tagsList.every(function(x){return x.toLowerCase()!==t.toLowerCase();})){
+        tagsList.push(t);
+      }
+    });
+    renderChips();
+  }
   function extractKeywords(){
     var plain = function(html){
       var d = document.createElement('div');
@@ -541,7 +863,29 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
     }).slice(0, MAX_TAGS);
   }
 
-  parseRaw(tagsHidden.value).forEach(function(t){ addTag(t, true); });
+  parseRaw(inDesc?inDesc.get.call(tagsHidden):tagsHidden.value).forEach(function(t){ addTag(t, true); });
+  if(tagsHidden&&inDesc&&inDesc.configurable){
+    Object.defineProperty(tagsHidden,'value',{
+      configurable:true,
+      get:function(){return inDesc.get.call(tagsHidden);},
+      set:function(v){
+        if(syncingTags){inDesc.set.call(tagsHidden, v);return;}
+        setTagsRaw(String(v||''));
+      }
+    });
+  }
+
+  window.__npEditor = {
+    getBody: getBody,
+    setBody: setBody,
+    setTags: setTagsRaw,
+    syncNow: function(){
+      var ed = getEd();
+      if(!ed) return;
+      var bv = taDesc?taDesc.get.call(body):body.value;
+      if(ed.innerHTML !== bv){ setBody(bv); }
+    }
+  };
 
   if(tagsInput){
     tagsInput.addEventListener('keydown', function(e){
@@ -584,8 +928,11 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
 
   /* مزامنة المحرر المرئي والوسوم قبل أي إرسال للنموذج */
   form.addEventListener('submit', function(){
-    var ed = form.querySelector('.ed-area');
-    if(ed && body) body.value = ed.innerHTML;
+    var ed = getEd();
+    if(ed && body){
+      var html = ed.innerHTML;
+      if(taDesc&&taDesc.set){taDesc.set.call(body, html);}else{body.value = html;}
+    }
     if(tagsInput && tagsInput.value.trim()) addTag(tagsInput.value);
     syncHidden();
     try{localStorage.removeItem(key);}catch(e){}

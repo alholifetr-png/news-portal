@@ -4,11 +4,12 @@
  * --------------------------------------------------------------
  *  File        : assets/css/panel.css
  *  Description : أنماط لوحات التحكم
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
+
 /* ============================================================
    لوحات التحكم — الهوية البصرية + وضع ليلي اختياري
    ============================================================ */
@@ -232,7 +233,7 @@ textarea.in{resize:vertical;line-height:1.8}.in-sm{padding:6px 11px;width:auto}.
 .ed-area{min-height:400px;padding:22px 24px;font-size:17px;line-height:2;outline:0;overflow-wrap:anywhere;color:var(--ink)}.ed-area:empty::before{content:attr(data-ph);color:var(--muted)}
 .ed-area h2{font-size:23px;border-inline-start:5px solid var(--gold);padding-inline-start:12px;margin:1em 0 .5em}.ed-area h3{font-size:19px;color:var(--g-600);margin:1em 0 .4em}[data-theme="dark"] .ed-area h3{color:#7bd8a8}
 .ed-area blockquote{margin:1em 0;padding:12px 18px;background:var(--g-50);border-inline-start:5px solid var(--g-600);border-radius:10px 0 0 10px;font-weight:600}
-.ed-area img{max-width:100%;height:auto;border-radius:10px}.ed-area a{color:var(--g-500);text-decoration:underline}.ed-area ul{list-style:disc;padding-inline-start:26px}.ed-area ol{padding-inline-start:26px}.ed-area iframe{width:100%;aspect-ratio:16/9;border:0}
+.ed-area img{max-width:100%;height:auto;border-radius:10px}.ed-area a{color:var(--g-500);text-decoration:underline}.ed-area ul{list-style:disc;padding-inline-start:26px}.ed-area ol{padding-inline-start:26px}.ed-area iframe,.ed-area video{width:100%;max-width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}
 
 .dropzone{border:2px dashed #abcbb9;border-radius:16px;background:radial-gradient(500px 180px at 50% 0,rgba(0,104,56,.06),transparent),linear-gradient(180deg,#f9fcfa,#eef7f2);text-align:center;padding:38px 20px;color:var(--g-700);cursor:pointer;transition:all .22s var(--ease);display:flex;flex-direction:column;align-items:center;gap:7px}
 [data-theme="dark"] .dropzone{background:radial-gradient(500px 180px at 50% 0,rgba(9,138,76,.14),transparent),linear-gradient(180deg,#0c2118,#081711);border-color:rgba(9,138,76,.45);color:#9ce0be}

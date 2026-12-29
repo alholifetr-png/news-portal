@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess.dist
 # Description : نسخة قواعد الاستضافة الحديثة (للمقارنة مع .htaccess)
-# Version     : 2.1.1 (Hooks API 1)
+# Version     : 2.1.2 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -18,7 +18,7 @@ DirectoryIndex index.php
   RewriteRule ^(includes|database|cache|docs|tools)(/|$) - [F,L]
   RewriteRule ^custom/.*\.(php[0-9]?|phtml|phar|inc|sql|log|json|md|txt)$ - [F,L,NC]
   RewriteRule ^custom/(.*/)?DISABLE_PLUGINS$ - [F,L]
-  RewriteRule ^uploads/.*\.(php[0-9]?|phtml|phar)$ - [F,L,NC]
+  RewriteRule ^uploads/.*\.(php[0-9]?|phtml|phar|phps|pht|s?html?|xhtml|js|cgi|pl|py)$ - [F,L,NC]
   RewriteRule \.(sql|sqlite|sqlite-wal|sqlite-shm|log|bak|old|orig|swp|ini|sh|dist)$ - [F,L,NC]
   RewriteRule (^|/)\.(?!well-known/) - [F,L]
   # robots.txt ديناميكي

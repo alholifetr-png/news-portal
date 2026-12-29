@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/site.css
  *  Description : أنماط الموقع العام
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -531,7 +531,7 @@ html[data-theme="dark"] .theme-ic-moon{display:none}
   font-size:52px;line-height:1;color:var(--gold);opacity:.45;font-family:Georgia,serif;
 }
 .article-body img{border-radius:12px;margin-inline:auto;height:auto;box-shadow:var(--shadow)}
-.article-body iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}
+.article-body iframe,.article-body video{width:100%;max-width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;display:block}
 .article-body ul{list-style:disc;padding-inline-start:26px}.article-body ol{padding-inline-start:26px}
 .article-body table{border-collapse:collapse;width:100%;font-size:15.5px;border-radius:10px;overflow-x:auto;display:block;border:1px solid var(--line)}
 .article-body th{background:var(--g-50);color:var(--ink);font-weight:700}

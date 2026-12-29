@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings/members.php
  *  Description : إعدادات: الأعضاء
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -29,6 +29,19 @@ if (!defined('PANEL')) { http_response_code(404); exit; }
       <div><label class="lbl">منفذ SMTP <small>(587 لـ TLS أو 465 لـ SSL)</small></label><input class="in" dir="ltr" type="number" name="smtp_port" value="<?= e($S('smtp_port') ?: '587') ?>"></div>
       <div><label class="lbl">مستخدم SMTP</label><input class="in" dir="ltr" name="smtp_user" value="<?= e($S('smtp_user')) ?>" autocomplete="off"></div>
       <div><label class="lbl">كلمة مرور SMTP <?= $S('smtp_pass') !== '' ? '<small>(محفوظة — اتركها فارغة للإبقاء عليها)</small>' : '' ?></label><input class="in" dir="ltr" type="password" name="smtp_pass" autocomplete="new-password"></div>
+    </div>
+  </section>
+
+  <section class="panel-card" id="av-scanner" data-stab="members"<?= $stHide('members') ?>>
+    <div class="card-head"><h3>فحص الصور والفيديو والصوتيات من الفيروسات والبرامج الخبيثة</h3></div>
+    <div class="form-grid">
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="av_deep_scan" value="1" <?= $S('av_deep_scan') !== '0' ? 'checked' : '' ?>><span><strong>الفحص العميق التلقائي للمحتوى (موصى به دائماً)</strong> <small>(يتحقق من البصمة الثنائية الفعلية للحاوية ويمسح كامل الملف لاكتشاف حقن PHP/JS وملفات Polyglot والتنفيذية)</small></span></label></div>
+      <div class="chk-col span-2"><label class="chk"><input type="checkbox" name="av_clamav_enabled" value="1" <?= $S('av_clamav_enabled') === '1' ? 'checked' : '' ?>><span><strong>تفعيل محرك مكافحة الفيروسات ClamAV</strong> <small>(يفحص كل صورة وفيديو وملف صوتي عبر clamd أو clamscan قبل حفظه)</small></span></label></div>
+      <div><label class="lbl">مقبس clamd أو عنوان TCP <small>(مثال: <code dir="ltr">/var/run/clamav/clamd.ctl</code> أو <code dir="ltr">127.0.0.1:3310</code>)</small></label><input class="in" dir="ltr" name="av_clamav_socket" value="<?= e($S('av_clamav_socket') ?: '/var/run/clamav/clamd.ctl') ?>" placeholder="/var/run/clamav/clamd.ctl"></div>
+      <div class="chk-col"><label class="chk"><input type="checkbox" name="av_fail_closed" value="1" <?= $S('av_fail_closed') === '1' ? 'checked' : '' ?>><span><strong>منع الرفع عند تعذر الوصول إلى ClamAV</strong> <small>(عند التعطيل يستمر الفحص العميق المدمج فقط إن تعطل clamd)</small></span></label></div>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn-soft" type="submit" form="av-test-form"><?= icon('shield', 17) ?> اختبار اتصال ClamAV الآن</button>
     </div>
   </section>
 

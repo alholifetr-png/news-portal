@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/audio.php
- *  Description : دوال مكتبة الصوتيات: الرفع والاستعلامات والمشغّل
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Description : دوال مكتبة الصوتيات: الرفع والفحص الأمني والاستعلامات والمشغّل
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -33,7 +33,8 @@ function save_uploaded_audio(array $f): array
         throw new RuntimeException('حجم الملف الصوتي يتجاوز الحد المسموح (' . format_bytes($max) . ').');
     }
     $tmp = (string)$f['tmp_name'];
-    $ext = strtolower((string)pathinfo((string)($f['name'] ?? ''), PATHINFO_EXTENSION));
+    $origName = (string)($f['name'] ?? '');
+    $ext = strtolower((string)pathinfo($origName, PATHINFO_EXTENSION));
     $types = [
         'mp3' => ['audio/mpeg', ['audio/mpeg', 'audio/mp3']],
         'm4a' => ['audio/mp4', ['audio/mp4', 'audio/x-m4a', 'video/mp4']],
@@ -50,11 +51,17 @@ function save_uploaded_audio(array $f): array
     // بعض ملفات MP3 يصنّفها finfo كبيانات عامة: نتحقق من ترويستها يدوياً
     if (!$ok && $ext === 'mp3' && $mime === 'application/octet-stream') {
         $head = (string)file_get_contents($tmp, false, null, 0, 3);
-        $ok = $head === 'ID3' || (strlen($head) >= 2 && $head[0] === "\xFF" && (ord($head[1]) & 0xE0) === 0xE0);
+        $ok = $head === 'ID3' || (strlen($head) >= 2 && $head[0] === "\xFF" && (ord($head[1]) & 0xE0) === 0xE0 && (ord($head[1]) & 0x06) !== 0);
     }
     if (!$ok) {
         throw new RuntimeException('محتوى الملف لا يطابق صيغة صوتية مدعومة.');
     }
+
+    // فحص أمني شامل للملف الصوتي (البصمة الثنائية + حقن الشيفرات + ClamAV)
+    if (function_exists('scan_uploaded_media')) {
+        scan_uploaded_media($tmp, 'audio', $types[$ext][0], $origName);
+    }
+
     $sub = 'audio/' . date('Y') . '/' . date('m');
     ensure_dir(uploads_dir() . '/' . $sub);
     $rel = $sub . '/' . random_name() . '.' . $ext;
@@ -72,10 +79,10 @@ function save_uploaded_audio(array $f): array
 function parse_audio_url(string $url): ?array
 {
     $url = trim($url);
-    if ($url === '' || mb_strlen($url) > 500 || preg_match('/[\s"\'<>]/', $url) || !preg_match('~^https?://~i', $url)) {
+    if ($url === '' || mb_strlen($url) > 500 || preg_match('/[\x00-\x20\x7f"\'<>]/', $url) || !preg_match('~^https?://~i', $url)) {
         return null;
     }
-    if (preg_match('~^https?://(www\.|m\.|on\.)?soundcloud\.com/[^/?#]+/[^?#]+~i', $url)) {
+    if (preg_match('~^https://(www\.|m\.|on\.)?soundcloud\.com/[^/?#]+/[^?#]+~i', $url)) {
         return ['soundcloud', $url];
     }
     if (preg_match('~\.(mp3|m4a|aac|ogg|oga|wav)$~i', (string)parse_url($url, PHP_URL_PATH))) {

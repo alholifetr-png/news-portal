@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -87,6 +87,14 @@ function db_val(string $sql, array $params = [])
     return $r === false ? null : $r;
 }
 
+function db_safe_ident(string $name): string
+{
+    if (!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
+        throw new InvalidArgumentException('Invalid SQL identifier.');
+    }
+    return $name;
+}
+
 function cache_flush_for_table(string $table): void
 {
     if (function_exists('cache_flush') && in_array($table, ['news', 'categories', 'media', 'albums', 'videos', 'video_albums', 'audios', 'audio_albums', 'settings', 'tags', 'news_tags', 'users'], true)) {
@@ -96,7 +104,9 @@ function cache_flush_for_table(string $table): void
 
 function db_insert(string $table, array $data): int
 {
-    $cols = implode(', ', array_keys($data));
+    $table = db_safe_ident($table);
+    $colsArr = array_map('db_safe_ident', array_keys($data));
+    $cols = implode(', ', $colsArr);
     $ph = implode(', ', array_fill(0, count($data), '?'));
     dbq("INSERT INTO {$table} ({$cols}) VALUES ({$ph})", array_values($data));
     $id = (int)db()->lastInsertId();
@@ -107,7 +117,8 @@ function db_insert(string $table, array $data): int
 
 function db_update(string $table, array $data, string $where, array $params = []): int
 {
-    $set = implode(', ', array_map(fn($c) => "{$c} = ?", array_keys($data)));
+    $table = db_safe_ident($table);
+    $set = implode(', ', array_map(fn($c) => db_safe_ident((string)$c) . ' = ?', array_keys($data)));
     $n = dbq("UPDATE {$table} SET {$set} WHERE {$where}", array_merge(array_values($data), $params))->rowCount();
     cache_flush_for_table($table);
     do_action('db_updated', $table, $data, $where, $params);
@@ -116,6 +127,7 @@ function db_update(string $table, array $data, string $where, array $params = []
 
 function db_delete(string $table, string $where, array $params = []): int
 {
+    $table = db_safe_ident($table);
     $n = dbq("DELETE FROM {$table} WHERE {$where}", $params)->rowCount();
     cache_flush_for_table($table);
     do_action('db_deleted', $table, $where, $params);
@@ -192,6 +204,10 @@ function settings_defaults(): array
         'max_image_mb'               => '8',
         'max_video_mb'               => '200',
         'max_audio_mb'               => '50',
+        'av_deep_scan'               => '1',
+        'av_clamav_enabled'          => '0',
+        'av_clamav_socket'           => '/var/run/clamav/clamd.ctl',
+        'av_fail_closed'             => '0',
         'demo_ids'                   => '',
         'ads_enabled'                => '0',
         'ad_header'                  => '',

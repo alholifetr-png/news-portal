@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : includes/upload.php
- *  Description : رفع الصور والفيديو ومعالجتها
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Description : رفع الصور والفيديو ومعالجتها وفحصها أمنياً
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -90,17 +90,18 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
     if (!isset($types[$mime])) {
         throw new RuntimeException('نوع الملف غير مدعوم. الصيغ المسموحة: JPG, PNG, WEBP, GIF.');
     }
+
+    // فحص أمني شامل: البصمة الثنائية + كامل الملف + ClamAV
+    if (function_exists('scan_uploaded_media')) {
+        scan_uploaded_media($tmp, 'image', $mime, $originalName);
+    }
+
     $info = @getimagesize($tmp);
     if (!$info || $info[0] < 1 || $info[1] < 1) {
         throw new RuntimeException('الملف ليس صورة صالحة.');
     }
     if ($info[0] * $info[1] > 40000000) {
         throw new RuntimeException('أبعاد الصورة كبيرة جداً.');
-    }
-    // رفض الملفات متعددة المحتوى (polyglot) التي قد تحوي كوداً
-    $probe = (string)@file_get_contents($tmp, false, null, 0, 8192);
-    if ($probe !== '' && preg_match('/<\?(?:php|=)|<script[\s>]/i', $probe)) {
-        throw new RuntimeException('محتوى الملف غير مسموح.');
     }
     if (!function_exists('imagecreatefromstring')) {
         throw new RuntimeException('إضافة GD غير مفعّلة على السيرفر.');
@@ -145,11 +146,17 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
 
     if ($ext === 'gif') {
         $full = $sub . '/' . $base . '.gif';
-        if (strncmp($raw, 'GIF8', 4) !== 0 || stripos($raw, '<?') !== false || stripos($raw, '<script') !== false) {
-            throw new RuntimeException('الملف يحتوي على محتوى غير مسموح.');
-        }
-        if (!@copy($tmp, uploads_dir() . '/' . $full)) {
-            throw new RuntimeException('تعذّر حفظ الصورة.');
+        $isAnimated = preg_match_all('/\x00\x21\xF9\x04/', $raw) > 1;
+        if ($isAnimated) {
+            if (preg_match('/\AGIF8[79]a/', $raw) !== 1 || substr(rtrim($raw, "\x00\r\n\t "), -1) !== ';') {
+                throw new RuntimeException('بنية صورة GIF غير صالحة أو تحتوي على بيانات زائدة.');
+            }
+            if (!@copy($tmp, uploads_dir() . '/' . $full)) {
+                throw new RuntimeException('تعذّر حفظ الصورة.');
+            }
+            @chmod(uploads_dir() . '/' . $full, 0644);
+        } else {
+            gd_save($img, uploads_dir() . '/' . $full, 'gif');
         }
         $storedMime = $mime;
     } elseif ($useWebp) {
@@ -205,6 +212,9 @@ function gd_save($img, string $path, string $ext, int $quality = 86): void
             imagesavealpha($img, true);
             $ok = imagepng($img, $path, 7);
             break;
+        case 'gif':
+            $ok = function_exists('imagegif') ? imagegif($img, $path) : imagepng($img, $path, 7);
+            break;
         case 'webp':
             if (function_exists('imagewebp')) {
                 imagealphablending($img, false);
@@ -230,16 +240,23 @@ function save_uploaded_video(array $f): array
     if ((int)$f['size'] > $max) {
         throw new RuntimeException('حجم الفيديو يتجاوز الحد المسموح (' . format_bytes($max) . ').');
     }
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file((string)$f['tmp_name']) ?: '';
+    $tmp = (string)$f['tmp_name'];
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '';
     $map = ['video/mp4' => 'mp4', 'video/webm' => 'webm', 'video/ogg' => 'ogv', 'application/ogg' => 'ogv'];
     if (!isset($map[$mime])) {
         throw new RuntimeException('صيغة الفيديو غير مدعومة. المسموح: MP4 و WEBM و OGG.');
     }
+
+    // فحص أمني شامل للفيديو (البصمة الثنائية + حقن الشيفرات + ClamAV)
+    if (function_exists('scan_uploaded_media')) {
+        scan_uploaded_media($tmp, 'video', $mime, (string)($f['name'] ?? ''));
+    }
+
     $sub = 'videos/' . date('Y') . '/' . date('m');
     ensure_dir(uploads_dir() . '/' . $sub);
     $rel = $sub . '/' . random_name() . '.' . $map[$mime];
     $dest = uploads_dir() . '/' . $rel;
-    $moved = is_uploaded_file((string)$f['tmp_name']) ? move_uploaded_file((string)$f['tmp_name'], $dest) : @copy((string)$f['tmp_name'], $dest);
+    $moved = is_uploaded_file($tmp) ? move_uploaded_file($tmp, $dest) : @copy($tmp, $dest);
     if (!$moved) {
         throw new RuntimeException('تعذّر حفظ الفيديو على السيرفر.');
     }
@@ -264,13 +281,20 @@ function delete_upload(?string $rel): void
     }
 }
 
-function parse_video_url(string $url): ?array
+/**
+ * تحليل روابط الفيديو: يوتيوب، فيميو، ديلي موشن، Streamable، Google Drive، OK.ru، VK،
+ * أو رابط ملف فيديو مباشر على سيرفر (MP4 / WebM / OGV / M4V / MOV).
+ */
+function parse_video_url(string $url, bool $allowAnyDirectUrl = false): ?array
 {
     $url = trim($url);
-    if (preg_match('~(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})~', $url, $m)) {
+    if ($url === '' || mb_strlen($url) > 500 || preg_match('/[\x00-\x20\x7f"\'<>]/', $url)) {
+        return null;
+    }
+    if (preg_match('~(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})~i', $url, $m)) {
         return ['youtube', $m[1]];
     }
-    if (preg_match('~vimeo\.com/(?:video/)?(\d+)~', $url, $m)) {
+    if (preg_match('~vimeo\.com/(?:video/)?(\d+)~i', $url, $m)) {
         return ['vimeo', $m[1]];
     }
     if (preg_match('~(?:dailymotion\.com/(?:embed/)?video/|dai\.ly/)([A-Za-z0-9]+)~i', $url, $m)) {
@@ -279,5 +303,31 @@ function parse_video_url(string $url): ?array
     if (preg_match('~dailymotion\.com/player(?:\.html)?\?(?:[^#]*&)?video=([A-Za-z0-9]+)~i', $url, $m)) {
         return ['dailymotion', $m[1]];
     }
+    if (preg_match('~streamable\.com/(?:e/)?([A-Za-z0-9]+)~i', $url, $m)) {
+        return ['streamable', $m[1]];
+    }
+    if (preg_match('~drive\.google\.com/file/d/([A-Za-z0-9_-]+)~i', $url, $m)) {
+        return ['gdrive', $m[1]];
+    }
+    if (preg_match('~ok\.ru/video(?:embed)?/(\d+)~i', $url, $m)) {
+        return ['okru', $m[1]];
+    }
+    if (preg_match('~vk\.com/video(-?\d+)_(\d+)~i', $url, $m)) {
+        return ['vk', $m[1] . '_' . $m[2]];
+    }
+
+    // رابط ملف فيديو مباشر على سيرفر (http/https أو مسار نسبي داخل الموقع)
+    $isHttp = preg_match('~^https?://[^\s/?#]+~i', $url) === 1;
+    $isLocal = preg_match('~^/(?!/)[^\s?#]+~', $url) === 1;
+    if ($isHttp || $isLocal) {
+        $path = (string)parse_url($url, PHP_URL_PATH);
+        if (preg_match('~\.(mp4|webm|ogv|ogg|m4v|mov)$~i', $path)) {
+            return ['url', $url];
+        }
+        if ($allowAnyDirectUrl && $isHttp) {
+            return ['url', $url];
+        }
+    }
+
     return null;
 }

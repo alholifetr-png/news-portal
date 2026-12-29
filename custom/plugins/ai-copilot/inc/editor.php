@@ -4,8 +4,8 @@
  *  News Portal | نيوز بورتال
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/editor.php
- *  Description : مساعد التحرير الذكي (مؤشر جاهزية + Vision Dropzone + تبويبات مرتبة + تبديل تلقائي)
- *  Version     : 2.6.0 (Hooks API 1)
+ *  Description : مساعد التحرير الذكي (مؤشر جاهزية + Vision Dropzone + تبويبات مرتبة + مزامنة صندوق التحرير)
+ *  Version     : 2.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -102,6 +102,12 @@ add_action('news_edit_sidebar', function ($news): void {
     echo '<div id="aic-pro-editor-tools"><div id="aic-pro-editor-out" class="aic-out" hidden></div></div>';
 
     echo '</div></details>';
+    // حارس مزامنة إضافي بعد أي نقر داخل صندوق مخرجات المساعد (زر اعتماد / تطبيق / اختيار)
+    echo '<script>(function(){var box=document.querySelector(".aic-box");if(!box)return;'
+        . 'box.addEventListener("click",function(e){if(!e.target.closest("button"))return;'
+        . 'setTimeout(function(){if(window.__npEditor&&window.__npEditor.syncNow)window.__npEditor.syncNow();},40);'
+        . 'setTimeout(function(){if(window.__npEditor&&window.__npEditor.syncNow)window.__npEditor.syncNow();},200);});'
+        . '})();</script>';
 });
 
 add_action('news_saved', function (int $newsId, array $data, $oldNews, string $act): void {
@@ -368,6 +374,9 @@ function aic_handle_editor_ajax(array $user, string $op): ?array
     $editorOps = ['compose_from_media', 'duplicate_check', 'prepublish', 'proofread', 'audit', 'rewrite', 'seo', 'social', 'structure_enhance', 'fact_check', 'internal_links', 'translate_draft'];
     if (!in_array($op, $editorOps, true)) {
         return null;
+    }
+    if (!in_array($op, ['duplicate_check', 'internal_links'], true)) {
+        aic_ai_rate_guard($uid);
     }
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();

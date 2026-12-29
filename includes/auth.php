@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -69,7 +69,7 @@ function send_security_headers(): void
     header('Content-Security-Policy: ' . $csp);
 
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
-    if (defined('PANEL') || in_array($script, ['login.php', 'register.php', 'forgot.php', 'reset.php', 'verify.php', 'account.php', 'google.php'], true)) {
+    if (defined('PANEL') || in_array($script, ['login.php', 'register.php', 'forgot.php', 'reset.php', 'verify.php', 'account.php', 'google.php', 'license.php'], true)) {
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
         header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
@@ -207,6 +207,9 @@ function safe_next_path(string $p): string
     if ($p === '' || $p[0] !== '/' || strpos($p, '//') === 0 || strpos($p, '\\') !== false || preg_match('/[\x00-\x1f\x7f]/', $p)) {
         return '';
     }
+    if (parse_url('http://local' . $p, PHP_URL_HOST) !== 'local') {
+        return '';
+    }
     return mb_substr($p, 0, 500);
 }
 
@@ -326,6 +329,7 @@ function dummy_password_verify(string $password): void
 
 function lock_key(string $k): string
 {
+    $k = mb_strtolower(trim($k));
     return mb_strlen($k) <= 60 ? $k : mb_substr($k, 0, 24) . '#' . substr(hash('sha256', $k), 0, 20);
 }
 
@@ -396,7 +400,8 @@ function activity_label(string $action): string
         'profile.update' => 'تحديث الملف الشخصي', 'settings.update' => 'تحديث الإعدادات', 'demo.delete' => 'حذف المحتوى التجريبي', 'db.backup' => 'تنزيل نسخة قاعدة البيانات',
         'member.register' => 'تسجيل عضو جديد', 'member.verify' => 'تأكيد بريد عضو',
         'comment.create' => 'إضافة تعليق', 'comment.approve' => 'قبول تعليق', 'comment.reject' => 'رفض تعليق', 'comment.delete' => 'حذف تعليق',
-'license.activate' => 'تفعيل ترخيص النظام', 'license.refresh' => 'تجديد التحقق من الترخيص',
+        'license.activate' => 'تفعيل ترخيص النظام', 'license.refresh' => 'تجديد التحقق من الترخيص',
+        'security.malware_blocked' => 'حظر ملف خبيث',
     ];
     $map = apply_filters('activity_labels', $map);
     return $map[$action] ?? $action;

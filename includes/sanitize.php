@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/sanitize.php
  *  Description : تنقية HTML بقائمة بيضاء
- *  Version     : 2.1.1 (Hooks API 1)
+ *  Version     : 2.1.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -53,10 +53,12 @@ function sanitize_children(DOMNode $parent): void
         'figure' => [], 'figcaption' => [],
         'div' => ['style'], 'span' => [],
         'iframe' => ['src', 'width', 'height', 'allowfullscreen', 'frameborder', 'title'],
+        'video' => ['src', 'controls', 'preload', 'playsinline', 'poster', 'width', 'height'],
+        'source' => ['src', 'type'],
         'table' => [], 'thead' => [], 'tbody' => [], 'tr' => [], 'th' => [], 'td' => [],
     ];
     static $drop = ['script', 'style', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'link', 'meta',
-        'svg', 'math', 'noscript', 'template', 'applet', 'base', 'frame', 'frameset', 'audio', 'video', 'source', 'canvas'];
+        'svg', 'math', 'noscript', 'template', 'applet', 'base', 'frame', 'frameset', 'audio', 'canvas'];
 
     foreach (iterator_to_array($parent->childNodes) as $child) {
         if ($child instanceof DOMText) {
@@ -132,12 +134,74 @@ function sanitize_children(DOMNode $parent): void
             }
         }
 
+        if ($tag === 'source') {
+            if (!($parent instanceof DOMElement) || strtolower($parent->tagName) !== 'video') {
+                $parent->removeChild($child);
+                continue;
+            }
+            $src = (string)preg_replace('/[\x00-\x20\x7f]+/', '', $child->getAttribute('src'));
+            if ($src === '' || !preg_match('~^(https?://|/(?!/))~i', $src)) {
+                $parent->removeChild($child);
+                continue;
+            }
+            $child->setAttribute('src', $src);
+            if ($child->hasAttribute('type')) {
+                $t = strtolower(trim($child->getAttribute('type')));
+                if (!in_array($t, ['video/mp4', 'video/webm', 'video/ogg'], true)) {
+                    $child->removeAttribute('type');
+                }
+            }
+        }
+
+        if ($tag === 'video') {
+            if ($child->hasAttribute('src')) {
+                $vsrc = (string)preg_replace('/[\x00-\x20\x7f]+/', '', $child->getAttribute('src'));
+                if ($vsrc === '' || !preg_match('~^(https?://|/(?!/))~i', $vsrc)) {
+                    $child->removeAttribute('src');
+                } else {
+                    $child->setAttribute('src', $vsrc);
+                }
+            }
+            if ($child->hasAttribute('poster')) {
+                $poster = (string)preg_replace('/[\x00-\x20\x7f]+/', '', $child->getAttribute('poster'));
+                if ($poster === '' || !preg_match('~^(https?://|/(?!/))~i', $poster)) {
+                    $child->removeAttribute('poster');
+                } else {
+                    $child->setAttribute('poster', $poster);
+                }
+            }
+            $child->setAttribute('controls', 'controls');
+            $child->setAttribute('preload', 'metadata');
+            $child->setAttribute('playsinline', 'playsinline');
+            $child->removeAttribute('width');
+            $child->removeAttribute('height');
+
+            sanitize_children($child);
+            $hasSource = false;
+            foreach ($child->childNodes as $sub) {
+                if ($sub instanceof DOMElement && strtolower($sub->tagName) === 'source') {
+                    $hasSource = true;
+                    break;
+                }
+            }
+            if (!$child->hasAttribute('src') && !$hasSource) {
+                $parent->removeChild($child);
+            }
+            continue;
+        }
+
         if ($tag === 'iframe') {
             $src = trim($child->getAttribute('src'));
             $okYoutube = preg_match('~^https://(www\.)?(youtube-nocookie\.com|youtube\.com)/embed/[A-Za-z0-9_-]{11}(\?[A-Za-z0-9_=&%.\-]*)?$~', $src);
             $okVimeo = preg_match('~^https://player\.vimeo\.com/video/\d+(\?[A-Za-z0-9_=&%.\-]*)?$~', $src);
-            $okDaily = preg_match('~^https://(www\.|geo\.)?dailymotion\.com/embed/video/[A-Za-z0-9]+(\?[A-Za-z0-9_=&%.\-]*)?$~i', $src);
-            if (!$okYoutube && !$okVimeo && !$okDaily) {
+            $okDaily = preg_match('~^https://(www\.|geo\.)?dailymotion\.com/embed/video/[A-Za-z0-9]+(\?[A-Za-z0-9_=&%.\-]*)?$~i', $src)
+                || preg_match('~^https://(www\.|geo\.)?dailymotion\.com/player(\.html)?\?([A-Za-z0-9_=&%.\-]*&)?video=[A-Za-z0-9]+(&[A-Za-z0-9_=&%.\-]*)?$~i', $src);
+            $okStreamable = preg_match('~^https://streamable\.com/e/[A-Za-z0-9]+(\?[A-Za-z0-9_=&%.\-]*)?$~i', $src);
+            $okGdrive = preg_match('~^https://drive\.google\.com/file/d/[A-Za-z0-9_-]+/preview(\?[A-Za-z0-9_=&%.\-]*)?$~i', $src);
+            $okOkru = preg_match('~^https://(www\.)?ok\.ru/videoembed/\d+(\?[A-Za-z0-9_=&%.\-]*)?$~i', $src);
+            $okVk = preg_match('~^https://vk\.com/video_ext\.php\?oid=-?\d+&id=\d+(&[A-Za-z0-9_=&%.\-]*)?$~i', $src);
+
+            if (!$okYoutube && !$okVimeo && !$okDaily && !$okStreamable && !$okGdrive && !$okOkru && !$okVk) {
                 $parent->removeChild($child);
                 continue;
             }

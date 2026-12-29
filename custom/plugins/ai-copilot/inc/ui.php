@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : custom/plugins/ai-copilot/inc/ui.php
  *  Description : واجهة المدير الذكي بنظام التبويبات ومراقب النماذج والدرج العائم وAJAX
- *  Version     : 2.6.0 (Hooks API 1)
+ *  Version     : 2.6.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -63,7 +63,7 @@ function aic_render_chat_msg_html(array $h): string
                 }
                 if ($done) {
                     $r = (array)($act['result'] ?? []);
-                    $html .= '<div class="aic-action-res">' . e((string)($r['message'] ?? ''))
+                    $html .= '<div class="aic-action-res">' . e((string)$r['message'] ?? '')
                         . (!empty($r['link']) ? ' <a href="' . e((string)$r['link']) . '">' . e((string)($r['link_label'] ?? 'فتح')) . '</a>' : '')
                         . '</div>';
                 } else {
@@ -91,14 +91,24 @@ function aic_render_chat_msg_html(array $h): string
     return $html;
 }
 
-/** Markdown مبسط وآمن: يُهرَّب النص أولاً ثم تُضاف وسوم معروفة فقط */
+/** Markdown مبسط وآمن: يُهرَّب النص أولاً ثم تُعزل الأكواد والروابط قبل تنسيق الخط العريض */
 function aic_md(string $text): string
 {
     $inline = static function (string $s): string {
         $s = htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        $tokens = [];
+        $s = (string)preg_replace_callback('/`([^`]+)`/u', static function ($m) use (&$tokens) {
+            $key = "\x01CODE" . count($tokens) . "\x02";
+            $tokens[$key] = '<code>' . $m[1] . '</code>';
+            return $key;
+        }, $s);
+        $s = (string)preg_replace_callback('~\[([^\]]+)\]\((https?://[^\s)<>"\']+)\)~u', static function ($m) use (&$tokens) {
+            $key = "\x01LINK" . count($tokens) . "\x02";
+            $tokens[$key] = '<a href="' . $m[2] . '" target="_blank" rel="noopener noreferrer nofollow">' . $m[1] . '</a>';
+            return $key;
+        }, $s);
         $s = (string)preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $s);
-        $s = (string)preg_replace('/`([^`]+)`/u', '<code>$1</code>', $s);
-        return (string)preg_replace('~\[([^\]]+)\]\((https?://[^\s)]+)\)~u', '<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$1</a>', $s);
+        return $tokens ? strtr($s, $tokens) : $s;
     };
     $out = '';
     $list = '';
@@ -306,6 +316,14 @@ function aic_format_ahli_items_for_ui(array $rows): array
     return $items;
 }
 
+/** حدّ طلبات الذكاء الاصطناعي لكل مستخدم حتى لا يستنزف حسابٌ واحد رصيد المفاتيح. */
+function aic_ai_rate_guard(int $uid): void
+{
+    if (!ai_counter_hit('aic_u' . $uid, 120, 3600)) {
+        aic_json_out(['ok' => false, 'error' => 'تجاوزت حد طلبات الذكاء الاصطناعي لهذه الساعة. حاول لاحقاً.'], 429);
+    }
+}
+
 /* ============================================================
  *  معالج طلبات AJAX للمساعد والمحرر ورادار الأهلي والتذكيرات
  * ============================================================ */
@@ -327,6 +345,10 @@ function aic_handle_panel_ajax(array $user): never
         $edRes = aic_handle_editor_ajax($user, $op);
         if ($edRes !== null) {
             aic_json_out($edRes);
+        }
+
+        if (in_array($op, ['chat', 'weekly_digest', 'ahli_brief', 'ahli_roundup', 'ahli_draft'], true)) {
+            aic_ai_rate_guard($uid);
         }
 
         switch ($op) {
@@ -532,6 +554,9 @@ function aic_handle_panel_ajax(array $user): never
                 ]);
 
             case 'ahli_clean':
+                if (!can('news.publish')) {
+                    aic_json_out(['ok' => false, 'error' => 'تنظيف الرادار للمدير والمحرر فقط.'], 403);
+                }
                 $region = in_array(post_str('region', 'all'), ['all', 'saudi', 'global', 'media'], true)
                     ? post_str('region', 'all') : 'all';
                 $q = trim(post_str('q'));
@@ -815,7 +840,9 @@ register_panel_page(AIC_SLUG, function (array $user): void {
             <div class="aic-ahli-controls">
               <input class="in in-sm" id="aic-ahli-q" type="search" placeholder="ابحث في أخبار الأهلي...">
               <button type="button" class="btn btn-soft btn-sm" id="aic-ahli-refresh">تحديث</button>
+              <?php if (can('news.publish')): ?>
               <button type="button" class="btn btn-ghost btn-sm" id="aic-ahli-clean">تنظيف</button>
+              <?php endif; ?>
               <button type="button" class="btn btn-gold btn-sm" id="aic-ahli-brief"<?= $ready ? '' : ' disabled' ?>>نشرة موجزة بالذكاء</button>
               <?php if (can('news.create')): ?>
                 <button type="button" class="btn btn-primary btn-sm" id="aic-ahli-roundup"<?= $ready ? '' : ' disabled' ?>>صياغة نشرة مجمّعة</button>
