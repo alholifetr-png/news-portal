@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق، أمان البروكسي)
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -91,6 +91,25 @@ function asset(string $path): string
     $f = APP_ROOT . '/assets/' . $path;
     $v = is_file($f) ? (string)filemtime($f) : APP_VERSION;
     return url('assets/' . $path) . '?v=' . $v;
+}
+
+/** ملفات أنماط الموقع العام بالترتيب */
+const FRONT_CSS = ['css/site.css', 'css/extras.css', 'css/comments.css', 'css/reader.css', 'css/enhance.css', 'css/mobile.css'];
+
+/** الملف المدمج المضغوط إن كان محدّثاً، وإلا الملفات الأصلية (عند تعديلها يدوياً) */
+function front_css_files(): array
+{
+    $min = APP_ROOT . '/assets/css/front.min.css';
+    if (is_file($min)) {
+        $t = (int)filemtime($min) + 300; // هامش لفروق التوقيت عند فك الحزمة
+        foreach (FRONT_CSS as $f) {
+            if ((int)@filemtime(APP_ROOT . '/assets/' . $f) > $t) {
+                return FRONT_CSS;
+            }
+        }
+        return ['css/front.min.css'];
+    }
+    return FRONT_CSS;
 }
 
 function upload_url(?string $rel): string

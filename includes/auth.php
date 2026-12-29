@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/auth.php
  *  Description : الجلسات والمصادقة والصلاحيات وCSRF وسجل النشاط
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -40,6 +40,7 @@ function start_secure_session(): void
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    session_cache_limiter(''); // ترويسات التخزين تُضبط في send_security_headers
     session_start();
     $now = time();
     if (isset($_SESSION['last_seen']) && $now - (int)$_SESSION['last_seen'] > 8 * 3600) {
@@ -73,6 +74,13 @@ function send_security_headers(): void
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
         header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+        header('X-LiteSpeed-Cache-Control: no-cache');
+    } elseif (!empty($_SESSION['uid'])) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('X-LiteSpeed-Cache-Control: no-cache');
+    } else {
+        // الزائر: بلا no-store ليعمل زر «رجوع» فوراً، ولا تخزين مشترك
+        header('Cache-Control: private, no-cache');
         header('X-LiteSpeed-Cache-Control: no-cache');
     }
     if ($https && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {

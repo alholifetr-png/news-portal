@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -169,6 +169,25 @@ function integ_hash(string $path): string
     return hash('sha256', $data);
 }
 
+function build_min_css(string $root): void
+{
+    $out = '';
+    foreach (['site', 'extras', 'comments', 'reader', 'enhance', 'mobile'] as $name) {
+        $css = (string)file_get_contents($root . '/assets/css/' . $name . '.css');
+        // حذف التعليقات والمسافات البادئة والأسطر الفارغة فقط (ضغط آمن)
+        $css = (string)preg_replace('~/\*.*?\*/~s', '', $css);
+        $out .= (string)preg_replace('~^[ \t]+|[ \t\r]+$|^\n~m', '', $css) . "\n";
+    }
+    file_put_contents($root . '/assets/css/front.min.css', $out);
+}
+
+if ($cmd === 'min') {
+    build_min_css(dirname(__DIR__));
+    hdr_stamp_all(dirname(__DIR__), true);
+    echo "Built assets/css/front.min.css\n";
+    exit(0);
+}
+
 if ($cmd === 'stamp') {
     $root = dirname(__DIR__);
     $r = hdr_stamp_all($root, true);
@@ -225,6 +244,7 @@ if ($cmd === 'build') {
         exit(1);
     }
     $root = dirname(__DIR__);
+    build_min_css($root);
     $st = hdr_stamp_all($root, true);
     if ($st['missing']) {
         fwrite(STDERR, "ملفات بلا وصف في tools/headers.map.php:\n  " . implode("\n  ", $st['missing']) . "\n");
@@ -271,4 +291,4 @@ if ($cmd === 'build') {
     exit(0);
 }
 
-echo "Commands:\n  php tools/release.php stamp   (يضع/يحدّث الترويسات التعريفية في كل الملفات)\n  php tools/release.php check   (يتحقق من الترويسات)\n  php tools/release.php build [out.zip]\n  php tools/release.php keygen\n  php tools/release.php sign <package.zip> <SECRET_KEY_BASE64>\n";
+echo "Commands:\n  php tools/release.php min     (يدمج أنماط الموقع ويضغطها)\n  php tools/release.php stamp   (يضع/يحدّث الترويسات التعريفية في كل الملفات)\n  php tools/release.php check   (يتحقق من الترويسات)\n  php tools/release.php build [out.zip]\n  php tools/release.php keygen\n  php tools/release.php sign <package.zip> <SECRET_KEY_BASE64>\n";

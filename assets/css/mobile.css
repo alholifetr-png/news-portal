@@ -1,0 +1,28 @@
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : assets/css/mobile.css
+ *  Description : تحسينات التصفح على الجوال والشريط السفلي
+ *  Version     : 2.2.3 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
+a,button,summary,label{touch-action:manipulation}
+.m-bar{display:none}
+@media (max-width:760px){
+  body.site{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+  .site input:not([type=checkbox]):not([type=radio]),.site select,.site textarea{font-size:16px}
+  .m-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;inset-inline:0;bottom:0;z-index:95;padding-bottom:env(safe-area-inset-bottom,0px);background:#011d10;border-top:2px solid var(--gold,#c8a24a)}
+  .m-bar a,.m-bar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;background:none;border:0;color:#cfe3d8;font-family:inherit;font-size:11px;font-weight:600;line-height:1.4;cursor:pointer;text-decoration:none}
+  .m-bar .is-active{color:var(--gold,#c8a24a)}
+  .to-top{inset-block-end:calc(74px + env(safe-area-inset-bottom,0px))}
+  .mini-player,.nr-toast-wrap,.nr-resume,.audio-sticky.is-stuck .audio-player{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  body.zen-mode .m-bar{display:none}
+  body.zen-mode{padding-bottom:0}
+  body.nav-lock .m-bar{display:none}
+  .topbar-date,.topbar-end [data-theme-toggle],.topbar-end a[href$="saved.php"],.topbar-end a[href$="rss.php"]{display:none}
+  .topbar-end{margin-inline-start:auto}
+}
+@media print{.m-bar{display:none!important}}

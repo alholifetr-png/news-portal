@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess
 # Description : قواعد الاستضافة: روابط جميلة وحماية الملفات الحساسة
-# Version     : 2.2.2 (Hooks API 1)
+# Version     : 2.2.3 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -38,3 +38,28 @@ DirectoryIndex index.php
   <IfModule !mod_authz_core.c>Order allow,deny
   Deny from all</IfModule>
 </FilesMatch>
+
+# ===== تسريع التحميل: الضغط وتخزين الملفات الثابتة =====
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript text/javascript application/json application/xml application/rss+xml application/manifest+json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/gif "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+<Files "sw.js">
+  <IfModule mod_expires.c>
+    ExpiresActive Off
+  </IfModule>
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+</Files>

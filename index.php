@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -44,6 +44,7 @@ $cats = array_values(array_filter(nav_categories(), fn($c) => empty($c['link_url
 $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
 
 $preload_image = !empty($heroNews[0]['cover_path']) ? upload_url($heroNews[0]['cover_path']) : '';
+$preload_srcset = !empty($heroNews[0]) ? cover_srcset($heroNews[0]) : '';
 $page_title = '';
 $nav_active = 'home';
 require ext_partial('front_header.php');

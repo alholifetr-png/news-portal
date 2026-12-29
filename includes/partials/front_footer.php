@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -83,6 +83,15 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="العودة إلى أعلى الصفحة" title="العودة للأعلى" hidden><?= icon('arrow-up', 20) ?></button>
+<nav class="m-bar" aria-label="تنقل سريع">
+  <a href="<?= e(url('')) ?>"<?= ($nav_active ?? '') === 'home' ? ' class="is-active" aria-current="page"' : '' ?>><?= icon('home', 21) ?><span>الرئيسية</span></a>
+  <button type="button" data-m-menu><?= icon('menu', 21) ?><span>الأقسام</span></button>
+  <button type="button" data-m-search><?= icon('search', 21) ?><span>بحث</span></button>
+  <a href="<?= e(url('saved.php')) ?>"><?= icon('bookmark', 21) ?><span>المحفوظات</span></a>
+  <button type="button" data-theme-toggle aria-pressed="false"><?= icon('moon', 21) ?><span>الليلي</span></button>
+</nav>
+<?php // تحميل الصفحة مسبقاً عند بدء الضغط على الرابط (المتصفحات الداعمة فقط) ?>
+<script type="speculationrules">{"prefetch":[{"eagerness":"conservative","where":{"and":[{"href_matches":<?= json_for_script(url('') . '*') ?>},{"not":{"selector_matches":"[rel~=nofollow],[target=_blank],[download],[href*=admin],[href*=api/],[href*=uploads/],[href*=login],[href*=logout],[href*=register],[href*=account],[href*=verify],[href*=reset],[href*=google],[href*=subscribe]"}}]}}]}</script>
 <script>
 (function(){
   var h=document.querySelector('.header'), t=document.getElementById('to-top'), tick=false;
@@ -97,6 +106,15 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
 })();
 </script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+<script>
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-m-menu],[data-m-search]');
+  if(!b)return;
+  if(b.hasAttribute('data-m-menu')){e.stopPropagation();var t=document.querySelector('[data-nav-toggle]');if(t)t.click();return;}
+  var i=document.querySelector('.header .search input[type="search"]');
+  if(i){window.scrollTo(0,0);i.focus();}
+});
+</script>
 <script src="<?= e(asset('js/enhance.js')) ?>" defer></script>
 <?php if (setting('live_search', '1') === '1'): ?><script src="<?= e(asset('js/livesearch.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__ai_js'])): ?><script src="<?= e(asset('js/ai.js')) ?>" defer></script><?php endif; ?>

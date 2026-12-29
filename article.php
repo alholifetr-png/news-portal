@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -71,6 +71,7 @@ $meta_desc = $n['summary'] ?: str_limit((string)$n['body'], 200);
 $meta_type = 'article';
 $meta_image = cover_url($n, 'full');
 $preload_image = $meta_image;
+$preload_srcset = cover_srcset($n);
 $meta_canonical = news_url($n);
 $nav_active = $n['category_id'] ? 'cat:' . $n['category_id'] : '';
 $shareUrl = abs_url(news_url($n));

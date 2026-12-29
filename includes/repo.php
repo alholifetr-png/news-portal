@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -336,6 +336,21 @@ function video_embed_html(array $v): string
     return '';
 }
 
+/** للجوال: يختار المتصفح النسخة المصغّرة (640) بدل الأصلية على الشاشات الصغيرة */
+const COVER_SIZES = '(max-width:760px) 213px, 900px';
+
+function cover_srcset(array $row): string
+{
+    $full = (string)($row['cover_path'] ?? '');
+    $thumb = (string)($row['cover_thumb'] ?? '');
+    $w = (int)($row['cover_w'] ?? 0);
+    if ($full === '' || $thumb === '' || $full === $thumb || $w <= 640) {
+        return '';
+    }
+    $enc = static fn(string $u): string => str_replace([' ', ','], ['%20', '%2C'], $u);
+    return $enc(upload_url($thumb)) . ' 640w, ' . $enc(upload_url($full)) . ' ' . $w . 'w';
+}
+
 function cover_img(array $row, string $size = 'thumb', string $alt = '', string $class = '', bool $eager = false): string
 {
     $rel = $size === 'full' ? ($row['cover_path'] ?? null) : ($row['cover_thumb'] ?? null);
@@ -345,7 +360,9 @@ function cover_img(array $row, string $size = 'thumb', string $alt = '', string 
             $dim = ' width="' . (int)$row['cover_w'] . '" height="' . (int)$row['cover_h'] . '"';
         }
         $load = $eager ? 'loading="eager" fetchpriority="high" decoding="sync"' : 'loading="lazy" decoding="async"';
-        return '<img class="' . e($class) . '" src="' . e(upload_url($rel)) . '" alt="' . e($alt) . '" ' . $load . $dim . '>';
+        $set = $size === 'full' ? cover_srcset($row) : '';
+        $set = $set !== '' ? ' srcset="' . e($set) . '" sizes="' . COVER_SIZES . '"' : '';
+        return '<img class="' . e($class) . '" src="' . e(upload_url($rel)) . '"' . $set . ' alt="' . e($alt) . '" ' . $load . $dim . '>';
     }
     return '<span class="ph ' . e($class) . '" aria-hidden="true"></span>';
 }

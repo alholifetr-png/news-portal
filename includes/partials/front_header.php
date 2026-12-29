@@ -5,13 +5,17 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 2.2.2 (Hooks API 1)
+ *  Version     : 2.2.3 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر المتصفح إن لم يطبّق السيرفر .htaccess (مثل OpenLiteSpeed)
 /** @var string $page_title */
+// ضغط صفحات الموقع (يتجاهله PHP إن كان الضغط غير متاح أو بدأ الإرسال)
+if (!headers_sent() && extension_loaded('zlib')) {
+    @ini_set('zlib.output_compression', '1');
+}
 $siteName = (string)setting('site_name');
 $title = isset($page_title) && $page_title !== '' ? $page_title . ' | ' . $siteName : $siteName . ' - ' . setting('site_tagline');
 $desc = $meta_desc ?? (string)setting('site_description');
@@ -63,7 +67,7 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <?php foreach ((array)($meta_tags ?? []) as $__mt): ?><meta property="article:tag" content="<?= e((string)$__mt) ?>"><?php endforeach; ?>
 <?php endif; ?>
 <?php if (!empty($meta_canonical)): ?><link rel="canonical" href="<?= e(abs_url($meta_canonical)) ?>"><?php endif; ?>
-<?php if (!empty($preload_image)): ?><link rel="preload" as="image" href="<?= e($preload_image) ?>" fetchpriority="high"><?php endif; ?>
+<?php if (!empty($preload_image)): ?><link rel="preload" as="image" href="<?= e($preload_image) ?>"<?php if (!empty($preload_srcset)): ?> imagesrcset="<?= e($preload_srcset) ?>" imagesizes="<?= COVER_SIZES ?>"<?php endif; ?> fetchpriority="high"><?php endif; ?>
 <link rel="alternate" type="application/rss+xml" title="<?= e($siteName) ?>" href="<?= e(url('rss.php')) ?>">
 <?php if (!empty($meta_rss)): ?><link rel="alternate" type="application/rss+xml" title="<?= e((string)($page_title ?? $siteName)) ?>" href="<?= e((string)$meta_rss) ?>"><?php endif; ?>
 <link rel="sitemap" type="application/xml" title="Sitemap" href="<?= e(url('sitemap.php')) ?>">
@@ -71,11 +75,8 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('css/extras.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('css/comments.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('css/reader.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('css/enhance.css')) ?>">
+<?php foreach (front_css_files() as $__css): ?><link rel="stylesheet" href="<?= e(asset($__css)) ?>">
+<?php endforeach; ?>
 <?= theme_custom_head() ?>
 <?php if (preg_match('/^[0-9a-f\-]{36}$/i', $osId)): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
