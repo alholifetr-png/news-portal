@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/newsletter.php
  *  Description : النشرة البريدية: الاشتراك المزدوج والإلغاء والإرسال على دفعات
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -127,6 +127,35 @@ function newsletter_body(array $sub): string
     return $b . "—\nلإلغاء الاشتراك: " . newsletter_link('unsub', (string)$sub['token']) . "\n";
 }
 
+function newsletter_html(array $sub): string
+{
+    $ids = array_values(array_filter(array_map('intval', explode(',', (string)setting('newsletter_news_ids', '')))));
+    $items = $ids ? db_all(news_list_sql() . " WHERE n.status = 'published' AND n.id IN (" . in_placeholders($ids) . ') ORDER BY n.published_at DESC', $ids) : [];
+    $logo = (string)setting('site_logo', '');
+    $h = '<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f4f4f5;font-family:Tahoma,Arial,sans-serif">'
+        . '<div dir="rtl" style="max-width:600px;margin:auto;background:#fff;padding:24px;text-align:right;color:#18181b">'
+        . ($logo !== '' ? '<img src="' . e(abs_url(upload_url($logo))) . '" alt="' . e((string)setting('site_name')) . '" style="max-height:60px">' : '<h1>' . e((string)setting('site_name')) . '</h1>');
+    foreach ($items as $n) {
+        $link = e(abs_url(news_url($n)));
+        $img = (string)($n['cover_thumb'] ?: $n['cover_path']);
+        $h .= '<div style="border-top:1px solid #e4e4e7;padding:16px 0">'
+            . ($img !== '' ? '<a href="' . $link . '"><img src="' . e(abs_url(upload_url($img))) . '" alt="" width="552" style="width:100%;height:auto;border-radius:8px"></a>' : '')
+            . '<h2 style="font-size:19px;margin:10px 0"><a href="' . $link . '" style="color:#18181b;text-decoration:none">' . e($n['title']) . '</a></h2>'
+            . '<p style="line-height:1.8;margin:0">' . e((string)($n['summary'] ?: str_limit(plain_text((string)$n['body']), 160))) . '</p></div>';
+    }
+    return $h . '<p style="font-size:12px;color:#71717a"><a href="' . e(newsletter_link('unsub', (string)$sub['token'])) . '">إلغاء الاشتراك</a></p></div></body></html>';
+}
+
+function newsletter_cron_key(): string
+{
+    $k = (string)setting('newsletter_cron_key', '');
+    if ($k === '') {
+        $k = bin2hex(random_bytes(24));
+        set_setting('newsletter_cron_key', $k);
+    }
+    return $k;
+}
+
 function newsletter_remaining(): int
 {
     $cid = (int)setting('newsletter_campaign', '0');
@@ -140,6 +169,11 @@ function newsletter_send_batch(): array
     if (!$cid || trusted_origin() === null) {
         return [0, 0, 0];
     }
+    // قفل يمنع إرسال Cron والضغط اليدوي في اللحظة نفسها (رسائل مكررة)
+    $lock = @fopen(APP_ROOT . '/cache/newsletter.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return [0, 0, newsletter_remaining()];
+    }
     $limit = max(5, min(100, (int)setting('newsletter_batch', '40')));
     $rows = db_all("SELECT * FROM subscribers WHERE status = 'active' AND last_campaign <> ? ORDER BY id ASC LIMIT " . $limit, [$cid]);
     $sent = $fail = 0;
@@ -147,11 +181,12 @@ function newsletter_send_batch(): array
     foreach ($rows as $r) {
         // نعلّم المشترك أولاً حتى لا تتكرر الرسالة له إن انقطع الطلب
         db_update('subscribers', ['last_campaign' => $cid], 'id = ?', [(int)$r['id']]);
-        if (send_site_email((string)$r['email'], $subject, newsletter_body($r))) {
+        if (send_site_email((string)$r['email'], $subject, newsletter_body($r), newsletter_html($r), ['List-Unsubscribe: <' . newsletter_link('unsub', (string)$r['token']) . '>'])) {
             $sent++;
         } else {
             $fail++;
         }
     }
+    fclose($lock);
     return [$sent, $fail, newsletter_remaining()];
 }

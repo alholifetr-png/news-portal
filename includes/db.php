@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -95,8 +95,12 @@ function db_safe_ident(string $name): string
     return $name;
 }
 
-function cache_flush_for_table(string $table): void
+function cache_flush_for_table(string $table, ?array $data = null): void
 {
+    // دخول الأعضاء وتسجيلهم لا يغيّر الصفحات العامة، فلا يستدعي مسح الكاش
+    if ($table === 'users' && $data !== null && !array_intersect(array_keys($data), ['name', 'avatar_path', 'job_title', 'bio', 'role', 'is_active', 'username'])) {
+        return;
+    }
     if (function_exists('cache_flush') && in_array($table, ['news', 'categories', 'media', 'albums', 'videos', 'video_albums', 'audios', 'audio_albums', 'settings', 'tags', 'news_tags', 'users'], true)) {
         cache_flush();
     }
@@ -110,7 +114,11 @@ function db_insert(string $table, array $data): int
     $ph = implode(', ', array_fill(0, count($data), '?'));
     dbq("INSERT INTO {$table} ({$cols}) VALUES ({$ph})", array_values($data));
     $id = (int)db()->lastInsertId();
-    cache_flush_for_table($table);
+    if ($table === 'media' && function_exists('cache_flush_prefix')) {
+        cache_flush_prefix('home_photos_'); // رفع صورة جديدة لا يستدعي مسح كاش الموقع كله
+    } else {
+        cache_flush_for_table($table, $data);
+    }
     do_action('db_inserted', $table, $id, $data);
     return $id;
 }
@@ -120,7 +128,7 @@ function db_update(string $table, array $data, string $where, array $params = []
     $table = db_safe_ident($table);
     $set = implode(', ', array_map(fn($c) => db_safe_ident((string)$c) . ' = ?', array_keys($data)));
     $n = dbq("UPDATE {$table} SET {$set} WHERE {$where}", array_merge(array_values($data), $params))->rowCount();
-    cache_flush_for_table($table);
+    cache_flush_for_table($table, $data);
     do_action('db_updated', $table, $data, $where, $params);
     return $n;
 }

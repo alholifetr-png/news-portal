@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/comments.php
  *  Description : التعليقات والردود على الأخبار والصور والفيديو + الموافقة
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -197,6 +197,12 @@ function comment_add(array $user, string $type, int $entityId, string $rawBody, 
         'created_at' => now(),
     ]);
     log_activity('comment.create', 'comment', $id, $type . '#' . $entityId . ($status === 'pending' ? ' (بانتظار الموافقة)' : ''));
+    if ($status === 'pending') {
+        notify_panel('comment', 'تعليق جديد بانتظار المراجعة', null, url('admin/comments.php'), null, 'admin', 'comment', $id);
+    }
+    if ($status === 'approved') {
+        comment_notify_reply($id);
+    }
     do_action('comment_created', $id, $type, $entityId, $status);
     return [true, $status === 'approved' ? 'تم نشر تعليقك.' : 'تم استلام تعليقك وسيظهر بعد موافقة المشرف.', $id, $status];
 }
@@ -219,8 +225,34 @@ function comment_set_status(int $id, string $status, int $by): bool
         return false;
     }
     db_update('comments', ['status' => $status, 'moderated_by' => $by, 'moderated_at' => now()], 'id = ?', [$id]);
+    if ($status === 'approved' && $c['status'] === 'pending') {
+        comment_notify_reply($id);
+    }
     do_action('comment_status_changed', $id, (string)$c['status'], $status);
     return true;
+}
+
+/** بريد إلى صاحب التعليق عند نشر ردّ عليه */
+function comment_notify_reply(int $id): void
+{
+    try {
+        $r = db_row('SELECT c.entity_type, c.entity_id, c.user_id, p.user_id AS to_id, u.email FROM comments c
+                     JOIN comments p ON p.id = c.reply_to JOIN users u ON u.id = p.user_id
+                     WHERE c.id = ? AND u.is_active = 1', [$id]);
+        if (!$r || (int)$r['user_id'] === (int)$r['to_id'] || !filter_var($r['email'], FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+        $link = comment_entity_url((string)$r['entity_type'], (int)$r['entity_id']);
+        if ($link === null) {
+            return;
+        }
+        if (!preg_match('~^https?://~i', $link)) {
+            $link = abs_url($link);
+        }
+        send_site_email((string)$r['email'], 'ردّ جديد على تعليقك', "نُشر ردّ جديد على تعليقك:\n" . $link);
+    } catch (Throwable $e) {
+        error_log('comment_notify_reply: ' . $e->getMessage());
+    }
 }
 
 function comment_flash(string $type, string $msg): void
@@ -285,6 +317,44 @@ function comments_load(string $type, int $id, int $viewerId, int $page, int $per
     return ['tops' => $tops, 'replies' => $replies, 'pg' => $pg];
 }
 
+/** إعجاب (يُلغى بالضغط ثانية) أو إبلاغ مرة واحدة لكل عضو */
+function comment_react(int $commentId, int $userId, string $kind): string
+{
+    $key = [$commentId, $userId, $kind];
+    $has = (int)db_val('SELECT COUNT(*) FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND kind = ?', $key) > 0;
+    if ($kind === 'like' && $has) {
+        db_delete('comment_reactions', 'comment_id = ? AND user_id = ? AND kind = ?', $key);
+        return 'أُلغي إعجابك.';
+    }
+    if (!$has) {
+        db_insert('comment_reactions', ['comment_id' => $commentId, 'user_id' => $userId, 'kind' => $kind, 'created_at' => now()]);
+        // إشعار واحد عند أول بلاغ على التعليق
+        if ($kind === 'report' && (int)db_val("SELECT COUNT(*) FROM comment_reactions WHERE comment_id = ? AND kind = 'report'", [$commentId]) === 1) {
+            notify_panel('comment', 'بلاغ إساءة على تعليق رقم ' . $commentId, null, url('admin/comments.php'), null, 'admin', 'comment', $commentId);
+        }
+    }
+    return $kind === 'like' ? 'سُجّل إعجابك.' : 'وصل بلاغك إلى المشرفين.';
+}
+
+function comment_react_buttons(int $id, array $ctx): string
+{
+    if ((int)setting('schema_version', '1') < 20) {
+        return '';
+    }
+    $likes = (int)db_val("SELECT COUNT(*) FROM comment_reactions WHERE comment_id = ? AND kind = 'like'", [$id]);
+    if (!$ctx['user']) {
+        return $likes ? '<span class="cmt-act">إعجاب (' . $likes . ')</span>' : '';
+    }
+    $h = '';
+    foreach (['like' => 'إعجاب' . ($likes ? ' (' . $likes . ')' : ''), 'report' => 'إبلاغ'] as $kind => $label) {
+        $h .= '<form method="post" action="' . e(url('comment.php')) . '" class="inline">' . csrf_field()
+            . '<input type="hidden" name="action" value="' . $kind . '"><input type="hidden" name="comment_id" value="' . $id . '">'
+            . '<input type="hidden" name="type" value="' . e($ctx['type']) . '"><input type="hidden" name="id" value="' . (int)$ctx['id'] . '">'
+            . '<button class="cmt-act" type="submit">' . $label . '</button></form>';
+    }
+    return $h;
+}
+
 function comment_item_html(array $c, array $replies, array $ctx, bool $isReply = false): string
 {
     $id = (int)$c['id'];
@@ -313,6 +383,9 @@ function comment_item_html(array $c, array $replies, array $ctx, bool $isReply =
         $h .= '<a class="cmt-act cmt-reply" href="' . e(comments_reply_link($id, (int)($ctx['cpage'] ?? 1))) . '" data-reply="' . $id . '" data-name="' . e($name) . '" rel="nofollow">' . icon('reply', 14) . ' رد</a>';
     } elseif ($c['status'] === 'approved' && !$ctx['user']) {
         $h .= '<a class="cmt-act" href="' . e($ctx['login_url']) . '" rel="nofollow">' . icon('reply', 14) . ' سجّل دخولك للرد</a>';
+    }
+    if ($c['status'] === 'approved') {
+        $h .= comment_react_buttons($id, $ctx);
     }
     if ($ctx['user'] && can('comment.delete', $c)) {
         $h .= '<form method="post" action="' . e(url('comment.php')) . '" class="inline">' . csrf_field()
@@ -376,7 +449,7 @@ function comments_section(string $type, int $id, string $title = 'التعليق
             . '<textarea name="body" id="cmt-body" data-reply-editor rows="4" maxlength="' . (COMMENT_MAX_CHARS * 2) . '" placeholder="اكتب تعليقك هنا..." required></textarea>'
             . '<div class="cmt-form-foot"><small class="cmt-note">'
             . (comment_moderation_mode() === 'off' || can('comment.moderate') ? 'يُنشر تعليقك مباشرة.' : 'تخضع التعليقات لمراجعة المشرفين قبل ظهورها.')
-            . '</small><button class="btn btn-primary cmt-submit" type="submit">' . icon('send', 16) . ' نشر التعليق</button></div>'
+            . '</small>' . (can('comment.moderate') ? '' : turnstile_field()) . '<button class="btn btn-primary cmt-submit" type="submit">' . icon('send', 16) . ' نشر التعليق</button></div>'
             . '</form></div>';
     } else {
         $o .= '<div class="cmt-login"><div>' . icon('lock', 20) . '<span>سجّل دخولك أو أنشئ حساباً مجانياً للمشاركة بالتعليق والرد.</span></div><div class="cmt-login-btns">'

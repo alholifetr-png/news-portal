@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : database/schema.sql
 -- Description : هيكل قاعدة بيانات MySQL/MariaDB
--- Version     : 2.3.2 (Hooks API 1)
+-- Version     : 2.5.0 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — database schema (structure only, schema_version 18)
+-- News Portal — database schema (structure only, schema_version 19)
 -- لا يحتوي على أي بيانات. التنصيب عبر install/ يضيف التصنيفات الافتراضية والإعدادات والمدير الأول.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -639,3 +639,6 @@ CREATE TABLE IF NOT EXISTS `panel_notifications` (
 CREATE TABLE `audio_albums` (`id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY, `name` varchar(160) NOT NULL, `slug` varchar(180) NOT NULL, `description` text DEFAULT NULL, `cover_thumb` varchar(255) DEFAULT NULL, `sort_order` int(11) NOT NULL DEFAULT 0, `created_by` int(11) DEFAULT NULL, `created_at` datetime NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `audios` (`id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY, `title` varchar(190) NOT NULL, `description` text DEFAULT NULL, `source` varchar(20) NOT NULL DEFAULT 'file', `file_path` varchar(255) DEFAULT NULL, `external_url` varchar(500) DEFAULT NULL, `thumb_path` varchar(255) DEFAULT NULL, `duration` varchar(12) DEFAULT NULL, `status` varchar(12) NOT NULL DEFAULT 'draft', `is_featured` int(11) NOT NULL DEFAULT 0, `views` int(11) NOT NULL DEFAULT 0, `created_by` int(11) DEFAULT NULL, `created_at` datetime NOT NULL, `published_at` datetime DEFAULT NULL, `album_id` int(11) DEFAULT NULL, KEY `idx_audios_status` (`status`,`published_at`), KEY `idx_audios_album` (`album_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ALTER TABLE `news` ADD COLUMN `audio_id` int(11) DEFAULT NULL, ADD COLUMN `audio_album_id` int(11) DEFAULT NULL;
+
+CREATE TABLE pages (id int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY, slug varchar(120) NOT NULL UNIQUE, title varchar(200) NOT NULL, body text NOT NULL, created_at datetime NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE contact_messages (id int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY, name varchar(100) NOT NULL, email varchar(190) NOT NULL, subject varchar(200) NOT NULL, message text NOT NULL, created_at datetime NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

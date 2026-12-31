@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : register.php
  *  Description : إنشاء حساب عضو بالبريد الإلكتروني
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -44,6 +44,8 @@ if ($blocker === null && is_post()) {
     if (post_str('website') !== '') {
         // فخ الروبوتات (حقل مخفي): نتظاهر بالنجاح دون إنشاء شيء
         $done = 'pending';
+    } elseif (!turnstile_ok()) {
+        $error = 'تعذّر التحقق من أنك لست روبوتاً. أعد المحاولة.';
     } elseif ($started === 0 || time() - $started < 3) {
         $error = 'أعد المحاولة بعد لحظات.';
         $_SESSION['reg_t'] = time() - 3;
@@ -112,6 +114,7 @@ auth_page_begin('إنشاء حساب', 'أنشئ حسابك المجاني لل�
       <label for="password2">تأكيد كلمة المرور</label>
       <div class="field"><?= icon('lock', 18) ?><input id="password2" name="password2" type="password" dir="ltr" minlength="8" autocomplete="new-password" required></div>
       <div style="position:absolute;inset-inline-start:-9999px;height:0;overflow:hidden" aria-hidden="true"><label>لا تملأ هذا الحقل<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <?= turnstile_field() ?>
       <button class="submit" type="submit">إنشاء الحساب <?= icon('chevron-left', 18) ?></button>
       <?= google_button($next, 'التسجيل عبر جوجل') ?>
       <div class="login-links">

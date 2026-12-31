@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -80,6 +80,14 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
     </div>
   </div>
   <?php do_action('front_footer_bottom'); ?>
+  <nav class="container" style="display:flex;flex-wrap:wrap;gap:16px;padding-block:12px">
+    <?php if ((int)setting('schema_version', '1') >= 19): foreach (db_all('SELECT slug, title FROM pages ORDER BY id') as $fp): ?>
+      <a href="<?= e(url('page.php?slug=' . rawurlencode($fp['slug']))) ?>"><?= e($fp['title']) ?></a>
+    <?php endforeach; ?><a href="<?= e(url('contact.php')) ?>">اتصل بنا</a><?php endif; ?>
+    <?php foreach (custom_menu('footer_menu') as $__m): ?>
+      <a href="<?= e($__m['url']) ?>"<?= external_link_attrs($__m['url']) ?>><?= e($__m['label']) ?></a>
+    <?php endforeach; ?>
+  </nav>
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="العودة إلى أعلى الصفحة" title="العودة للأعلى" hidden><?= icon('arrow-up', 20) ?></button>
@@ -124,5 +132,14 @@ document.addEventListener('click',function(e){
 <?php if (setting('breaking_alerts', '1') === '1' && empty($GLOBALS['__no_alerts'])): ?><script>window.__breaking={url:<?= json_encode(url('api/breaking.php'), JSON_UNESCAPED_SLASHES) ?>,poll:<?= (int)setting('breaking_poll', '60') ?>};</script><script src="<?= e(asset('js/alerts.js')) ?>" defer></script><?php endif; ?>
 <?= ext_footer_html() ?>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register(<?= json_for_script(url('sw.js')) ?>).catch(function(){});});}</script>
+<script>
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('[data-ad] a[href]');
+  if (!a || !navigator.sendBeacon) return;
+  var d = new FormData();
+  d.append('slot', a.closest('[data-ad]').getAttribute('data-ad'));
+  navigator.sendBeacon(<?= json_encode(url('api/ad_click.php'), JSON_HEX_TAG) ?>, d);
+}, true);
+</script>
 </body>
 </html>

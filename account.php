@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : account.php
  *  Description : حساب العضو: بياناته وكلمة المرور وتعليقاته
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -26,6 +26,35 @@ $uid = (int)$user['id'];
 if (is_post()) {
     csrf_guard();
     $action = post_str('action');
+    if ($action === 'export') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="my-data.json"');
+        header('Cache-Control: no-store');
+        echo json_encode([
+            'account' => db_row('SELECT name, email, created_at, last_login_at FROM users WHERE id = ?', [$uid]),
+            'comments' => db_all('SELECT entity_type, entity_id, body, status, ip, created_at FROM comments WHERE user_id = ? ORDER BY id', [$uid]),
+        ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        exit;
+    }
+    if ($action === 'delete_account') {
+        $row = db_row('SELECT email, password_hash FROM users WHERE id = ?', [$uid]);
+        if (login_locked('pw_' . $uid) || !$row || !password_verify((string)($_POST['current'] ?? ''), (string)$row['password_hash'])) {
+            record_failed_login('pw_' . $uid);
+            flash('error', 'تعذّر الحذف: كلمة المرور غير صحيحة أو المحاولات كثيرة.');
+            redirect('account.php');
+        }
+        db_delete('subscribers', 'email = ?', [$row['email']]);
+        db_delete('password_resets', 'user_id = ?', [$uid]);
+        db_update('comments', ['ip' => null], 'user_id = ?', [$uid]);
+        // إخفاء الهوية بدل حذف السجل حتى لا تنكسر سلاسل الردود
+        db_update('users', [
+            'name' => 'حساب محذوف', 'username' => 'deleted_' . $uid, 'email' => 'deleted_' . $uid . '@invalid.invalid',
+            'password_hash' => hash_password(bin2hex(random_bytes(24))), 'is_active' => 0,
+            'google_id' => null, 'avatar_path' => null, 'bio' => null, 'job_title' => null,
+        ], 'id = ?', [$uid]);
+        logout_user();
+        redirect('');
+    }
     if ($action === 'info') {
         $name = mb_substr(post_str('name'), 0, 60);
         if (mb_strlen($name) < 2) {
@@ -75,6 +104,19 @@ require ext_partial('front_header.php');
   </div>
 </div>
 <div class="container page-pad acct">
+    <details>
+      <summary>حذف حسابي نهائياً</summary>
+      <form method="post">
+        <?= csrf_field() ?><input type="hidden" name="action" value="delete_account">
+        <p>تبقى تعليقاتك باسم «حساب محذوف». لا يمكن التراجع. (إن سجّلت بحساب Google فأنشئ كلمة مرور أولاً عبر «نسيت كلمة المرور».)</p>
+        <input type="password" name="current" placeholder="كلمة المرور" required>
+        <button type="submit" class="btn">تأكيد الحذف</button>
+      </form>
+    </details>
+    <form method="post">
+      <?= csrf_field() ?><input type="hidden" name="action" value="export">
+      <button type="submit" class="btn">تنزيل نسخة من بياناتي (JSON)</button>
+    </form>
   <div class="acct-grid">
     <section class="acct-card">
       <h2><?= icon('user', 20) ?> بياناتي</h2>

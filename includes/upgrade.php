@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upgrade.php
  *  Description : ترقية هيكل قاعدة البيانات تلقائياً
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,7 +35,7 @@ function maybe_upgrade_schema(): void
         return;
     }
     $ver = (int)setting('schema_version', '1');
-    if ($ver >= 18) {
+    if ($ver >= 21) {
         return;
     }
     try {
@@ -296,7 +296,20 @@ function maybe_upgrade_schema(): void
             }
         }
 
-        set_setting('schema_version', '18');
+        if ($ver < 19) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS pages (id {$pk}, slug VARCHAR(120) NOT NULL UNIQUE, title VARCHAR(200) NOT NULL, body TEXT NOT NULL, created_at DATETIME NOT NULL)");
+            $pdo->exec("CREATE TABLE IF NOT EXISTS contact_messages (id {$pk}, name VARCHAR(100) NOT NULL, email VARCHAR(190) NOT NULL, subject VARCHAR(200) NOT NULL, message TEXT NOT NULL, created_at DATETIME NOT NULL)");
+        }
+
+        if ($ver < 20) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS comment_reactions (comment_id INT NOT NULL, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (comment_id, user_id, kind)){$eng}");
+        }
+
+        if ($ver < 21) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS ad_clicks (stat_date DATE NOT NULL, slot VARCHAR(30) NOT NULL, clicks INT NOT NULL DEFAULT 0, PRIMARY KEY (stat_date, slot)){$eng}");
+        }
+
+        set_setting('schema_version', '21');
     } catch (Throwable $e) {
         error_log('Schema upgrade failed: ' . $e->getMessage());
     }

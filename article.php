@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,8 +41,10 @@ if (empty($n['published_at'])) {
 }
 
 if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl|spider|slurp/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''))) {
-    dbq('UPDATE news SET views = views + 1 WHERE id = ?', [$id]);
-    track_daily_view($id);
+    if (!cfg('buffer_views', false) || !views_buffer_add($id)) {
+        dbq('UPDATE news SET views = views + 1 WHERE id = ?', [$id]);
+        track_daily_view($id);
+    }
     $_SESSION['viewed_news'][$id] = 1;
     do_action('article_viewed', $id);
     $n['views'] = (int)$n['views'] + 1;
@@ -72,6 +74,10 @@ $meta_type = 'article';
 $meta_image = cover_url($n, 'full');
 $preload_image = $meta_image;
 $preload_srcset = cover_srcset($n);
+// مع وجود AVIF لا نحمّل WebP مسبقاً حتى لا تُنزَّل الصورة مرتين
+if (!empty($n['cover_path']) && variant_srcset((string)$n['cover_path'], (int)($n['cover_w'] ?? 0), 'avif')) {
+    $preload_image = $preload_srcset = '';
+}
 $meta_canonical = news_url($n);
 $nav_active = $n['category_id'] ? 'cat:' . $n['category_id'] : '';
 $shareUrl = abs_url(news_url($n));

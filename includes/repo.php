@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -29,6 +29,7 @@ function news_list_sql(): string
 {
     return "SELECT n.id, n.title, n.slug, n.summary,
                    CASE WHEN n.summary IS NOT NULL AND n.summary <> '' THEN '' ELSE SUBSTRING(n.body, 1, 900) END AS body,
+                   (CHAR_LENGTH(n.body) - CHAR_LENGTH(REPLACE(n.body, ' ', '')) + 1) AS word_count,
                    n.category_id, n.cover_id, n.video_id, n.author_id, n.source, n.status,
                    n.is_featured, n.is_breaking, n.views, n.reject_note, n.published_at, n.created_at, n.updated_at, n.album_id,
                    c.name AS category_name, c.slug AS category_slug, c.color AS category_color,
@@ -179,6 +180,72 @@ function save_news_revision(array $news, int $userId): void
 function news_revisions(int $newsId): array
 {
     return db_all('SELECT r.*, u.name AS uname FROM news_revisions r LEFT JOIN users u ON u.id = r.user_id WHERE r.news_id = ? ORDER BY r.id DESC LIMIT 10', [$newsId]);
+}
+
+/** يسجّل المشاهدة في ملف مؤقت ويفرغها إلى القاعدة مرة كل دقيقة تقريباً */
+function views_buffer_add(int $newsId): bool
+{
+    if (!cache_ready()) {
+        return false;
+    }
+    $buf = cache_dir() . '/views.buf';
+    if (@file_put_contents($buf, date('Y-m-d') . ' ' . $newsId . "\n", FILE_APPEND | LOCK_EX) === false) {
+        return false;
+    }
+    $mark = cache_dir() . '/views.mark';
+    if (time() - (int)@filemtime($mark) >= 60) {
+        @touch($mark);
+        views_buffer_flush();
+    }
+    return true;
+}
+
+function views_buffer_flush(): void
+{
+    $buf = cache_dir() . '/views.buf';
+    $work = cache_dir() . '/views.work';
+    $lock = @fopen(cache_dir() . '/views.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return;
+    }
+    try {
+        // ملف متبقٍّ من محاولة فاشلة يُعالج أولاً
+        if (!is_file($work) && !@rename($buf, $work)) {
+            return;
+        }
+        $fh = fopen($work, 'r');
+        if (!$fh) {
+            return;
+        }
+        flock($fh, LOCK_SH); // ينتظر أي كتابة ما زالت جارية
+        $counts = [];
+        while (($line = fgets($fh)) !== false) {
+            if (preg_match('~^(\d{4}-\d\d-\d\d) (\d+)$~', trim($line), $m)) {
+                $counts[$m[1]][(int)$m[2]] = ($counts[$m[1]][(int)$m[2]] ?? 0) + 1;
+            }
+        }
+        fclose($fh);
+        $conflict = static fn(string $keys): string => db_driver() === 'sqlite'
+            ? "ON CONFLICT($keys) DO UPDATE SET views = views + " : 'ON DUPLICATE KEY UPDATE views = views + ';
+        db()->beginTransaction();
+        foreach ($counts as $date => $items) {
+            foreach ($items as $id => $c) {
+                dbq('UPDATE news SET views = views + ? WHERE id = ?', [$c, $id]);
+                dbq('INSERT INTO news_views_daily (stat_date, news_id, views) VALUES (?, ?, ?) ' . $conflict('stat_date, news_id') . (int)$c, [$date, $id, $c]);
+            }
+            $sum = array_sum($items);
+            dbq('INSERT INTO daily_stats (stat_date, views) VALUES (?, ?) ' . $conflict('stat_date') . (int)$sum, [$date, $sum]);
+        }
+        db()->commit();
+        @unlink($work);
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) {
+            db()->rollBack();
+        }
+        error_log('views_buffer_flush: ' . $e->getMessage());
+    } finally {
+        fclose($lock);
+    }
 }
 
 function track_daily_view(int $newsId = 0): void
@@ -337,7 +404,24 @@ function video_embed_html(array $v): string
 }
 
 /** للجوال: يختار المتصفح النسخة المصغّرة (640) بدل الأصلية على الشاشات الصغيرة */
-const COVER_SIZES = '(max-width:760px) 213px, 900px';
+const COVER_SIZES = '(max-width:760px) 100vw, 900px';
+
+/** srcset للنسخ الموجودة فعلاً على القرص من امتداد معيّن */
+function variant_srcset(string $rel, int $fullW, string $ext): array
+{
+    if ($rel === '' || strncmp($rel, 'r2:', 3) === 0) {
+        return [];
+    }
+    $info = pathinfo($rel);
+    $set = [];
+    foreach (array_unique([400, 800, 1200, $fullW]) as $w) {
+        $v = $info['dirname'] . '/' . $info['filename'] . '_w' . $w . '.' . $ext;
+        if ($w > 0 && $w <= $fullW && is_file(uploads_dir() . '/' . $v)) {
+            $set[$w] = str_replace([' ', ','], ['%20', '%2C'], upload_url($v)) . ' ' . $w . 'w';
+        }
+    }
+    return $set;
+}
 
 function cover_srcset(array $row): string
 {
@@ -348,7 +432,10 @@ function cover_srcset(array $row): string
         return '';
     }
     $enc = static fn(string $u): string => str_replace([' ', ','], ['%20', '%2C'], $u);
-    return $enc(upload_url($thumb)) . ' 640w, ' . $enc(upload_url($full)) . ' ' . $w . 'w';
+    $set = variant_srcset($full, $w, (string)pathinfo($full, PATHINFO_EXTENSION));
+    $set += [640 => $enc(upload_url($thumb)) . ' 640w', $w => $enc(upload_url($full)) . ' ' . $w . 'w'];
+    ksort($set);
+    return implode(', ', $set);
 }
 
 function cover_img(array $row, string $size = 'thumb', string $alt = '', string $class = '', bool $eager = false): string
@@ -362,7 +449,9 @@ function cover_img(array $row, string $size = 'thumb', string $alt = '', string 
         $load = $eager ? 'loading="eager" fetchpriority="high" decoding="sync"' : 'loading="lazy" decoding="async"';
         $set = $size === 'full' ? cover_srcset($row) : '';
         $set = $set !== '' ? ' srcset="' . e($set) . '" sizes="' . COVER_SIZES . '"' : '';
-        return '<img class="' . e($class) . '" src="' . e(upload_url($rel)) . '"' . $set . ' alt="' . e($alt) . '" ' . $load . $dim . '>';
+        $tag = '<img class="' . e($class) . '" src="' . e(upload_url($rel)) . '"' . $set . ' alt="' . e($alt) . '" ' . $load . $dim . '>';
+        $avif = $size === 'full' ? variant_srcset((string)$rel, (int)($row['cover_w'] ?? 0), 'avif') : [];
+        return $avif ? '<picture><source type="image/avif" srcset="' . e(implode(', ', $avif)) . '" sizes="' . COVER_SIZES . '">' . $tag . '</picture>' : $tag;
     }
     return '<span class="ph ' . e($class) . '" aria-hidden="true"></span>';
 }

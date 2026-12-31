@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -59,7 +59,7 @@ if ($action === 'save') {
 
     settings_begin_batch();
     try {
-        $text = ['site_name' => 120, 'site_tagline' => 160, 'site_description' => 300, 'footer_about' => 400, 'footer_text' => 200, 'contact_email' => 160];
+        $text = ['site_name' => 120, 'site_tagline' => 160, 'site_description' => 300, 'footer_about' => 400, 'header_menu' => 2000, 'footer_menu' => 2000, 'footer_text' => 200, 'contact_email' => 160];
         foreach ($text as $k => $max) {
             set_setting($k, mb_substr(post_str($k), 0, $max));
         }
@@ -250,6 +250,22 @@ if ($action === 'save') {
         foreach (array_keys($adSlots) as $ak) {
             set_setting($ak, trim((string)($_POST[$ak] ?? '')));
             set_setting($ak . '_on', isset($_POST[$ak . '_on']) ? '1' : '0');
+            foreach (['_from', '_to'] as $edge) {
+                $d = post_str($ak . $edge);
+                set_setting($ak . $edge, preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $d : '');
+            }
+        }
+
+        // ads.txt: يُكتب ملفاً في جذر الموقع، ولا نلمس ملفاً أُنشئ يدوياً ما دام الحقل فارغاً
+        $adsTxt = trim(str_replace("\r", '', (string)($_POST['ads_txt'] ?? '')));
+        $hadAdsTxt = (string)setting('ads_txt', '') !== '';
+        set_setting('ads_txt', mb_substr($adsTxt, 0, 20000));
+        if ($adsTxt !== '') {
+            if (@file_put_contents(APP_ROOT . '/ads.txt', mb_substr($adsTxt, 0, 20000) . "\n", LOCK_EX) === false) {
+                flash('error', 'تعذّرت كتابة ads.txt. تحقق من صلاحيات مجلد الموقع.');
+            }
+        } elseif ($hadAdsTxt) {
+            @unlink(APP_ROOT . '/ads.txt');
         }
 
         /* ---------- Cloudflare R2 (اختياري) ---------- */
@@ -604,6 +620,9 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
     <div class="card-head"><h3>التذييل والإشعارات</h3></div>
     <div class="form-grid">
       <div class="span-2"><label class="lbl">نبذة التذييل</label><textarea class="in" name="footer_about" rows="2" maxlength="400"><?= e($S('footer_about')) ?></textarea></div>
+      <?php foreach (['header_menu' => 'روابط إضافية في الهيدر', 'footer_menu' => 'روابط إضافية في التذييل'] as $mk => $ml): ?>
+        <div class="span-2"><label class="lbl"><?= e($ml) ?></label><textarea class="in" name="<?= e($mk) ?>" rows="3" maxlength="2000" placeholder="العنوان | https://example.com"><?= e($S($mk)) ?></textarea></div>
+      <?php endforeach; ?>
       <div><label class="lbl">نص الحقوق</label><input class="in" name="footer_text" value="<?= e($S('footer_text')) ?>" maxlength="200" placeholder="اتركه فارغاً للنص الافتراضي"></div>
       <div><label class="lbl">معرّف OneSignal للإشعارات الفورية <small>(اختياري)</small></label><input class="in" dir="ltr" name="onesignal_app_id" value="<?= e($S('onesignal_app_id')) ?>" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
     </div>
@@ -842,8 +861,20 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
           <label class="chk" style="margin:6px 0 8px"><input type="checkbox" name="<?= e($ak) ?>_on" value="1" <?= $S($ak . '_on') === '1' ? 'checked' : '' ?>><span><strong><?= e($al) ?></strong></span></label>
           <?php if (trim($S($ak)) !== ''): ?><small class="hint" style="display:block;margin:0 0 6px"><?= ($S('ads_enabled') === '1' && $S($ak . '_on') === '1') ? '✓ فعّالة وتظهر في الموقع' : '✗ لا تظهر الآن: ' . ($S('ads_enabled') !== '1' ? 'النظام العام مطفأ' : 'مفتاح هذه الخانة مطفأ') ?></small><?php endif; ?>
           <textarea class="in" dir="ltr" name="<?= e($ak) ?>" rows="2" placeholder="أدخل كود HTML / AdSense الخاص بـ <?= e($al) ?>"><?= e($S($ak)) ?></textarea>
+          <small class="hint">من <input type="date" class="in" name="<?= e($ak) ?>_from" value="<?= e($S($ak . '_from')) ?>"> إلى <input type="date" class="in" name="<?= e($ak) ?>_to" value="<?= e($S($ak . '_to')) ?>"></small>
         </div>
       <?php endforeach; ?>
+      <?php if ((int)$S('schema_version') >= 21): ?>
+        <div class="span-2"><strong>نقرات آخر 30 يوماً:</strong>
+          <?php foreach (db_all('SELECT slot, SUM(clicks) AS c FROM ad_clicks WHERE stat_date >= ? GROUP BY slot', [date('Y-m-d', strtotime('-30 day'))]) as $ac): ?>
+            <span><?= e($adSlots['ad_' . $ac['slot']] ?? $ac['slot']) ?>: <?= (int)$ac['c'] ?> ·</span>
+          <?php endforeach; ?>
+          <small class="hint">تُعدّ نقرات الروابط المباشرة فقط، لا إعلانات iframe مثل AdSense.</small></div>
+      <?php endif; ?>
+      <div class="span-2">
+        <strong>ملف ads.txt</strong>
+        <textarea class="in" dir="ltr" name="ads_txt" rows="4"><?= e($S('ads_txt')) ?></textarea>
+      </div>
     </div>
   </section>
 

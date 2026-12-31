@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -229,7 +229,7 @@ function news_card_badges(array $n): string
         $bits[] = '<span class="media-badge" title="ألبوم صور">' . icon('album', 13) . '</span>';
     }
     $textForRead = trim((string)($n['body'] ?? '')) !== '' ? (string)$n['body'] : (string)($n['summary'] ?? '');
-    $rt = reading_time($textForRead);
+    $rt = isset($n['word_count']) ? max(1, (int)ceil((int)$n['word_count'] / 180)) : reading_time($textForRead);
     if ($rt > 0) {
         $bits[] = '<span class="media-badge media-badge-rt" title="وقت القراءة">' . icon('clock', 12) . ' ' . $rt . ' د</span>';
     }
@@ -347,16 +347,41 @@ function share_buttons(string $url, string $text, string $ariaLabel = 'مشار�
     return (string)apply_filters('html_share_buttons', $h, $url, $text);
 }
 
+/** روابط مخصصة من الإعدادات، سطر لكل رابط: العنوان | الرابط */
+function custom_menu(string $setting): array
+{
+    $items = [];
+    foreach (preg_split('/\R/', (string)setting($setting, '')) as $line) {
+        [$label, $link] = array_map('trim', explode('|', $line, 2) + [1 => '']);
+        // روابط http(s) أو مسارات داخل الموقع فقط (لا javascript: ولا data:)
+        if ($label === '' || $link === '' || (!preg_match('~^https?://~i', $link) && preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $link))) {
+            continue;
+        }
+        $items[] = ['label' => $label, 'url' => preg_match('~^https?://~i', $link) ? $link : url(ltrim($link, '/'))];
+        if (count($items) >= 12) {
+            break;
+        }
+    }
+    return $items;
+}
+
 function ad_slot(string $key, string $class = ''): string
 {
     if (setting('ads_enabled') !== '1' || setting('ad_' . $key . '_on', '1') !== '1') {
+        return '';
+    }
+    // جدولة اختيارية (تاريخا البداية والنهاية شاملان)
+    $today = date('Y-m-d');
+    $from = (string)setting('ad_' . $key . '_from', '');
+    $to = (string)setting('ad_' . $key . '_to', '');
+    if (($from !== '' && $today < $from) || ($to !== '' && $today > $to)) {
         return '';
     }
     $code = trim((string)setting('ad_' . $key, ''));
     if ($code === '') {
         return '';
     }
-    return apply_filters('html_ad_slot', '<div class="ad-slot ' . e($class) . '" aria-label="إعلان">' . $code . '</div>', $key, $class);
+    return apply_filters('html_ad_slot', '<div class="ad-slot ' . e($class) . '" data-ad="' . e($key) . '" aria-label="إعلان">' . $code . '</div>', $key, $class);
 }
 
 function author_card(array $n): string

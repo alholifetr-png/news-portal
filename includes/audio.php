@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/audio.php
  *  Description : دوال مكتبة الصوتيات: الرفع والفحص الأمني والاستعلامات والمشغّل
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -21,7 +21,7 @@ function audio_url(array $a): string
 
 function audio_album_url(array $a): string
 {
-    return url('audios.php?album=' . (int)$a['id']);
+    return extra_url('audios/' . (int)$a['id'], 'audios.php?album=' . (int)$a['id']);
 }
 
 /* ---------- الرفع ---------- */

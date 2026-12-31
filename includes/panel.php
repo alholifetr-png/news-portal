@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/panel.php
  *  Description : هيكل لوحات التحكم والقائمة الجانبية
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -50,6 +50,7 @@ function panel_menu(): array
     if ($role === 'admin') {
         $updBadge = (function_exists('updater_has_available') && updater_has_available()) ? 1 : 0;
         $m[] = ['categories.php', 'categories', 'التصنيفات', 'tag', 0, 'main'];
+        $m[] = ['pages.php', 'pages', 'الصفحات والرسائل', 'mail', 0, 'main'];
         $m[] = ['users.php', 'users', 'المستخدمون', 'users', 0, 'admin'];
         if (newsletter_enabled()) {
             $m[] = ['subscribers.php', 'subscribers', 'مشتركو النشرة', 'mail', 0, 'engage'];

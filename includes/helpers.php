@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق، أمان البروكسي)
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -245,6 +245,12 @@ function redirect_self(): never
     redirect((string)($_SERVER['REQUEST_URI'] ?? url('')));
 }
 
+/** روابط جميلة للوسوم والكتّاب والصور والألبومات؛ تحتاج قواعد .htaccess الجديدة لذا لها مفتاح مستقل */
+function extra_url(string $pretty, string $plain): string
+{
+    return url(pretty_urls() && cfg('pretty_urls_extra', false) ? $pretty : $plain);
+}
+
 function pretty_urls(): bool
 {
     return (bool)cfg('pretty_urls', false);
@@ -288,7 +294,7 @@ function album_url(array $a): string
 
 function video_album_url(array $a): string
 {
-    return url('videos.php?album=' . (int)$a['id']);
+    return extra_url('videos/' . (int)$a['id'], 'videos.php?album=' . (int)$a['id']);
 }
 
 function video_url(array $v): string
@@ -299,17 +305,17 @@ function video_url(array $v): string
 
 function photo_url(array $m): string
 {
-    return url('photo.php?id=' . (int)$m['id']);
+    return extra_url('photo/' . (int)$m['id'], 'photo.php?id=' . (int)$m['id']);
 }
 
 function tag_url(array $t): string
 {
-    return url('tag.php?id=' . (int)$t['id']);
+    return extra_url('tag/' . (int)$t['id'], 'tag.php?id=' . (int)$t['id']);
 }
 
 function author_url(array $u): string
 {
-    return url('author.php?id=' . (int)$u['id']);
+    return extra_url('author/' . (int)$u['id'], 'author.php?id=' . (int)$u['id']);
 }
 
 function is_post(): bool

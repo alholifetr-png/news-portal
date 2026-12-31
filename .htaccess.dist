@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess.dist
 # Description : نسخة قواعد الاستضافة الحديثة (للمقارنة مع .htaccess)
-# Version     : 2.3.2 (Hooks API 1)
+# Version     : 2.5.0 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -29,6 +29,9 @@ DirectoryIndex index.php
   RewriteRule ^category/([0-9]+)(-.*)?$ category.php?id=$1 [L,QSA]
   RewriteRule ^gallery/([0-9]+)(-.*)?$ gallery.php?album=$1 [L,QSA]
   RewriteRule ^video/([0-9]+)$ video.php?id=$1 [L,QSA]
+  # تُفعَّل بـ 'pretty_urls_extra' => true
+  RewriteRule ^(tag|author|photo)/([0-9]+)$ $1.php?id=$2 [L,QSA]
+  RewriteRule ^(videos|audios)/([0-9]+)$ $1.php?album=$2 [L,QSA]
   RewriteRule ^p/([a-z0-9_-]+)$ ext.php?p=$1 [L,QSA]
 </IfModule>
 

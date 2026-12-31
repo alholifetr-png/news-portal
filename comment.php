@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : comment.php
  *  Description : استقبال التعليقات والردود وحذفها (POST + CSRF)
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -14,8 +14,12 @@ declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    [$lim, $win] = rate_limit_for('comment');
-    rate_limit_guard('comment', $lim, $win);
+    if (in_array($_POST['action'] ?? '', ['like', 'report'], true)) {
+        rate_limit_guard('react', 30, 600); // حدّ مستقل حتى لا يستهلك التفاعل حصة التعليقات
+    } else {
+        [$lim, $win] = rate_limit_for('comment');
+        rate_limit_guard('comment', $lim, $win);
+    }
 }
 
 if (!is_post()) {
@@ -53,7 +57,18 @@ if ($action === 'delete') {
     redirect($entityUrl . '#comments');
 }
 
+if ($action === 'like' || $action === 'report') {
+    $cid = post_int('comment_id');
+    $ok = $u && db_val("SELECT id FROM comments WHERE id = ? AND entity_type = ? AND entity_id = ? AND status = 'approved'", [$cid, $type, $id]);
+    comment_flash($ok ? 'success' : 'error', $ok ? comment_react($cid, (int)$u['id'], $action) : 'سجّل دخولك للتفاعل مع التعليقات.');
+    redirect($entityUrl . '#comments');
+}
+
 // إضافة تعليق/رد
+if ($u && !can('comment.moderate') && !turnstile_ok()) {
+    comment_flash('error', 'تعذّر التحقق من أنك لست روبوتاً. أعد المحاولة.');
+    redirect($entityUrl . '#comments');
+}
 if (!$u) {
     $next = safe_next_path((string)parse_url($entityUrl, PHP_URL_PATH));
     redirect(url('login.php' . ($next !== '' ? '?next=' . rawurlencode($next . '#comments') : '')));

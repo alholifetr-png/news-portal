@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upload.php
  *  Description : رفع الصور والفيديو ومعالجتها وفحصها أمنياً
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -184,6 +184,11 @@ function store_image_from_path(string $tmp, string $originalName = ''): array
     $full = r2_offload($full, $storedMime);
     $thumbRel = r2_offload($thumbRel);
 
+    // مقاسات وسيطة ونسخ AVIF للصور المحلية فقط (ليس GIF ولا المرفوعة إلى R2)
+    if ($ext !== 'gif' && strncmp($full, 'r2:', 3) !== 0) {
+        make_image_variants($img, $full);
+    }
+
     return [
         'path' => $full, 'thumb' => $thumbRel, 'width' => $w, 'height' => $h,
         'size' => $size, 'mime' => $storedMime, 'title' => $title,
@@ -265,6 +270,38 @@ function save_uploaded_video(array $f): array
     return ['path' => r2_offload($rel, $mime), 'size' => $size, 'mime' => $mime];
 }
 
+function make_image_variants($img, string $rel): void
+{
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $info = pathinfo($rel);
+    $base = uploads_dir() . '/' . $info['dirname'] . '/' . $info['filename'];
+    $avif = function_exists('imageavif');
+    try {
+        foreach ([400, 800, 1200, $w] as $tw) {
+            if ($tw > $w) {
+                continue;
+            }
+            $v = $tw === $w ? $img : gd_resize($img, $tw, max(1, (int)round($h * $tw / $w)), $info['extension'] !== 'jpg');
+            if ($tw !== $w) {
+                gd_save($v, $base . '_w' . $tw . '.' . $info['extension'], $info['extension'], 82);
+            }
+            if ($avif) {
+                imagepalettetotruecolor($v);
+                imagesavealpha($v, true);
+                $out = $base . '_w' . $tw . '.avif';
+                // بعض نسخ GD تنتج ملفاً فارغاً إن لم يتوفر مُرمِّز AVIF
+                if (!@imageavif($v, $out, 60, 8) || !filesize($out)) {
+                    @unlink($out);
+                    $avif = false;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('image variants: ' . $e->getMessage()); // لا نُفشل الرفع بسبب النسخ الإضافية
+    }
+}
+
 function delete_upload(?string $rel): void
 {
     if (!$rel) {
@@ -278,6 +315,10 @@ function delete_upload(?string $rel): void
     $file = realpath(uploads_dir() . '/' . $rel);
     if ($base && $file && strpos($file, $base . DIRECTORY_SEPARATOR) === 0 && is_file($file)) {
         @unlink($file);
+        $info = pathinfo($file);
+        foreach (glob($info['dirname'] . '/' . $info['filename'] . '_w*') ?: [] as $variant) {
+            @unlink($variant);
+        }
     }
 }
 

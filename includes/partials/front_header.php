@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -158,6 +158,9 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
       <a class="nav-link <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>"><?= icon('image', 17) ?> الصور</a>
       <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
       <a class="nav-link <?= $nav_active === 'audios' ? 'is-active' : '' ?>" href="<?= e(url('audios.php')) ?>"><?= icon('music', 17) ?> الصوتيات</a>
+      <?php foreach (custom_menu('header_menu') as $__m): ?>
+        <a class="nav-link" href="<?= e($__m['url']) ?>"<?= external_link_attrs($__m['url']) ?>><?= e($__m['label']) ?></a>
+      <?php endforeach; ?>
       <?php foreach (ext_front_nav_items() as $__ni): ?>
         <a class="nav-link <?= $nav_active === ('ext:' . ($__ni['key'] ?? '')) ? 'is-active' : '' ?>" href="<?= e($__ni['url']) ?>"<?= external_link_attrs($__ni['url']) ?>><?= !empty($__ni['icon']) ? icon($__ni['icon'], 16) . ' ' : '' ?><?= e($__ni['label']) ?></a>
       <?php endforeach; ?>

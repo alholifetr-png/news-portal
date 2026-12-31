@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/cache.php
  *  Description : التخزين المؤقت
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -140,9 +140,23 @@ function cache_remember(string $key, int $ttl, callable $fn)
     if ($hit !== null) {
         return $hit;
     }
-    $val = $fn();
-    cache_set($key, $val, $ttl);
-    return $val;
+    // قفل يمنع تزامن إعادة البناء عند انتهاء الكاش (Cache Stampede)
+    $lock = cache_ready() ? @fopen(cache_file($key) . '.lock', 'c') : false;
+    try {
+        if ($lock && flock($lock, LOCK_EX)) {
+            $hit = cache_get($key, $ttl);
+            if ($hit !== null) {
+                return $hit;
+            }
+        }
+        $val = $fn();
+        cache_set($key, $val, $ttl);
+        return $val;
+    } finally {
+        if ($lock) {
+            fclose($lock);
+        }
+    }
 }
 
 /** حذف مفاتيح Redis المطابقة للبادئة مع معالجة OPT_PREFIX وحلقات SCAN الفارغة */

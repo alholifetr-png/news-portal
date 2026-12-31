@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news_edit.php
  *  Description : صفحة محرر الخبر
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -139,6 +139,13 @@ if (is_post()) {
     }
     if ($act === 'publish' && !$canPublish) {
         $errors[] = 'ليست لديك صلاحية النشر.';
+    }
+
+    // منع الكتابة فوق تعديلات محرر آخر
+    $conflict = !empty($news) && empty($_POST['overwrite'])
+        && post_str('base_version') !== '' && post_str('base_version') !== (string)$news['updated_at'];
+    if ($conflict) {
+        $errors[] = 'عدّل مستخدم آخر هذا الخبر بعد فتحك له. انسخ تعديلاتك وأعد تحميل الصفحة، أو فعّل «احفظ فوق تعديلاته» ثم احفظ.';
     }
 
     $errors = (array)apply_filters('news_validate', $errors, $f, $news ?? null);
@@ -285,7 +292,9 @@ panel_begin($news ? 'تعديل الخبر' : 'خبر جديد', $news ? 'news' 
 
 <form method="post" class="editor-grid" id="news-form" novalidate>
   <?= csrf_field() ?>
+  <input type="hidden" name="base_version" value="<?= e((string)($_POST['base_version'] ?? $news['updated_at'] ?? '')) ?>">
   <div class="editor-main">
+    <?php if (!empty($conflict)): ?><label class="flash flash-error"><input type="checkbox" name="overwrite" value="1"> احفظ فوق تعديلاته</label><?php endif; ?>
     <div class="panel-card">
       <label class="lbl" for="title">عنوان الخبر</label>
       <input class="in in-title" id="title" name="title" type="text" value="<?= e($f['title']) ?>" maxlength="255" placeholder="اكتب عنواناً واضحاً وجذاباً" required>

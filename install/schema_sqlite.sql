@@ -3,11 +3,11 @@
 -- --------------------------------------------------------------
 -- File        : install/schema_sqlite.sql
 -- Description : هيكل قاعدة بيانات SQLite
--- Version     : 2.3.2 (Hooks API 1)
+-- Version     : 2.5.0 (Hooks API 1)
 -- Author      : خضر الحليفي — https://alrase.site
 -- Copyright   : © alrase.site — جميع الحقوق محفوظة
 -- ==============================================================
--- News Portal — SQLite schema (schema_version 18) — بنية فقط بدون بيانات
+-- News Portal — SQLite schema (schema_version 19) — بنية فقط بدون بيانات
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT NULL, action VARCHAR(60) NOT NULL, entity VARCHAR(40) NULL, entity_id INT NULL, details VARCHAR(500) NULL, ip VARCHAR(45) NULL, created_at DATETIME NOT NULL);
 CREATE INDEX idx_activity_created ON activity_log (created_at);
 CREATE INDEX idx_activity_user ON activity_log (user_id);
@@ -86,3 +86,6 @@ CREATE INDEX idx_audios_status ON audios (status, published_at);
 CREATE INDEX idx_audios_album ON audios (album_id);
 ALTER TABLE news ADD COLUMN audio_id INT NULL;
 ALTER TABLE news ADD COLUMN audio_album_id INT NULL;
+
+CREATE TABLE pages (id INTEGER PRIMARY KEY AUTOINCREMENT, slug varchar(120) NOT NULL UNIQUE, title varchar(200) NOT NULL, body text NOT NULL, created_at datetime NOT NULL);
+CREATE TABLE contact_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name varchar(100) NOT NULL, email varchar(190) NOT NULL, subject varchar(200) NOT NULL, message text NOT NULL, created_at datetime NOT NULL);

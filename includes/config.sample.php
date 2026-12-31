@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/config.sample.php
  *  Description : نموذج ملف الإعدادات config.php
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -36,6 +36,17 @@ return [
     // 'redis_pass'   => '',
     // 'redis_db'     => 0,
     // 'redis_prefix' => 'np:',
+
+    // للمواقع كثيفة الزيارات: تجميع المشاهدات وكتابتها كل دقيقة تقريباً
+    // 'buffer_views' => true,
+
+    // روابط جميلة إضافية (انسخ قواعد .htaccess.dist الجديدة أولاً)
+    // 'pretty_urls_extra' => true,
+
+    // تكاملات اختيارية
+    // 'turnstile_site' => '', 'turnstile_secret' => '',
+    // 'telegram_bot_token' => '', 'telegram_chat_id' => '',
+    // 'publish_webhook' => 'https://example.com/hook',
 
     // خلف بروكسي عكسي موثوق فقط (مثل Cloudflare): مدى عناوينه بصيغة CIDR (أو IP مفرد)،
     // ليُقرأ IP الزائر الحقيقي من CF-Connecting-IP/X-Forwarded-For بدل عنوان البروكسي

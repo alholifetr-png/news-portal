@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -45,6 +45,10 @@ $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
 
 $preload_image = !empty($heroNews[0]['cover_path']) ? upload_url($heroNews[0]['cover_path']) : '';
 $preload_srcset = !empty($heroNews[0]) ? cover_srcset($heroNews[0]) : '';
+// مع وجود AVIF لا نحمّل WebP مسبقاً حتى لا تُنزَّل الصورة مرتين
+if (!empty($heroNews[0]['cover_path']) && variant_srcset((string)$heroNews[0]['cover_path'], (int)($heroNews[0]['cover_w'] ?? 0), 'avif')) {
+    $preload_image = $preload_srcset = '';
+}
 $page_title = '';
 $nav_active = 'home';
 require ext_partial('front_header.php');

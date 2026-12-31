@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/mail.php
  *  Description : إرسال البريد (SMTP/mail)
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -33,7 +33,7 @@ function mail_from_address(): string
 }
 
 /** يرسل رسالة نصية. يعيد true عند النجاح. */
-function send_site_email(string $to, string $subject, string $body): bool
+function send_site_email(string $to, string $subject, string $body, ?string $html = null, array $extra = []): bool
 {
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return false;
@@ -50,6 +50,17 @@ function send_site_email(string $to, string $subject, string $body): bool
         'Date: ' . date('r'),
     ];
     $payload = chunk_split(base64_encode($body));
+    if ($html !== null) {
+        // رسالة بنسختين: نص عادي + HTML
+        $bd = 'np' . bin2hex(random_bytes(12));
+        $headers = array_values(array_filter($headers, fn($h) => stripos($h, 'Content-') !== 0));
+        $headers[] = 'Content-Type: multipart/alternative; boundary="' . $bd . '"';
+        $part = fn(string $type, string $text) => "--{$bd}\r\nContent-Type: {$type}; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text));
+        $payload = $part('text/plain', $body) . $part('text/html', $html) . "--{$bd}--\r\n";
+    }
+    foreach ($extra as $h) {
+        $headers[] = mail_clean_header($h);
+    }
 
     $host = trim((string)setting('smtp_host', ''));
     if ($host !== '') {

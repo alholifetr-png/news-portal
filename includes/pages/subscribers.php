@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/subscribers.php
  *  Description : صفحة مشتركي النشرة البريدية وإرسال الحملات
- *  Version     : 2.3.2 (Hooks API 1)
+ *  Version     : 2.5.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -100,6 +100,7 @@ panel_begin('مشتركو النشرة', 'subscribers');
     </div>
     <div class="btn-row"><button class="btn btn-soft" type="submit" data-confirm="بدء حملة جديدة سيستبدل الحملة الحالية. متابعة؟">تجهيز حملة جديدة</button></div>
   </form>
+  <p class="hint">للإرسال التلقائي أضف مهمة Cron كل 5 دقائق تستدعي هذا الرابط (سرّي):<br><code dir="ltr" style="word-break:break-all"><?= e(abs_url(url('api/cron_newsletter.php?key=' . newsletter_cron_key()))) ?></code></p>
   <?php if ($cid): ?>
     <p style="margin-top:14px">الحملة الحالية: «<?= e(setting('newsletter_subject')) ?>» — المتبقي للإرسال: <strong><?= number_format($remaining) ?></strong> مشترك.</p>
     <?php if ($remaining): ?>
