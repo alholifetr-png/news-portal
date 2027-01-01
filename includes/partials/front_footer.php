@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 2.7.1 (Hooks API 1)
+ *  Version     : 2.7.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -41,6 +41,17 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
         <?php if (module_on('audios')): ?><li><a href="<?= e(url('audios.php')) ?>">مكتبة الصوتيات</a></li><?php endif; ?>
         <li><a href="<?= e(url('rss.php')) ?>">خلاصة RSS</a></li>
         <?php do_action('front_footer_links'); ?>
+      </ul>
+    </div>
+    <div>
+      <h3>روابط مهمة</h3>
+      <ul class="footer-links">
+        <?php if ((int)setting('schema_version', '1') >= 19): foreach (cache_remember('footer_pages', 600, fn() => db_all('SELECT slug, title FROM pages ORDER BY id')) as $fp): ?>
+          <li><a href="<?= e(url('page.php?slug=' . rawurlencode($fp['slug']))) ?>"><?= e($fp['title']) ?></a></li>
+        <?php endforeach; ?><li><a href="<?= e(url('contact.php')) ?>">اتصل بنا</a></li><?php endif; ?>
+        <?php foreach (custom_menu('footer_menu') as $__m): ?>
+          <li><a href="<?= e($__m['url']) ?>"<?= external_link_attrs($__m['url']) ?>><?= e($__m['label']) ?></a></li>
+        <?php endforeach; ?>
       </ul>
     </div>
     <?php $__soc = social_links(); $__mail = trim((string)setting('contact_email')); if ($__soc || $__mail): ?>
@@ -80,14 +91,6 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
     </div>
   </div>
   <?php do_action('front_footer_bottom'); ?>
-  <nav class="container" style="display:flex;flex-wrap:wrap;gap:16px;padding-block:12px">
-    <?php if ((int)setting('schema_version', '1') >= 19): foreach (cache_remember('footer_pages', 600, fn() => db_all('SELECT slug, title FROM pages ORDER BY id')) as $fp): ?>
-      <a href="<?= e(url('page.php?slug=' . rawurlencode($fp['slug']))) ?>"><?= e($fp['title']) ?></a>
-    <?php endforeach; ?><a href="<?= e(url('contact.php')) ?>">اتصل بنا</a><?php endif; ?>
-    <?php foreach (custom_menu('footer_menu') as $__m): ?>
-      <a href="<?= e($__m['url']) ?>"<?= external_link_attrs($__m['url']) ?>><?= e($__m['label']) ?></a>
-    <?php endforeach; ?>
-  </nav>
 </footer>
 
 <button class="to-top" id="to-top" type="button" aria-label="العودة إلى أعلى الصفحة" title="العودة للأعلى" hidden><?= icon('arrow-up', 20) ?></button>

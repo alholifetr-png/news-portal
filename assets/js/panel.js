@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/js/panel.js
  *  Description : سكربت لوحات التحكم
- *  Version     : 2.7.1 (Hooks API 1)
+ *  Version     : 2.7.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -689,6 +689,31 @@
 
   /* قائمة ⋮ في جداول الأخبار */
   (function () {
+    // موضع ثابت حتى لا يقصّ الجدولُ القائمة (overflow)، وتُفتح للأعلى إن ضاق الأسفل
+    function place(menu, tog) {
+      menu.style.position = 'fixed';
+      menu.style.right = menu.style.bottom = 'auto';
+      menu.style.left = menu.style.top = '0px';
+      menu.style.maxHeight = (window.innerHeight - 16) + 'px';
+      menu.style.overflowY = 'auto';
+      var o = menu.getBoundingClientRect(), b = tog.getBoundingClientRect();
+      var x = Math.max(8, Math.min(b.left, window.innerWidth - o.width - 8));
+      var y = b.bottom + 6;
+      if (y + o.height > window.innerHeight - 8) y = Math.max(8, b.top - o.height - 6);
+      // تعويض إزاحة أي عنصر أب عليه transform
+      menu.style.left = (x - o.left) + 'px';
+      menu.style.top = (y - o.top) + 'px';
+    }
+    function closeAll(e) {
+      if (e && e.target.closest && e.target.closest('.more-dropdown')) return;
+      document.querySelectorAll('.more-dropdown:not([hidden])').forEach(function (d) {
+        d.hidden = true;
+        var t = d.parentNode.querySelector('.more-toggle');
+        if (t) t.setAttribute('aria-expanded', 'false');
+      });
+    }
+    window.addEventListener('scroll', closeAll, true);
+    window.addEventListener('resize', function () { closeAll(); });
     document.addEventListener('click', function (e) {
       var tog = e.target.closest('.more-toggle');
       document.querySelectorAll('.more-dropdown:not([hidden])').forEach(function (d) {
@@ -705,6 +730,7 @@
         var open = menu.hidden;
         menu.hidden = !open;
         tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) place(menu, tog);
       }
     });
   })();

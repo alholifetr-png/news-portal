@@ -4,7 +4,7 @@
  * --------------------------------------------------------------
  *  File        : assets/css/front.min.css
  *  Description : أنماط الموقع مدمجة ومضغوطة (مولَّد آلياً)
- *  Version     : 2.7.1 (Hooks API 1)
+ *  Version     : 2.7.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -1316,3 +1316,5 @@ body.nav-lock .m-bar{display:none}
 }
 @media print{.m-bar{display:none!important}}
 
+
+@media(min-width:961px){.footer-grid:has(>:nth-child(5)){grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr))}}

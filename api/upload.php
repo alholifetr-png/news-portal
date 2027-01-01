@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : api/upload.php
  *  Description : API رفع الصور والملفات
- *  Version     : 2.7.1 (Hooks API 1)
+ *  Version     : 2.7.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================

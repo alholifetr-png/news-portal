@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/cache.php
  *  Description : التخزين المؤقت
- *  Version     : 2.7.1 (Hooks API 1)
+ *  Version     : 2.7.2 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
