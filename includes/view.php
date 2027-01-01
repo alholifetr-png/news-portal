@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/view.php
  *  Description : مكوّنات العرض (بطاقات الأخبار، الإعلانات…)
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -353,6 +353,7 @@ function custom_menu(string $setting): array
     $items = [];
     foreach (preg_split('/\R/', (string)setting($setting, '')) as $line) {
         [$label, $link] = array_map('trim', explode('|', $line, 2) + [1 => '']);
+        $link = (string)preg_replace('/[\x00-\x20\x7F]+/', '', $link);
         // روابط http(s) أو مسارات داخل الموقع فقط (لا javascript: ولا data:)
         if ($label === '' || $link === '' || (!preg_match('~^https?://~i', $link) && preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $link))) {
             continue;

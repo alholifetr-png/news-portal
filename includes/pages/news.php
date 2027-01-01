@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/news.php
  *  Description : صفحة قائمة الأخبار
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -47,6 +47,9 @@ if ($action === 'quick') {
         save_news_revision($qn, $uid);
     }
     db_update('news', $upd, 'id = ?', [$qid]);
+    if (($upd['status'] ?? '') === 'published') {
+        announce_news($qid);
+    }
     log_activity('news.update', 'news', $qid, 'تعديل سريع: ' . $qt);
     flash('success', 'تم حفظ التعديل السريع.');
     panel_back('news.php');
@@ -194,6 +197,9 @@ if ($action !== '') {
                 $upd['scheduled_at'] = null;
             }
             db_update('news', $upd, 'id = ?', [$id]);
+            if (($upd['status'] ?? '') === 'published') {
+                announce_news($id);
+            }
             log_activity('news.publish', 'news', $id, $t);
             flash('success', 'تم نشر الخبر.');
             break;

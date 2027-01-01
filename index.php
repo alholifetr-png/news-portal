@@ -5,13 +5,18 @@
  * --------------------------------------------------------------
  *  File        : index.php
  *  Description : الصفحة الرئيسية للموقع
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+// رابط WordPress الافتراضي ?p=123
+if (isset($_GET['p']) && ctype_digit((string)$_GET['p'])) {
+    require __DIR__ . '/wp_redirect.php';
+    exit;
+}
 
 $heroNews = cache_remember('home_hero', 60, function () {
     $feat = public_news(['featured' => 1, 'limit' => 3]);
@@ -42,6 +47,13 @@ $audios = cache_remember('home_audios', 120, fn() => latest_audios(4));
 $tags = cache_remember('home_tags', 300, fn() => popular_tags(14));
 $cats = array_values(array_filter(nav_categories(), fn($c) => empty($c['link_url'])));
 $shownIds = array_merge($heroIds, array_column($latestNews, 'id'));
+
+// كتل يمكن إخفاؤها من الإعدادات
+foreach (['videos' => 'videos', 'photos' => 'photos', 'audios' => 'audios', 'tags' => 'tags'] as $block => $var) {
+    if (setting('home_block_' . $block, '1') === '0') {
+        $$var = [];
+    }
+}
 
 $preload_image = !empty($heroNews[0]['cover_path']) ? upload_url($heroNews[0]['cover_path']) : '';
 $preload_srcset = !empty($heroNews[0]) ? cover_srcset($heroNews[0]) : '';

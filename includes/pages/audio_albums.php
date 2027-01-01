@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/audio_albums.php
  *  Description : صفحة الألبومات الصوتية
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -125,7 +125,7 @@ panel_begin('الألبومات الصوتية', 'audio_albums');
       <?php endforeach; ?>
     </div>
     <?php else: ?>
-      <div class="panel-card"><div class="empty-p"><?= icon('music', 44) ?><p>لا توجد ألبومات فيديو بعد.</p></div></div>
+      <div class="panel-card"><div class="empty-p"><?= icon('music', 44) ?><p>لا توجد ألبومات صوتية بعد.</p></div></div>
     <?php endif; ?>
   </section>
 </div>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : install/index.php
  *  Description : المثبّت التلقائي (احذفه بعد التنصيب)
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -62,7 +62,7 @@ $done = false;
 function install_tables(): array
 {
     return ['activity_log', 'albums', 'categories', 'comments', 'daily_stats', 'email_verifications', 'login_attempts', 'login_codes', 'media', 'news',
-        'news_revisions', 'news_tags', 'news_views_daily', 'panel_notifications', 'password_resets', 'settings', 'subscribers', 'tags', 'users', 'videos', 'video_albums', 'audios', 'audio_albums', 'pages', 'contact_messages'];
+        'news_revisions', 'news_tags', 'news_views_daily', 'panel_notifications', 'password_resets', 'settings', 'subscribers', 'tags', 'users', 'videos', 'video_albums', 'audios', 'audio_albums', 'pages', 'contact_messages', 'comment_reactions', 'ad_clicks', 'wp_redirects'];
 }
 
 function install_run_sql(PDO $pdo, string $sql, bool $tolerateFulltext = true, ?bool &$fulltext = null): void

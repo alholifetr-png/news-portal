@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : manifest.php
  *  Description : ملف PWA manifest
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -28,8 +28,8 @@ echo json_encode([
     'shortcuts'        => [
         ['name' => 'المحفوظات', 'url' => url('saved.php')],
         ['name' => 'الصور', 'url' => url('gallery.php')],
-        ['name' => 'الفيديو', 'url' => url('videos.php')],
-        ['name' => 'الصوتيات', 'url' => url('audios.php')],
+        ...(module_on('videos') ? [['name' => 'الفيديو', 'url' => url('videos.php')]] : []),
+        ...(module_on('audios') ? [['name' => 'الصوتيات', 'url' => url('audios.php')]] : []),
     ],
     'icons'            => [
         ['src' => url('favicon.svg'), 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any maskable'],

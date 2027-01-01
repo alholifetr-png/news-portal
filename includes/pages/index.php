@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/index.php
  *  Description : صفحة لوحة المعلومات
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -108,6 +108,7 @@ if ($dashAct === 'dash_publish' && can('news.publish')) {
     if ($n && $n['status'] === 'pending') {
         db_update('news', ['status' => 'published', 'published_at' => $n['published_at'] ?: now(), 'updated_at' => now(), 'reject_note' => null], 'id = ?', [$nid]);
         log_activity('news.publish', 'news', $nid, (string)$n['title']);
+        announce_news($nid);
         flash('success', 'تم نشر الخبر.');
     }
     redirect(panel_url('index.php'));

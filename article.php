@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : article.php
  *  Description : صفحة الخبر
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -51,10 +51,13 @@ if (!$preview && empty($_SESSION['viewed_news'][$id]) && !preg_match('/bot|crawl
 }
 
 $n = apply_filters('article_data', $n, $preview);
-$video = !empty($n['video_id']) ? db_row("SELECT * FROM videos WHERE id = ? AND status = 'published'", [(int)$n['video_id']]) : null;
+$video = !empty($n['video_id']) && module_on('videos') ? db_row("SELECT * FROM videos WHERE id = ? AND status = 'published' AND published_at <= ?", [(int)$n['video_id'], now()]) : null;
 $albumPhotos = !empty($n['album_id']) ? db_all('SELECT * FROM media WHERE album_id = ? ORDER BY id ASC LIMIT 30', [(int)$n['album_id']]) : [];
 // news_base_sql قد لا يختار أعمدة الصوت، لذا نقرأها مباشرة
 $au = (int)setting('schema_version', '1') >= 16 ? db_row('SELECT audio_id, audio_album_id FROM news WHERE id = ?', [$id]) : null;
+if (!module_on('audios')) {
+    $au = null;
+}
 $audio = !empty($au['audio_id']) ? db_row(audio_select_sql() . " WHERE a.id = ? AND a.status = 'published' AND a.published_at <= ?", [(int)$au['audio_id'], now()]) : null;
 $audioTracks = !empty($au['audio_album_id']) ? db_all(audio_select_sql() . " WHERE a.album_id = ? AND a.status = 'published' AND a.published_at <= ? ORDER BY a.id ASC LIMIT 50", [(int)$au['audio_album_id'], now()]) : [];
 $tags = news_tags($id);

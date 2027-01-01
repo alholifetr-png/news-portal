@@ -5,13 +5,16 @@
  * --------------------------------------------------------------
  *  File        : audios.php
  *  Description : مكتبة الصوتيات وألبوماتها
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+if (!module_on('audios')) {
+    redirect('');
+}
 
 $albumId = get_int('album');
 $album = $albumId ? db_row('SELECT * FROM audio_albums WHERE id = ?', [$albumId]) : null;

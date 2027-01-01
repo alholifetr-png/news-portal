@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_header.php
  *  Description : قالب رأس الموقع
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -156,8 +156,8 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
         </div>
       <?php endif; ?>
       <a class="nav-link <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>"><?= icon('image', 17) ?> الصور</a>
-      <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a>
-      <a class="nav-link <?= $nav_active === 'audios' ? 'is-active' : '' ?>" href="<?= e(url('audios.php')) ?>"><?= icon('music', 17) ?> الصوتيات</a>
+<?php if (module_on('videos')): ?>      <a class="nav-link <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>"><?= icon('video', 17) ?> الفيديو</a><?php endif; ?>
+<?php if (module_on('audios')): ?>      <a class="nav-link <?= $nav_active === 'audios' ? 'is-active' : '' ?>" href="<?= e(url('audios.php')) ?>"><?= icon('music', 17) ?> الصوتيات</a><?php endif; ?>
       <?php foreach (custom_menu('header_menu') as $__m): ?>
         <a class="nav-link" href="<?= e($__m['url']) ?>"<?= external_link_attrs($__m['url']) ?>><?= e($__m['label']) ?></a>
       <?php endforeach; ?>
@@ -177,8 +177,8 @@ $themeColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)setting('primary_color',
       <a class="m-cat-pill <?= $nav_active === 'cat:' . $c['id'] ? 'is-active' : '' ?>" href="<?= e($cu) ?>"<?= external_link_attrs($cu) ?>><?= e($c['name']) ?></a>
     <?php endforeach; ?>
     <a class="m-cat-pill <?= $nav_active === 'gallery' ? 'is-active' : '' ?>" href="<?= e(url('gallery.php')) ?>">الصور</a>
-    <a class="m-cat-pill <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>">الفيديو</a>
-    <a class="m-cat-pill <?= $nav_active === 'audios' ? 'is-active' : '' ?>" href="<?= e(url('audios.php')) ?>">الصوتيات</a>
+<?php if (module_on('videos')): ?>    <a class="m-cat-pill <?= $nav_active === 'videos' ? 'is-active' : '' ?>" href="<?= e(url('videos.php')) ?>">الفيديو</a><?php endif; ?>
+<?php if (module_on('audios')): ?>    <a class="m-cat-pill <?= $nav_active === 'audios' ? 'is-active' : '' ?>" href="<?= e(url('audios.php')) ?>">الصوتيات</a><?php endif; ?>
   </div>
 </div>
 <?php endif; ?>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/pages.php
  *  Description : إدارة الصفحات الثابتة والرسائل
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -35,6 +35,7 @@ if ($action === 'save') {
 }
 if ($action === 'delete' || $action === 'delete_msg') {
     db_delete($action === 'delete' ? 'pages' : 'contact_messages', 'id = ?', [post_int('id')]);
+    log_activity('content.delete', $action === 'delete' ? 'page' : 'contact', post_int('id'), '');
     flash('success', 'تم الحذف.');
     panel_back('pages.php');
 }
@@ -47,9 +48,9 @@ panel_begin('الصفحات والرسائل', 'pages');
   <h2><?= $edit ? 'تعديل صفحة' : 'صفحة جديدة' ?></h2>
   <form method="post" style="display:grid;gap:10px">
     <?= csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= (int)($edit['id'] ?? 0) ?>">
-    <input class="input" name="title" placeholder="العنوان (من نحن، سياسة الخصوصية...)" required value="<?= e($edit['title'] ?? '') ?>">
-    <input class="input" name="slug" placeholder="الرابط (اختياري)" value="<?= e($edit['slug'] ?? '') ?>">
-    <textarea class="input" name="body" rows="10" placeholder="المحتوى (نص أو HTML)"><?= e($edit['body'] ?? '') ?></textarea>
+    <input class="in" name="title" placeholder="العنوان (من نحن، سياسة الخصوصية...)" required value="<?= e($edit['title'] ?? '') ?>">
+    <input class="in" name="slug" placeholder="الرابط (اختياري)" value="<?= e($edit['slug'] ?? '') ?>">
+    <textarea class="in" name="body" rows="10" placeholder="المحتوى (نص أو HTML)"><?= e($edit['body'] ?? '') ?></textarea>
     <button class="btn btn-primary">حفظ</button>
   </form>
   <?php foreach (db_all('SELECT id, slug, title FROM pages ORDER BY id') as $p): ?>

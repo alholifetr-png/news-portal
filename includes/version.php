@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/version.php
  *  Description : هوية النظام ورقم الإصدار وإعدادات التحديث والترخيص
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -21,7 +21,7 @@ const APP_NAME = 'نيوز بورتال';
 const APP_PRODUCT_ID = 'news-portal';
 
 const APP_HOME_URL = 'https://alrase.site';
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.7.1';
 
 /**
  * واجهة الإضافات (Hooks API).

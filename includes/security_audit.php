@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/security_audit.php
  *  Description : فحوص التدقيق الأمني
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -130,7 +130,7 @@ function audit_run(): array
         $changed = updater_modified_core_files();
         foreach (array_keys($man['files']) as $rel) {
             // حذف install/ مطلوب بعد التركيب فلا يُحسب نقصاً
-            if (updater_is_tracked($rel) && !updater_is_protected($rel) && strpos($rel, 'install/') !== 0 && !is_file(APP_ROOT . '/' . $rel)) {
+            if (updater_is_tracked($rel) && !updater_is_protected($rel) && strpos($rel, 'install/') !== 0 && strpos($rel, 'tools/') !== 0 && !is_file(APP_ROOT . '/' . $rel)) {
                 $changed[] = $rel . ' (محذوف)';
             }
         }

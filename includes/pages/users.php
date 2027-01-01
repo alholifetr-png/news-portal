@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/users.php
  *  Description : صفحة المستخدمين
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -134,6 +134,9 @@ if ($action !== '') {
                 }
                 db_delete('comments', 'user_id = ?', [$id]);
                 db_delete('email_verifications', 'user_id = ?', [$id]);
+                db_delete('password_resets', 'user_id = ?', [$id]);
+                db_delete('login_codes', 'user_id = ?', [$id]);
+                db_delete('comment_reactions', 'user_id = ?', [$id]);
                 db_delete('users', 'id = ?', [$id]);
                 log_activity('user.delete', 'user', $id, (string)$u['username']);
                 flash('success', 'تم حذف المستخدم.');

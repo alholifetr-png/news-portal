@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/pages/settings.php
  *  Description : صفحة إعدادات الموقع
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -70,6 +70,10 @@ if ($action === 'save') {
         $aCol = post_str('accent_color', '#c8a24a');
         set_setting('primary_color', preg_match('/^#[0-9a-fA-F]{6}$/', $pCol) ? $pCol : '#006838');
         set_setting('accent_color', preg_match('/^#[0-9a-fA-F]{6}$/', $aCol) ? $aCol : '#c8a24a');
+        foreach (['videos', 'audios'] as $mod) {
+            set_setting('module_' . $mod, isset($_POST['module_' . $mod]) ? '1' : '0');
+        }
+        apply_preset(post_str('apply_preset')); // بعد الألوان حتى تسري ألوان النوع المختار
 
         /* ---------- الشعار (رفع مباشر أو رابط/مسار) + الشعار البديل للخلفية الداكنة ---------- */
         foreach (['site_logo' => 'logo_file', 'site_logo_dark' => 'logo_dark_file'] as $lk => $fk) {
@@ -139,6 +143,9 @@ if ($action === 'save') {
 
         /* ---------- مخصّص الصفحة الرئيسية ---------- */
         if (isset($_POST['hs_present'])) {
+            foreach (['videos', 'photos', 'audios', 'tags'] as $block) {
+                set_setting('home_block_' . $block, isset($_POST['home_block_' . $block]) ? '1' : '0');
+            }
             $rows = [];
             $tplKeys = array_keys(home_templates());
             foreach (array_filter(all_categories(), fn($c) => empty($c['link_url'])) as $c) {
@@ -524,6 +531,15 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
     </div>
 
     <div class="form-grid">
+      <div class="span-2">
+        <label class="lbl">تهيئة حسب نوع الموقع (تغيّر الألوان وتضيف التصنيفات الناقصة)</label>
+        <select class="in" name="apply_preset"><option value="">— بلا تغيير —</option>
+          <?php foreach (site_presets() as $pk => $pv): ?><option value="<?= e($pk) ?>"><?= e($pv['label']) ?></option><?php endforeach; ?>
+        </select>
+        <?php foreach (['videos' => 'قسم الفيديو', 'audios' => 'قسم الصوتيات'] as $mk => $ml): ?>
+          <label class="chk"><input type="checkbox" name="module_<?= $mk ?>" value="1" <?= module_on($mk) ? 'checked' : '' ?>><span><?= e($ml) ?></span></label>
+        <?php endforeach; ?>
+      </div>
       <div>
         <label class="lbl">اللون الأساسي</label>
         <input class="in in-color" type="color" name="primary_color" value="<?= e($S('primary_color') ?: '#006838') ?>">
@@ -663,6 +679,11 @@ panel_begin('إعدادات الموقع — ' . $settingsTabs[$tab][0], 'settin
   <section class="panel-card" id="homecfg" data-stab="home"<?= $stHide('home') ?>>
     <div class="card-head"><h3>أقسام التصنيفات في الرئيسية</h3></div>
     <input type="hidden" name="hs_present" value="1">
+    <div class="chk-col" style="margin-bottom:12px">
+      <?php foreach (['videos' => 'الفيديو', 'photos' => 'مكتبة الصور', 'audios' => 'الصوتيات', 'tags' => 'الوسوم الشائعة'] as $bk => $bl): ?>
+        <label class="chk"><input type="checkbox" name="home_block_<?= $bk ?>" value="1" <?= $S('home_block_' . $bk) !== '0' ? 'checked' : '' ?>><span>إظهار <?= e($bl) ?></span></label>
+      <?php endforeach; ?>
+    </div>
     <p class="hint" style="margin-bottom:12px">اختر التصنيفات التي تظهر في الرئيسية، وقالب عرض كل قسم، وترتيبه (الرقم الأصغر يظهر أولاً). إن لم تحفظ أي تخصيص فسيُعرض أول 6 تصنيفات بقوالب متنوعة تلقائياً.</p>
     <?php
       $hcfg = json_decode((string)setting('home_sections', ''), true);

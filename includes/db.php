@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/db.php
  *  Description : قاعدة البيانات (MySQL/SQLite) والإعدادات
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -133,8 +133,18 @@ function db_update(string $table, array $data, string $where, array $params = []
     return $n;
 }
 
+/** حذف المحتوى يحذف تعليقاته حتى لا تبقى يتيمة */
+function db_delete_orphans(string $table, string $where, array $params): void
+{
+    $type = ['news' => 'news', 'media' => 'media', 'videos' => 'video', 'audios' => 'audio'][$table] ?? null;
+    if ($type !== null && $where === 'id = ?') {
+        dbq('DELETE FROM comments WHERE entity_type = ? AND entity_id = ?', [$type, $params[0]]);
+    }
+}
+
 function db_delete(string $table, string $where, array $params = []): int
 {
+    db_delete_orphans($table, $where, $params);
     $table = db_safe_ident($table);
     $n = dbq("DELETE FROM {$table} WHERE {$where}", $params)->rowCount();
     cache_flush_for_table($table);

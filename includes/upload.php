@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/upload.php
  *  Description : رفع الصور والفيديو ومعالجتها وفحصها أمنياً
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -278,7 +278,7 @@ function make_image_variants($img, string $rel): void
     $base = uploads_dir() . '/' . $info['dirname'] . '/' . $info['filename'];
     $avif = function_exists('imageavif');
     try {
-        foreach ([400, 800, 1200, $w] as $tw) {
+        foreach (array_unique([400, 800, 1200, $w]) as $tw) {
             if ($tw > $w) {
                 continue;
             }

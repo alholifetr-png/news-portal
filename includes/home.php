@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/home.php
  *  Description : الصفحة الرئيسية: قوالب الأقسام والمخصّص، تبويبات الشريط الجانبي، الكتّاب والآراء
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -20,6 +20,8 @@ function home_templates(): array
         'featured' => 'مميّز عريض + 3',
         'list'     => 'قائمة عمودية',
         'compact'  => 'عناوين مختصرة',
+        'mosaic'   => 'فسيفساء صور',
+        'duo'      => 'بطاقتان كبيرتان',
     ];
 }
 
@@ -52,7 +54,7 @@ function home_sections_config(array $cats): array
 
 function home_template_limit(string $tpl): int
 {
-    return ['split' => 5, 'grid' => 3, 'featured' => 4, 'list' => 5, 'compact' => 8][$tpl] ?? 5;
+    return ['split' => 5, 'grid' => 3, 'featured' => 4, 'list' => 5, 'compact' => 8, 'mosaic' => 6, 'duo' => 2][$tpl] ?? 5;
 }
 
 function home_section_html(array $c, array $items, string $tpl): string
@@ -69,6 +71,20 @@ function home_section_html(array $c, array $items, string $tpl): string
             $h .= '<div class="news-grid news-grid-3">';
             foreach (array_slice($items, 0, 3) as $n) {
                 $h .= news_card($n);
+            }
+            $h .= '</div>';
+            break;
+        case 'mosaic':
+            $h .= '<div class="news-grid news-grid-3">';
+            foreach (array_slice($items, 0, 6) as $n) {
+                $h .= news_overlay($n, '', 'full');
+            }
+            $h .= '</div>';
+            break;
+        case 'duo':
+            $h .= '<div class="news-grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">';
+            foreach (array_slice($items, 0, 2) as $n) {
+                $h .= news_card($n, 'is-large');
             }
             $h .= '</div>';
             break;

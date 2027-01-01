@@ -3,7 +3,7 @@
 # --------------------------------------------------------------
 # File        : .htaccess.dist
 # Description : نسخة قواعد الاستضافة الحديثة (للمقارنة مع .htaccess)
-# Version     : 2.5.0 (Hooks API 1)
+# Version     : 2.7.1 (Hooks API 1)
 # Author      : خضر الحليفي — https://alrase.site
 # Copyright   : © alrase.site — جميع الحقوق محفوظة
 # ==============================================================
@@ -33,6 +33,10 @@ DirectoryIndex index.php
   RewriteRule ^(tag|author|photo)/([0-9]+)$ $1.php?id=$2 [L,QSA]
   RewriteRule ^(videos|audios)/([0-9]+)$ $1.php?album=$2 [L,QSA]
   RewriteRule ^p/([a-z0-9_-]+)$ ext.php?p=$1 [L,QSA]
+  # روابط WordPress القديمة: أي مسار لا يقابله ملف أو مجلد
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . wp_redirect.php [L]
 </IfModule>
 
 # حماية ملفات حساسة

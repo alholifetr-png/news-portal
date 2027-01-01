@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : sitemap.php
  *  Description : خريطة الموقع XML
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -100,7 +100,7 @@ if ($type === '' && $pages > 1) {
     exit;
 }
 
-echo $remember('sitemap_main_xml', function () use ($x) {
+echo $remember('sitemap_main_xml' . ($type === 'pages' ? '_pages' : ''), function () use ($x, $type) {
     $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
         . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
     $u = function (string $loc, string $freq = 'daily', string $prio = '0.7', ?string $mod = null) use ($x, &$out) {
@@ -111,14 +111,24 @@ echo $remember('sitemap_main_xml', function () use ($x) {
 
     $u(abs_url(url('')), 'hourly', '1.0');
     $u(abs_url(url('gallery.php')), 'daily', '0.7');
-    $u(abs_url(url('videos.php')), 'daily', '0.7');
-    $u(abs_url(url('audios.php')), 'daily', '0.7');
+    if (module_on('videos')) {
+        $u(abs_url(url('videos.php')), 'daily', '0.7');
+    }
+    if (module_on('audios')) {
+        $u(abs_url(url('audios.php')), 'daily', '0.7');
+    }
+    $u(abs_url(url('contact.php')), 'monthly', '0.3');
+    if ((int)setting('schema_version', '1') >= 19) {
+        foreach (db_all('SELECT slug FROM pages') as $pg) {
+            $u(abs_url(url('page.php?slug=' . rawurlencode((string)$pg['slug']))), 'monthly', '0.4');
+        }
+    }
 
     foreach (nav_categories() as $c) {
         if (!empty($c['link_url'])) continue;
         $u(abs_url(category_url($c)), 'hourly', '0.8');
     }
-    foreach (public_news(['limit' => 1000]) as $n) {
+    foreach ($type === 'pages' ? [] : public_news(['limit' => 1000]) as $n) {
         $u(abs_url(news_url($n)), 'weekly', '0.9', (string)($n['updated_at'] ?: $n['published_at']));
     }
     foreach (popular_tags(200) as $t) {
@@ -134,13 +144,13 @@ echo $remember('sitemap_main_xml', function () use ($x) {
             $out = substr($out, 0, -strlen("  </url>\n")) . $extra . "\n  </url>\n";
         }
     }
-    foreach (db_all('SELECT id FROM video_albums ORDER BY id DESC LIMIT 200') as $va) {
+    foreach ((module_on('videos') ? db_all('SELECT id FROM video_albums ORDER BY id DESC LIMIT 200') : []) as $va) {
         $u(abs_url(video_album_url($va)), 'weekly', '0.6');
     }
     foreach (latest_audios(200) as $au) {
         $u(abs_url(audio_url($au)), 'weekly', '0.6', (string)$au['published_at']);
     }
-    foreach (db_all('SELECT id FROM audio_albums ORDER BY id DESC LIMIT 200') as $aa) {
+    foreach ((module_on('audios') ? db_all('SELECT id FROM audio_albums ORDER BY id DESC LIMIT 200') : []) as $aa) {
         $u(abs_url(audio_album_url($aa)), 'weekly', '0.6');
     }
     return $out . "</urlset>\n";

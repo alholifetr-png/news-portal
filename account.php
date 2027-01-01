@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : account.php
  *  Description : حساب العضو: بياناته وكلمة المرور وتعليقاته
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -45,6 +45,8 @@ if (is_post()) {
         }
         db_delete('subscribers', 'email = ?', [$row['email']]);
         db_delete('password_resets', 'user_id = ?', [$uid]);
+        db_delete('email_verifications', 'user_id = ?', [$uid]);
+        db_delete('comment_reactions', 'user_id = ?', [$uid]);
         db_update('comments', ['ip' => null], 'user_id = ?', [$uid]);
         // إخفاء الهوية بدل حذف السجل حتى لا تنكسر سلاسل الردود
         db_update('users', [
@@ -110,7 +112,7 @@ require ext_partial('front_header.php');
         <?= csrf_field() ?><input type="hidden" name="action" value="delete_account">
         <p>تبقى تعليقاتك باسم «حساب محذوف». لا يمكن التراجع. (إن سجّلت بحساب Google فأنشئ كلمة مرور أولاً عبر «نسيت كلمة المرور».)</p>
         <input type="password" name="current" placeholder="كلمة المرور" required>
-        <button type="submit" class="btn">تأكيد الحذف</button>
+        <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
       </form>
     </details>
     <form method="post">

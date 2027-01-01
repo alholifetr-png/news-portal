@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/repo.php
  *  Description : استعلامات الأخبار والتصنيفات والوسائط
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -27,9 +27,10 @@ function news_base_sql(): string
 /** استعلام خفيف لقوائم الأخبار دون جلب كامل حقل body الضخم */
 function news_list_sql(): string
 {
+    $len = db_driver() === 'sqlite' ? 'LENGTH' : 'CHAR_LENGTH'; // SQLite لا يعرف CHAR_LENGTH
     return "SELECT n.id, n.title, n.slug, n.summary,
                    CASE WHEN n.summary IS NOT NULL AND n.summary <> '' THEN '' ELSE SUBSTRING(n.body, 1, 900) END AS body,
-                   (CHAR_LENGTH(n.body) - CHAR_LENGTH(REPLACE(n.body, ' ', '')) + 1) AS word_count,
+                   ($len(n.body) - $len(REPLACE(n.body, ' ', '')) + 1) AS word_count,
                    n.category_id, n.cover_id, n.video_id, n.author_id, n.source, n.status,
                    n.is_featured, n.is_breaking, n.views, n.reject_note, n.published_at, n.created_at, n.updated_at, n.album_id,
                    c.name AS category_name, c.slug AS category_slug, c.color AS category_color,
@@ -344,6 +345,9 @@ function video_albums_with_counts(bool $publicOnly = false): array
 
 function latest_videos(int $n = 4, array $exclude = []): array
 {
+    if (!module_on('videos')) {
+        return [];
+    }
     $w = "status = 'published' AND published_at <= ?";
     $p = [now()];
     if ($exclude) {

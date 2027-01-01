@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : api/ad_click.php
+ *  Description : عدّ نقرات الإعلانات
+ *  Version     : 2.7.1 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 /** يعدّ نقرة على خانة إعلانية (طلب sendBeacon من الموقع) */
 declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';

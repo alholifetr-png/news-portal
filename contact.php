@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : contact.php
  *  Description : نموذج اتصل بنا
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -27,6 +27,8 @@ if (is_post()) {
         $ok = true;
     } elseif ($d['name'] === '' || $d['subject'] === '' || $d['message'] === '' || !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) {
         $msg = 'أكمل جميع الحقول وتأكد من صحة البريد.';
+    } elseif (!turnstile_ok()) {
+        $msg = 'تعذّر التحقق من أنك لست روبوتاً. أعد المحاولة.';
     } else {
         db_insert('contact_messages', $d + ['created_at' => now()]);
         notify_panel('contact', 'رسالة جديدة: ' . mb_substr($d['subject'], 0, 80), $d['name'], url('admin/pages.php'), null, 'admin');
@@ -37,6 +39,9 @@ if (is_post()) {
     }
 }
 $page_title = 'اتصل بنا';
+$meta_desc = 'تواصل معنا أو أرسل خبراً.';
+$meta_canonical = abs_url(url('contact.php'));
+$nav_active = '';
 require ext_partial('front_header.php');
 ?>
 <div class="container page-pad">
@@ -46,9 +51,10 @@ require ext_partial('front_header.php');
     <?= csrf_field() ?>
     <input name="website" tabindex="-1" autocomplete="off" style="display:none">
     <?php foreach (['name' => ['الاسم', 'text'], 'email' => ['البريد الإلكتروني', 'email'], 'subject' => ['الموضوع', 'text']] as $k => [$l, $t]): ?>
-      <label><?= e($l) ?><input class="input" type="<?= $t ?>" name="<?= $k ?>" required style="width:100%" value="<?= $ok ? '' : e(post_str($k)) ?>"></label>
+      <label><?= e($l) ?><input class="in" type="<?= $t ?>" name="<?= $k ?>" required style="width:100%" value="<?= $ok ? '' : e(post_str($k)) ?>"></label>
     <?php endforeach; ?>
-    <label>الرسالة<textarea class="input" name="message" rows="7" required style="width:100%"><?= $ok ? '' : e(post_str('message')) ?></textarea></label>
+    <label>الرسالة<textarea class="in" name="message" rows="7" required style="width:100%"><?= $ok ? '' : e(post_str('message')) ?></textarea></label>
+    <?= turnstile_field() ?>
     <button class="btn btn-primary">إرسال</button>
   </form>
 </div>

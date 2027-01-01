@@ -5,13 +5,16 @@
  * --------------------------------------------------------------
  *  File        : audio.php
  *  Description : صفحة المقطع الصوتي
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+if (!module_on('audios')) {
+    redirect('');
+}
 
 $id = get_int('id');
 $a = $id ? db_row(audio_select_sql() . ' WHERE a.id = ?', [$id]) : null;

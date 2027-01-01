@@ -5,13 +5,16 @@
  * --------------------------------------------------------------
  *  File        : video.php
  *  Description : صفحة الفيديو
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+if (!module_on('videos')) {
+    redirect('');
+}
 
 $id = get_int('id');
 $v = $id ? db_row('SELECT v.*, a.name AS album_name FROM videos v LEFT JOIN video_albums a ON a.id = v.album_id WHERE v.id = ?', [$id]) : null;

@@ -1,4 +1,15 @@
 <?php
+/**
+ * ==============================================================
+ *  News Portal | نيوز بورتال
+ * --------------------------------------------------------------
+ *  File        : includes/integrations.php
+ *  Description : Turnstile وتيليجرام وWebhook
+ *  Version     : 2.7.1 (Hooks API 1)
+ *  Author      : خضر الحليفي — https://alrase.site
+ *  Copyright   : © alrase.site — جميع الحقوق محفوظة
+ * ==============================================================
+ */
 /** تكاملات اختيارية تُفعَّل من config.php: ‏Turnstile وتيليجرام وWebhook */
 declare(strict_types=1);
 
@@ -18,6 +29,12 @@ function turnstile_field(): string
 
 function http_post_quiet(string $url, string $body, string $type): string
 {
+    if (function_exists('curl_init')) {
+        $c = curl_init($url);
+        curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => ['Content-Type: ' . $type],
+            CURLOPT_TIMEOUT => 5, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false]);
+        return (string)curl_exec($c);
+    }
     $ctx = stream_context_create(['http' => [
         'method' => 'POST', 'header' => 'Content-Type: ' . $type, 'content' => $body,
         'timeout' => 5, 'ignore_errors' => true, 'follow_location' => 0,

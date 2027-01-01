@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -37,8 +37,8 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
       <h3>الوسائط</h3>
       <ul class="footer-links">
         <li><a href="<?= e(url('gallery.php')) ?>">مكتبة الصور</a></li>
-        <li><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a></li>
-        <li><a href="<?= e(url('audios.php')) ?>">مكتبة الصوتيات</a></li>
+        <?php if (module_on('videos')): ?><li><a href="<?= e(url('videos.php')) ?>">مكتبة الفيديو</a></li><?php endif; ?>
+        <?php if (module_on('audios')): ?><li><a href="<?= e(url('audios.php')) ?>">مكتبة الصوتيات</a></li><?php endif; ?>
         <li><a href="<?= e(url('rss.php')) ?>">خلاصة RSS</a></li>
         <?php do_action('front_footer_links'); ?>
       </ul>
@@ -81,7 +81,7 @@ defined('APP_ROOT') || exit; // منع تنفيذ الملف مباشرة عبر
   </div>
   <?php do_action('front_footer_bottom'); ?>
   <nav class="container" style="display:flex;flex-wrap:wrap;gap:16px;padding-block:12px">
-    <?php if ((int)setting('schema_version', '1') >= 19): foreach (db_all('SELECT slug, title FROM pages ORDER BY id') as $fp): ?>
+    <?php if ((int)setting('schema_version', '1') >= 19): foreach (cache_remember('footer_pages', 600, fn() => db_all('SELECT slug, title FROM pages ORDER BY id')) as $fp): ?>
       <a href="<?= e(url('page.php?slug=' . rawurlencode($fp['slug']))) ?>"><?= e($fp['title']) ?></a>
     <?php endforeach; ?><a href="<?= e(url('contact.php')) ?>">اتصل بنا</a><?php endif; ?>
     <?php foreach (custom_menu('footer_menu') as $__m): ?>

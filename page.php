@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : page.php
  *  Description : عرض صفحة ثابتة
- *  Version     : 2.5.0 (Hooks API 1)
+ *  Version     : 2.7.1 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -17,6 +17,9 @@ if (!$p) {
     render_404('الصفحة غير موجودة.');
 }
 $page_title = $p['title'];
+$meta_desc = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$p['body']))), 0, 160);
+$meta_canonical = abs_url(url('page.php?slug=' . rawurlencode((string)$p['slug'])));
+$nav_active = '';
 require ext_partial('front_header.php');
 ?>
 <div class="container page-pad">
