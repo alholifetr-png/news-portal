@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : tools/release.php
  *  Description : أداة الإصدار: build / sign / keygen / stamp / check
- *  Version     : 2.7.2 (Hooks API 1)
+ *  Version     : 2.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -172,7 +172,7 @@ function integ_hash(string $path): string
 function build_min_css(string $root): void
 {
     $out = '';
-    foreach (['site', 'extras', 'comments', 'reader', 'enhance', 'mobile'] as $name) {
+    foreach (['site', 'extras', 'comments', 'reader', 'enhance', 'stories', 'mobile'] as $name) {
         $css = (string)file_get_contents($root . '/assets/css/' . $name . '.css');
         // حذف التعليقات والمسافات البادئة والأسطر الفارغة فقط (ضغط آمن)
         $css = (string)preg_replace('~/\*.*?\*/~s', '', $css);

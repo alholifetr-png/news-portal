@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/partials/front_footer.php
  *  Description : قالب ذيل الموقع
- *  Version     : 2.7.2 (Hooks API 1)
+ *  Version     : 2.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -127,6 +127,7 @@ document.addEventListener('click',function(e){
 });
 </script>
 <script src="<?= e(asset('js/enhance.js')) ?>" defer></script>
+<script src="<?= e(asset('js/stories.js')) ?>" defer></script>
 <?php if (setting('live_search', '1') === '1'): ?><script src="<?= e(asset('js/livesearch.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__ai_js'])): ?><script src="<?= e(asset('js/ai.js')) ?>" defer></script><?php endif; ?>
 <?php if (!empty($GLOBALS['__lightbox_js'])): ?><script src="<?= e(asset('js/lightbox.js')) ?>" defer></script><?php endif; ?>

@@ -5,7 +5,7 @@
  * --------------------------------------------------------------
  *  File        : includes/helpers.php
  *  Description : دوال مساعدة عامة (روابط، تواريخ، تنسيق، أمان البروكسي)
- *  Version     : 2.7.2 (Hooks API 1)
+ *  Version     : 2.8.0 (Hooks API 1)
  *  Author      : خضر الحليفي — https://alrase.site
  *  Copyright   : © alrase.site — جميع الحقوق محفوظة
  * ==============================================================
@@ -94,7 +94,7 @@ function asset(string $path): string
 }
 
 /** ملفات أنماط الموقع العام بالترتيب */
-const FRONT_CSS = ['css/site.css', 'css/extras.css', 'css/comments.css', 'css/reader.css', 'css/enhance.css', 'css/mobile.css'];
+const FRONT_CSS = ['css/site.css', 'css/extras.css', 'css/comments.css', 'css/reader.css', 'css/enhance.css', 'css/stories.css', 'css/mobile.css'];
 
 /** الملف المدمج المضغوط إن كان محدّثاً، وإلا الملفات الأصلية (عند تعديلها يدوياً) */
 function front_css_files(): array
